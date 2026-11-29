@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_immediate">"Immediate"</string>
+    <string name="ui_clear_on_screen_off">"Clear all when screen turns off"</string>
+    <string name="ui_more_actions">"More actions"</string>
+    <string name="ui_close_other_tabs">"Close other tabs"</string>
+    <string name="ui_close_tabs_to_right">"Close tabs to the right"</string>
+    <string name="ui_filter_tabs">"Filter tabs"</string>
+    <string name="ui_find_in_page">"Find in page"</string>
+    <string name="ui_find_previous">"Previous match"</string>
+    <string name="ui_find_next">"Next match"</string>
+    <string name="ui_page_zoom">"Page zoom"</string>
+    <string name="ui_set_as_default">"Set as default"</string>
+    <string name="ui_edge_gestures">"Edge swipe navigation"</string>
+    <string name="ui_volume_key_paging">"Volume-key page turning"</string>
+    <string name="ui_read_aloud">"Read aloud"</string>
+    <string name="ui_tts_unavailable">"Text-to-speech is unavailable"</string>
+    <string name="ui_rate_x">"%1$sx"</string>
+    <string name="ui_site_info">"Site info"</string>
+    <string name="ui_connection_secure">"Connection is encrypted"</string>
+    <string name="ui_connection_not_secure">"Connection is not encrypted"</string>
+    <string name="ui_javascript">"JavaScript"</string>
+    <string name="ui_allow_audible_autoplay">"Allow autoplay with sound"</string>
+    <string name="ui_biometric_unlock">"Biometric unlock"</string>
+    <string name="ui_biometric_enabled">"Biometric unlock enabled"</string>
+    <string name="ui_biometric_disabled">"Biometric unlock disabled"</string>
+    <string name="ui_biometric_failed">"Biometric verification failed"</string>
+    <string name="ui_picture_in_picture">"Picture-in-Picture"</string>
+    <string name="ui_background_audio">"Background audio playback"</string>
+    <string name="ui_folder_optional">"Folder or tag (optional)"</string>
+    <string name="ui_auto_export">"Export completed downloads automatically"</string>
+    <string name="ui_offline_voice_required">"No offline voice is available"</string>
+    <string name="ui_media_playback">"Media playback"</string>
+    <string name="ui_media_playing">"Veil is playing media"</string>
+    <string name="ui_media_paused">"Playback paused"</string>
+    <string name="ui_pip_unavailable">"Picture-in-picture is unavailable"</string>
+    <string name="ui_auto_export_failed">"Automatic export failed"</string>
+    <string name="ui_tab_swipe">"Swipe the address bar to switch tabs"</string>
+    <string name="ui_bookmark_group">"Group (optional)"</string>
+</resources>

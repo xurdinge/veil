@@ -74,6 +74,8 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
         "copy_link" to MenuAction(Icons.Rounded.ContentCopy,tr(R.string.ui_copy_link),onPage,run = done { tab?.let { copySensitive(context,it.url); b.host?.toast(tr(R.string.ui_copied)) } }),
         "desktop" to MenuAction(Icons.Rounded.Language,tr(R.string.ui_user_agent),onPage,active = tab?.identity?.id?.let { it != "default" } == true,run = done { app.identityTab = tab }),
         "translate" to MenuAction(Icons.Rounded.Translate,tr(R.string.ui_translate),onPage,active = tab?.translation?.translated == true,run = done { app.translations.tab = tab }),
+        "find" to MenuAction(Icons.Rounded.FindInPage,tr(R.string.ui_find_in_page),onPage,active = app.finding,run = done { app.startFind() }),
+        "zoom" to MenuAction(Icons.Rounded.ZoomIn,tr(R.string.ui_page_zoom),onPage,active = tab?.reader?.zoomPercent != 100,run = done { app.zoomOpen = true }),
         "reader" to MenuAction(Icons.AutoMirrored.Rounded.MenuBook,tr(R.string.reader_mode),onPage && tab?.reader?.available == true,active = tab?.reader?.active == true,run = done { tab?.reader?.toggle() }),
         "downloads" to MenuAction(Icons.Rounded.Download,tr(R.string.ui_downloads),count = app.downloads.tasks.count { it.vault == (tab?.vault == true) && it.active },run = done { app.openDownloads(tab?.vault == true) }),
         "sniff" to MenuAction(Icons.Rounded.Radar,tr(R.string.ui_sniffer),count = tab?.sniffer?.defaultCount ?: 0,run = done { app.openSniffer() }),

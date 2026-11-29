@@ -32,13 +32,20 @@ fun EditLinkDialog(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onSave: (title: String, url: String) -> Unit,
+    folder: String? = null,
+    onSaveWithFolder: ((title: String, url: String, folder: String) -> Unit)? = null,
 ) {
     val c = C.c
     var t by remember { mutableStateOf(title) }
     var u by remember { mutableStateOf(url) }
+    var f by remember { mutableStateOf(folder.orEmpty()) }
     val save = {
         val link = u.trim().let { if (it.isNotEmpty() && "://" !in it) "https://$it" else it }
-        if (link.isNotEmpty()) onSave(t.trim().ifEmpty { link }, link)
+        if (link.isNotEmpty()) {
+            val cleanTitle = t.trim().ifEmpty { link }
+            if (onSaveWithFolder != null) onSaveWithFolder(cleanTitle, link, f.trim())
+            else onSave(cleanTitle, link)
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -50,6 +57,10 @@ fun EditLinkDialog(
                 FieldBox { PrivateField(t, { t = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_name)) }
                 Spacer(Modifier.height(D.s2))
                 FieldBox { PrivateField(u, { u = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_address), kind = FieldKind.Url, onAction = save) }
+                if (folder != null) {
+                    Spacer(Modifier.height(D.s2))
+                    FieldBox { PrivateField(f, { f = it.take(40) }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_bookmark_group), onAction = save) }
+                }
             }
         },
         confirmButton = {

@@ -39,6 +39,12 @@ class Prefs(context: Context) {
     var readerImages by bool("reader_images",true)
     /** -1 follows e-ink mode until explicitly selected. */
     var readerPaging by int("reader_paging",-1)
+    var pageZoom by int("page_zoom",100)
+    var tabSwipe by bool("tab_swipe",true)
+    var edgeGestures by bool("edge_gestures",true)
+    var volumeKeyPaging by bool("volume_key_paging",false)
+    var pipEnabled by bool("pip_enabled",true)
+    var backgroundAudio by bool("background_audio",false)
     var appIcon by string("app_icon", "black")
     var engineId by string("engine", "yandex")
     /** JSON array of {id,name,template} */
@@ -59,6 +65,7 @@ class Prefs(context: Context) {
     var exportFolder by string("download_folder", "")
     var exportFolderName by string("download_folder_name", "")
     var askExportLocation by bool("ask_download_location", false)
+    var autoExport by bool("auto_export",false)
     /** Keep cookies and site storage between launches (stay logged in). History is never kept. */
     var keepCookies by bool("keep_cookies", true)
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
@@ -78,6 +85,7 @@ class Prefs(context: Context) {
     /** Browsing traces: cleared by panic; private-space selections never enter this map. */
     var identitySites by string("identity_sites", "{}")
     var autoClearDelay by int("auto_clear_delay", 3)
+    var clearOnScreenOff by bool("clear_on_screen_off",false)
 
     private fun int(key: String, def: Int) = pref(key, def, { k, d -> getInt(k, d) }, { k, v -> putInt(k, v) })
     private fun long(key: String, def: Long) = pref(key, def, { k, d -> getLong(k, d) }, { k, v -> putLong(k, v) })

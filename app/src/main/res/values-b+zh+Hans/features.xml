@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_immediate">"立即"</string>
+    <string name="ui_clear_on_screen_off">"熄屏时清除全部"</string>
+    <string name="ui_more_actions">"更多操作"</string>
+    <string name="ui_close_other_tabs">"关闭其他标签页"</string>
+    <string name="ui_close_tabs_to_right">"关闭右侧标签页"</string>
+    <string name="ui_filter_tabs">"筛选标签页"</string>
+    <string name="ui_find_in_page">"页内查找"</string>
+    <string name="ui_find_previous">"上一个匹配项"</string>
+    <string name="ui_find_next">"下一个匹配项"</string>
+    <string name="ui_page_zoom">"页面缩放"</string>
+    <string name="ui_set_as_default">"设为默认"</string>
+    <string name="ui_edge_gestures">"边缘滑动导航"</string>
+    <string name="ui_volume_key_paging">"音量键翻页"</string>
+    <string name="ui_read_aloud">"朗读"</string>
+    <string name="ui_tts_unavailable">"语音朗读不可用"</string>
+    <string name="ui_rate_x">"%1$sx"</string>
+    <string name="ui_site_info">"网站信息"</string>
+    <string name="ui_connection_secure">"连接已加密"</string>
+    <string name="ui_connection_not_secure">"连接未加密"</string>
+    <string name="ui_javascript">"JavaScript"</string>
+    <string name="ui_allow_audible_autoplay">"允许有声自动播放"</string>
+    <string name="ui_biometric_unlock">"生物识别解锁"</string>
+    <string name="ui_biometric_enabled">"已启用生物识别解锁"</string>
+    <string name="ui_biometric_disabled">"已关闭生物识别解锁"</string>
+    <string name="ui_biometric_failed">"生物识别验证失败"</string>
+    <string name="ui_picture_in_picture">"画中画"</string>
+    <string name="ui_background_audio">"后台音频播放"</string>
+    <string name="ui_folder_optional">"文件夹或标签（可选）"</string>
+    <string name="ui_auto_export">"下载完成后自动导出"</string>
+    <string name="ui_offline_voice_required">"没有可用的离线语音"</string>
+    <string name="ui_media_playback">"媒体播放"</string>
+    <string name="ui_media_playing">"Veil 正在播放"</string>
+    <string name="ui_media_paused">"播放已暂停"</string>
+    <string name="ui_pip_unavailable">"画中画不可用"</string>
+    <string name="ui_auto_export_failed">"自动导出失败"</string>
+    <string name="ui_tab_swipe">"滑动地址栏切换标签"</string>
+    <string name="ui_bookmark_group">"分组（可选）"</string>
+</resources>

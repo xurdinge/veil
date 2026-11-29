@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import app.veil.ui.theme.*
 
 @Composable fun AppearanceSettings(app: AppState,onLanguage: () -> Unit,onClassicTheme: () -> Unit) {
     val p = app.prefs
+    var zoomPicker by remember { mutableStateOf(false) }
     Group {
         ValueRow(tr(R.string.ui_app_language),AppLanguage.current.label,onClick = onLanguage)
         if (S.current.material.glass) StyleChoices(tr(R.string.ui_theme),listOf(tr(R.string.ui_follow_system),tr(R.string.ui_light),tr(R.string.ui_dark)),p.theme) {
@@ -67,6 +70,20 @@ import app.veil.ui.theme.*
         }
         SwitchRow(tr(R.string.eink_mode),p.eink) { p.eink = it; p.einkPromptSeen = true; app.applyAppearance() }
         if (p.eink) ValueRow(tr(R.string.eink_settings),"") { app.settingsPage = SettingsPage.EINK }
+    }
+    Group {
+        ValueRow(tr(R.string.ui_page_zoom),"${p.pageZoom}%") { zoomPicker = true }
+        SwitchRow(tr(R.string.ui_tab_swipe),p.tabSwipe) { p.tabSwipe = it }
+        SwitchRow(tr(R.string.ui_edge_gestures),p.edgeGestures) { p.edgeGestures = it }
+        SwitchRow(tr(R.string.ui_volume_key_paging),p.volumeKeyPaging) { p.volumeKeyPaging = it }
+    }
+    if (zoomPicker) {
+        val levels = listOf(50, 75, 85, 100, 115, 125, 150, 175, 200)
+        PickDialog(tr(R.string.ui_page_zoom), levels.map { "$it%" }, levels.indices.minBy { kotlin.math.abs(levels[it]-p.pageZoom) }, { zoomPicker = false }) { idx ->
+            val z = levels[idx]
+            p.pageZoom = z
+            app.browser.tabs.forEach { it.reader.setZoom(z) }
+        }
     }
     Group {
         SwitchRow(tr(R.string.ui_show_menu_labels),p.menuLabels) { p.menuLabels = it }
@@ -91,7 +108,12 @@ import app.veil.ui.theme.*
 @Composable fun ReaderSettings(app: AppState) {
     val p = app.prefs
     VeilSheet({ app.readerSettingsOpen = false }) {
-        Text(tr(R.string.reader_format),style = T.title,color = C.c.text,modifier = Modifier.padding(D.s4))
+        Row(Modifier.fillMaxWidth().heightIn(min = D.bar).padding(start = D.s4,end = D.s2),verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.reader_format),style = T.title,color = C.c.text,modifier = Modifier.weight(1f))
+            IconBtn(Icons.Rounded.VolumeUp,tr(R.string.ui_read_aloud),onClick = {
+                app.browser.current?.let { app.toggleReaderTts(it) }; app.readerSettingsOpen = false
+            },tint = C.c.accent)
+        }
         Column(Modifier.weight(1f,false).verticalScrollStyle()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = D.s4)) {
                 Text(tr(R.string.reader_font_size),style = T.body,color = C.c.text,modifier = Modifier.weight(1f))

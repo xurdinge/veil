@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Download
@@ -42,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import app.veil.vault.VaultBiometric
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
@@ -122,11 +125,36 @@ fun VaultScreen(app: AppState) {
             IconBtn(Icons.AutoMirrored.Rounded.ArrowForward, tr(R.string.ui_go), enabled = address.isNotBlank(), onClick = { go() }, tint = c.accent)
         }
     }
+    val context = LocalContext.current
+    val bioSupported = remember(context) { VaultBiometric.isSupported(context) }
+    var bioEnabled by remember(context) { mutableStateOf(VaultBiometric.isEnrolled(context)) }
+    LaunchedEffect(app.vaultSetupOpen,opened) { bioEnabled = VaultBiometric.isEnrolled(context) }
     NativeStylePage {
     Column(Modifier.fillMaxSize().background(if (glass) androidx.compose.ui.graphics.Color.Transparent else c.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
         TopBar(if (glass && listState.firstVisibleItemIndex == 0) "" else tr(R.string.ui_private_space), { app.vaultOpen = false }) {
             IconBtn(Icons.Rounded.Download, tr(R.string.ui_downloads), onClick = { app.openDownloads(private = true) })
             IconBtn(VeilIcons.Scan, tr(R.string.ui_scan), onClick = { app.startScan() })
+            if (bioSupported) {
+                IconBtn(
+                    Icons.Rounded.Fingerprint,
+                    tr(R.string.ui_biometric_unlock),
+                    tint = if (bioEnabled) c.accent else c.textDim,
+                    onClick = {
+                        if (bioEnabled) {
+                            VaultBiometric.disable(context)
+                            bioEnabled = false
+                            app.browser.host?.toast(tr(R.string.ui_biometric_disabled))
+                        } else {
+                            val dek = app.vault.opened?.dek ?: return@IconBtn
+                            VaultBiometric.enable(context, dek, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { ok ->
+                                if (app.vault.opened !== opened || !app.vaultOpen || app.shield) return@enable
+                                bioEnabled = ok
+                                app.browser.host?.toast(tr(if (ok) R.string.ui_biometric_enabled else R.string.ui_biometric_failed))
+                            }
+                        }
+                    },
+                )
+            }
             IconBtn(Icons.Rounded.Key, tr(R.string.ui_change_passphrase), onClick = { app.vaultSetupOpen = true })
             IconBtn(Icons.Rounded.Lock, tr(R.string.ui_lock), onClick = { app.lockVault() })
         }

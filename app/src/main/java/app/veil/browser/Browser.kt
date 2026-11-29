@@ -30,6 +30,7 @@ import org.mozilla.geckoview.WebResponse
  */
 class Browser(private val context: Context, val prefs: Prefs) {
     var onPageTurn: (() -> Unit)? = null
+    var onDocumentChange: ((Tab) -> Unit)? = null
     var host: Host? = null
     var onDownload: ((Tab, WebResponse) -> Unit)? = null
     var onCapture: ((Tab,org.json.JSONObject,(org.json.JSONObject) -> Unit) -> Unit)? = null
@@ -44,6 +45,8 @@ class Browser(private val context: Context, val prefs: Prefs) {
         private set
     /** Requested orientation while a fullscreen video plays, or null. */
     var videoOrientation by mutableStateOf<Int?>(null)
+        private set
+    var videoAspect = 16f/9f
         private set
 
     val requests = mutableStateListOf<UiRequest>()
@@ -196,9 +199,44 @@ class Browser(private val context: Context, val prefs: Prefs) {
         if (keepHome) ensureTab()
     }
 
+    fun toggleTabJs(tab: Tab) {
+        tab.jsDisabled = !tab.jsDisabled
+        tab.session.settings.allowJavascript = !tab.jsDisabled
+        tab.session.reload()
+    }
+
+    fun toggleTabAutoplay(tab: Tab) {
+        tab.allowAudibleAutoplay = !tab.allowAudibleAutoplay
+        tab.session.reload()
+    }
+
     fun closeAll(keepHome: Boolean = true) {
         tabs.toList().forEach { close(it,keepHome) }
         closePopup()
+    }
+
+    fun closeOthers(keep: Tab) {
+        tabs.filter { it !== keep && it.vault == keep.vault }.forEach { close(it, keepHome = false) }
+        select(keep)
+    }
+
+    fun closeToRight(tab: Tab) {
+        val idx = tabs.indexOf(tab)
+        if (idx < 0 || idx >= tabs.lastIndex) return
+        tabs.drop(idx + 1).filter { it.vault == tab.vault }.forEach { close(it, keepHome = false) }
+    }
+
+    fun closeGroup(private: Boolean) { tabs.filter { it.vault == private }.forEach { close(it,keepHome = false) }; ensureTab() }
+
+    fun switchAdjacent(delta: Int): Boolean {
+        val group = tabs.filter { it.vault == current?.vault }
+        if (group.size <= 1) return false
+        val idx = group.indexOfFirst { it.id == currentId }
+        if (idx < 0) return false
+        val next = (idx + delta).coerceIn(0, group.lastIndex)
+        if (next == idx) return false
+        select(group[next])
+        return true
     }
 
     /**
@@ -383,6 +421,20 @@ class Browser(private val context: Context, val prefs: Prefs) {
         s.promptDelegate = Prompts(this, tab)
         s.permissionDelegate = Permissions(this, tab)
         s.mediaSessionDelegate = object : MediaSession.Delegate {
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+                tab.mediaControls = mediaSession
+                tab.mediaPlaying = true
+            }
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                tab.mediaPlaying = false
+            }
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
+                tab.mediaPlaying = false
+            }
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                tab.mediaControls = null
+                tab.mediaPlaying = false
+            }
             override fun onFullscreen(
                 session: GeckoSession,
                 mediaSession: MediaSession,
@@ -390,6 +442,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
                 meta: MediaSession.ElementMetadata?,
             ) {
                 if (currentId != tab.id) return
+                if (enabled && meta != null && meta.width > 0 && meta.height > 0) videoAspect = meta.width.toFloat()/meta.height
                 videoOrientation = when {
                     !enabled || meta == null -> null
                     meta.width >= meta.height -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -452,6 +505,8 @@ class Browser(private val context: Context, val prefs: Prefs) {
         override fun onPageStart(session: GeckoSession, url: String) {
             initialBlank = url == "about:blank" && tab.url != "about:blank"
             if (initialBlank) return
+            onDocumentChange?.invoke(tab)
+            tab.mediaControls = null; tab.mediaPlaying = false
             tab.reader.reset()
             tab.translation.reset(url)
             perf("pageStart $url")

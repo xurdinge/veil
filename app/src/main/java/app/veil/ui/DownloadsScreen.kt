@@ -97,6 +97,11 @@ fun DownloadsScreen(app: AppState) {
                 Text((if (app.downloadsPrivate) app.downloads.privateError else app.downloads.loadError).ifBlank { if (filter == DownloadCategory.ALL) tr(R.string.ui_no_downloads_yet) else tr(R.string.ui_no_downloads_in ,(filter.label).toString()) }, style = T.body, color = c.textDim, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = D.touch * 2))
             }
+            if (!app.downloadsPrivate && app.downloads.automaticExports.hasFailures) item {
+                ListRow(tr(R.string.ui_auto_export_failed),trailing = {
+                    TextButton(onClick = { app.downloads.automaticExports.retry(app.downloads.tasks.toList()) }) { Text(tr(R.string.ui_retry)) }
+                })
+            }
             if (ongoing.isNotEmpty()) item { SectionLabel(tr(R.string.ui_in_progress)) }
             items(ongoing, key = { it.id }) { task ->
                 Column(Modifier.padding(horizontal = D.s4, vertical = D.s1).fillMaxWidth().styleSurface(c.surface,elevation = 2.dp).combinedClickable(onClick = { if (selecting) toggle(task) }, onLongClick = { menu = task })) {

@@ -42,7 +42,11 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
@@ -94,6 +98,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -181,6 +186,16 @@ fun VeilSheet(
 fun TabsSheet(app: AppState) {
     val c = C.c
     val b = app.browser
+    val private = b.current?.vault == true
+    val pool = b.tabs.filter { it.vault == private }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val filtered by remember(query,private) { derivedStateOf {
+        val q = query.trim()
+        if (q.isEmpty()) b.tabs.filter { it.vault == private }
+        else b.tabs.filter { it.vault == private && (it.label.contains(q,ignoreCase = true) || it.url.contains(q,ignoreCase = true)) }
+    } }
     VeilSheet({ app.tabsOpen = false }) {
         Row(
             Modifier.fillMaxWidth().height(D.bar).padding(start = D.s4, end = D.s2),
@@ -188,24 +203,54 @@ fun TabsSheet(app: AppState) {
         ) {
             Text(tr(R.string.ui_tabs), style = T.title, color = c.text)
             Spacer(Modifier.width(D.s2))
-            Text(b.tabs.size.toString(), style = T.body, color = c.textDim)
+            Text(pool.size.toString(), style = T.body, color = c.textDim)
             Spacer(Modifier.weight(1f))
-            if (b.tabs.isNotEmpty()) {
-                Text(
-                    tr(R.string.ui_close_all), style = T.bodyStrong, color = c.danger,
-                    modifier = Modifier.clip(RoundedCornerShape(S.card)).clickable {
-                        b.closeAll()
+            if (pool.size > 1) {
+                IconBtn(Icons.Rounded.Search, tr(R.string.ui_search), onClick = {
+                    searching = !searching
+                    if (!searching) query = ""
+                })
+                Box {
+                    IconBtn(Icons.Rounded.MoreVert, tr(R.string.ui_more_actions), onClick = { menuOpen = true })
+                    DropdownMenu(expanded = menuOpen,onDismissRequest = { menuOpen = false },containerColor = c.surface,shape = RoundedCornerShape(S.card)) {
+                        BinaryWindow()
+                        b.current?.let { cur ->
+                            DropdownMenuItem(
+                                text = { Text(tr(R.string.ui_close_other_tabs), style = T.body, color = c.text) },
+                                onClick = { menuOpen = false; b.closeOthers(cur) },
+                            )
+                            val curIdx = pool.indexOf(cur)
+                            if (curIdx in 0 until pool.lastIndex) {
+                                DropdownMenuItem(
+                                    text = { Text(tr(R.string.ui_close_tabs_to_right), style = T.body, color = c.text) },
+                                    onClick = { menuOpen = false; b.closeToRight(cur) },
+                                )
+                            }
+                        }
+                        DropdownMenuItem(
+                            text = { Text(tr(R.string.ui_close_all), style = T.bodyStrong, color = c.danger) },
+                            onClick = { menuOpen = false; b.closeGroup(private); app.tabsOpen = false },
+                        )
+                    }
+                }
+            } else if (pool.isNotEmpty()) {
+                VeilTextButton(onClick = {
+                        b.closeGroup(private)
                         app.tabsOpen = false
-                    }.padding(horizontal = D.s3, vertical = D.s3),
-                )
+                    },modifier = Modifier.heightIn(min = D.touch)) { Text(tr(R.string.ui_close_all),style = T.bodyStrong,color = c.danger) }
             }
             IconBtn(Icons.Rounded.Add, tr(R.string.ui_new_tab), onClick = {
                 app.tabsOpen = false
-                b.newTab()
+                b.newTab(vault = private)
                 app.editing = true
             })
         }
-        if (b.tabs.isEmpty()) {
+        if (searching) {
+            FieldBox(Modifier.padding(horizontal = D.s4, vertical = D.s1)) {
+                PrivateField(query, { query = it }, hint = tr(R.string.ui_filter_tabs))
+            }
+        }
+        if (filtered.isEmpty()) {
             Text(
                 tr(R.string.ui_no_open_tabs), style = T.body, color = c.textDim, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = D.s6 * 2),
@@ -217,9 +262,9 @@ fun TabsSheet(app: AppState) {
                 contentPadding = PaddingValues(horizontal = D.s4, vertical = D.s2),
                 horizontalArrangement = Arrangement.spacedBy(D.s3),
                 verticalArrangement = Arrangement.spacedBy(D.s3),
-                modifier = Modifier.fillMaxWidth().height(maxH.coerceAtMost(((b.tabs.size + 1) / 2 * 100 + 16).dp)),
+                modifier = Modifier.fillMaxWidth().weight(1f,false).heightIn(max = maxH.coerceAtMost(((filtered.size + 1) / 2 * 100 + 16).dp)),
             ) {
-                items(b.tabs, key = { it.id }) { t -> TabCard(t, t.id == b.currentId, {
+                items(filtered, key = { it.id }) { t -> TabCard(t, t.id == b.currentId, {
                     b.select(t)
                     app.tabsOpen = false
                 }, { b.close(t) }) }
@@ -245,7 +290,7 @@ private fun TabCard(tab: Tab, selected: Boolean, onClick: () -> Unit, onClose: (
                 tab.label, style = T.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(top = D.s2),
             )
-            IconBtn(Icons.Rounded.Close, tr(R.string.ui_close), onClick = onClose, size = 36.dp, tint = c.textDim)
+            IconBtn(Icons.Rounded.Close, tr(R.string.ui_close), onClick = onClose, tint = c.textDim)
         }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = D.s3)) {

@@ -2,6 +2,7 @@
 (() => {
   if (window !== window.top || !/^https?:$/.test(location.protocol)) return;
   let port,config = {},view = null,probeTimer,scrollTimer,retryTimer,disconnected = true,suspended = false,retries = 0;
+  let originalZoom = null;
   let imageSources = new WeakMap();
   const send = value => { if (!disconnected) try { port.postMessage(value); } catch (_) {} };
   const safeURL = (value,base = document.baseURI) => {
@@ -245,11 +246,31 @@
   }
   function onMessage(message) {
     switch (message.type) {
-      case "config": config = message; retries = 0; apply(); break;
+      case "config":
+        config = message; retries = 0;
+        if (document.documentElement) {
+          const style = document.documentElement.style;
+          const zoom = bounded(config.zoom,200,100) < 50 ? 50 : bounded(config.zoom,200,100);
+          if (zoom !== 100) {
+            if (originalZoom === null) originalZoom = [style.getPropertyValue("zoom"),style.getPropertyPriority("zoom")];
+            const base = parseFloat(originalZoom[0]) || 1;
+            style.setProperty("zoom",String((originalZoom[0].trim().endsWith("%") ? base/100 : base)*zoom/100));
+          } else if (originalZoom !== null) {
+            if (originalZoom[0]) style.setProperty("zoom",originalZoom[0],originalZoom[1]); else style.removeProperty("zoom");
+            originalZoom = null;
+          }
+        }
+        apply(); break;
       case "enter": enter(); break;
       case "exit": exit(); break;
       case "closeImage": closeImage(); break;
       case "page": turn(message.direction < 0 ? -1 : 1); break;
+      case "extractText": {
+        const text = (view?.article?.innerText || "").slice(0,200000);
+        const chunks = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
+        send({type:"text",request:message.request,chunks,language:document.documentElement.lang || navigator.language || ""});
+        break;
+      }
     }
   }
   function connect() {

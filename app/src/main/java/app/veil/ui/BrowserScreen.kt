@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,11 +39,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Warning
 import app.veil.ui.theme.VeilProgress as CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -96,13 +104,23 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
     val showHome = tab == null || tab.home || tab.covering && !tab.reader.active
     val imeVisible = WindowInsets.isImeVisible
     val floating = S.current.chrome.floating
-    val collapsed = floating && !showHome && tab?.reader?.collapsed == true && !app.editing && !app.readerSettingsOpen
+    val collapsed = floating && !showHome && tab?.reader?.collapsed == true && !app.editing && !app.readerSettingsOpen && !app.finding && !app.tts.speaking
     val expandedWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() - D.s4*2 }.coerceIn(D.touch,MenuMetrics.maxWidth)
     val chromeWidth by animateDpAsState(if (collapsed) minOf(expandedWidth,240.dp) else expandedWidth,S.current.motion.springSpec())
     val layer = rememberGraphicsLayer()
     val backdrop = remember(layer) { VeilBackdrop(layer) }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(tab?.id,tab?.reader?.active) { if (tab?.reader?.active != true) app.readerSettingsOpen = false }
+    LaunchedEffect(tab?.id,tab?.reader?.active) {
+        if (tab?.reader?.active != true) {
+            app.readerSettingsOpen = false
+            app.tts.stop()
+        }
+    }
+    LaunchedEffect(tab?.id,tab?.home) {
+        if (app.finding) app.closeFind()
+        if (app.tts.owner != tab?.id) app.tts.stop()
+        app.zoomOpen = false; app.siteInfoOpen = false
+    }
     LaunchedEffect(app.downloads.notice?.id) {
         val task = app.downloads.notice ?: return@LaunchedEffect
         if (snackbar.showSnackbar(tr(R.string.ui_added_to_downloads), tr(R.string.ui_view), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) app.openDownloads(task.vault)
@@ -123,15 +141,44 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .then(if (b.fullscreen) Modifier else Modifier.statusBarsPadding())
+                .then(if (b.fullscreen || app.inPip) Modifier else Modifier.statusBarsPadding())
                 .then(if (pageOwnsIme) Modifier.imePadding() else Modifier),
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GeckoHost(app)
                 if (showHome) Box(Modifier.fillMaxSize().recordVeilBackdrop(if (floating) backdrop else null)) { HomePage(app) }
+                if (app.prefs.edgeGestures && !showHome && !b.fullscreen && !app.inPip && !app.finding && !app.editing) {
+                    val edgeThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+                    if (tab?.canBack == true) {
+                        Box(
+                            Modifier.align(Alignment.CenterStart).width(16.dp).fillMaxSize()
+                                .pointerInput(tab.id, tab.canBack) {
+                                    var drag = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { drag = 0f },
+                                        onDragEnd = { if (drag > edgeThreshold) tab.session.goBack() },
+                                    ) { _, amount -> drag += amount }
+                                },
+                        )
+                    }
+                    if (tab?.canForward == true) {
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).width(16.dp).fillMaxSize()
+                                .pointerInput(tab.id, tab.canForward) {
+                                    var drag = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { drag = 0f },
+                                        onDragEnd = { if (drag < -edgeThreshold) tab.session.goForward() },
+                                    ) { _, amount -> drag += amount }
+                                },
+                        )
+                    }
+                }
             }
-            if (!floating && !b.fullscreen && !(imeVisible && pageOwnsIme)) {
+            if (!floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme)) {
                 Column(Modifier.background(c.surface).navigationBarsPadding()) {
+                    if (app.tts.speaking && tab?.reader?.active == true) TtsBar(app)
+                    if (app.finding && !showHome) FindBar(app)
                     TranslationBar(app,tab)
                     ProgressLine(tab)
                     BottomBar(app, tab)
@@ -139,7 +186,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             }
         }
 
-        if (floating && !b.fullscreen && !(imeVisible && pageOwnsIme)) {
+        if (floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme)) {
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(D.s4)) {
                 if (collapsed && tab != null) {
                     GlassSurface(Modifier.width(chromeWidth).heightIn(min = D.touch).semantics { contentDescription = tr(R.string.chrome_expand) }.clickable { tab.reader.expandChrome() },web = true,shape = RoundedCornerShape(100.dp)) {
@@ -147,7 +194,11 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
                             modifier = Modifier.align(Alignment.Center).padding(horizontal = D.s6,vertical = D.s3))
                     }
                 } else GlassSurface(Modifier.width(chromeWidth),web = !showHome,shape = RoundedCornerShape(100.dp)) {
-                    Column { TranslationBar(app,tab); ProgressLine(tab); BottomBar(app,tab) }
+                    Column {
+                        if (app.tts.speaking && tab?.reader?.active == true) TtsBar(app)
+                        if (app.finding && !showHome) FindBar(app)
+                        TranslationBar(app,tab); ProgressLine(tab); BottomBar(app,tab)
+                    }
                 }
             }
         }
@@ -165,6 +216,8 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
         if (app.identitySettings || app.identityTab != null) IdentitySheet(app, app.identityTab)
         if (app.menuEditorOpen) MenuEditorScreen(app)
         if (app.readerSettingsOpen) ReaderSettings(app)
+        if (app.zoomOpen && tab != null) ZoomSheet(app, tab)
+        if (app.siteInfoOpen && tab != null && !tab.home) SiteInfoSheet(app, tab)
         app.translations.tab?.takeIf { it in b.tabs }?.let { TranslationPanel(app,it) }
         b.requests.firstOrNull()?.let { RequestDialog(app, it) }
         if (!app.shield && !app.editing && !app.settingsOpen && !app.menuOpen && !app.tabsOpen &&
@@ -201,6 +254,8 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
     var lastBack by remember { mutableLongStateOf(0L) }
     BackHandler(enabled = true) {
         when {
+            app.siteInfoOpen -> app.siteInfoOpen = false
+            app.zoomOpen -> app.zoomOpen = false
             app.menuEditorOpen -> app.closeMenuEditor()
             app.readerSettingsOpen -> app.readerSettingsOpen = false
             app.previewing -> app.closePreview()
@@ -215,6 +270,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             b.popup != null -> b.closePopup()
             app.settingsOpen -> app.settingsOpen = false
             app.vaultOpen -> app.vaultOpen = false
+            app.finding -> app.closeFind()
             b.back() -> Unit
             else -> {
                 val now = System.currentTimeMillis()
@@ -276,20 +332,30 @@ private fun BottomBar(app: AppState, tab: Tab?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Address pill. 8dp side margin + 48dp buttons keep everything on the 4dp grid.
-        BottomAddressSurface(Modifier.weight(1f),
+        val swipeThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+        BottomAddressSurface(
+            Modifier.weight(1f).pointerInput(app.browser.tabs.size, app.browser.currentId,app.prefs.tabSwipe) {
+                if (!app.prefs.tabSwipe) return@pointerInput
+                var drag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = {
+                        if (drag < -swipeThreshold) app.browser.switchAdjacent(1)
+                        else if (drag > swipeThreshold) app.browser.switchAdjacent(-1)
+                    },
+                ) { _, amount -> drag += amount }
+            },
             if (tab?.reader?.available == true || tab?.reader?.active == true) D.touch else D.pill,
-            onClick = { app.editing = true }) {
+            onClick = { app.editing = true },
+        ) {
             val leading = when {
                 !onPage -> Icons.Rounded.Search
                 tab!!.vault -> Icons.Rounded.Shield
                 tab.secure -> Icons.Rounded.Lock
                 else -> Icons.Rounded.Warning
             }
-            Icon(
-                leading, contentDescription = null,
-                tint = if (onPage && !tab!!.secure && !tab.vault) c.danger else c.textDim,
-                modifier = Modifier.size(16.dp),
-            )
+            if (onPage) IconBtn(leading,tr(R.string.ui_site_info),{ app.siteInfoOpen = true },tint = if (!tab!!.secure && !tab.vault) c.danger else c.textDim)
+            else Icon(leading,null,tint = c.textDim,modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(D.s2))
             Text(
                 if (tab?.reader?.active == true) tr(R.string.reader_status,tab.reader.site) else if (onPage) tab!!.title.ifBlank { tab.host } else tr(R.string.ui_search_or_enter_address),
@@ -319,7 +385,7 @@ private fun BottomBar(app: AppState, tab: Tab?) {
         Spacer(Modifier.width(D.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(D.s1), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Icons.Rounded.Home, tr(R.string.ui_home), enabled = onPage, onClick = { tab?.let { app.browser.goHome(it) } })
-            TabCountButton(app.browser.tabs.size) { app.tabsOpen = true }
+            TabCountButton(app.browser.tabs.count { it.vault == (tab?.vault == true) }) { app.tabsOpen = true }
             Box(contentAlignment = Alignment.Center) {
                 if (app.downloads.activeCount > 0) CircularProgressIndicator(progress = { app.downloads.aggregateProgress.coerceAtLeast(0.02f) },
                     color = c.accent, trackColor = androidx.compose.ui.graphics.Color.Transparent, strokeWidth = 1.5.dp,

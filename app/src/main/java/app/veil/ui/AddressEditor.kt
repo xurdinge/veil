@@ -5,6 +5,7 @@ import app.veil.core.tr
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import app.veil.AppState
 import app.veil.core.Search
+import app.veil.vault.VaultBiometric
 import app.veil.ui.theme.C
 import app.veil.ui.theme.styleBorder
 import app.veil.ui.theme.S
@@ -121,7 +123,12 @@ fun AddressEditor(app: AppState) {
             horizontalArrangement = Arrangement.spacedBy(D.s1),
         ) {
             AddressInputSurface(Modifier.weight(1f)) {
-                Icon(Icons.Rounded.Search, null, tint = c.textDim, modifier = Modifier.size(16.dp))
+                val biometricContext = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.size(D.touch).combinedClickable(onClick = {},onLongClick = {
+                    if (text.isEmpty() && quickEngine == null && VaultBiometric.isEnrolled(biometricContext)) {
+                        hideKeyboard(view); app.openVaultBiometric(biometricContext)
+                    }
+                }),contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search,tr(R.string.ui_search),tint = c.textDim,modifier = Modifier.size(16.dp)) }
                 Spacer(Modifier.width(D.s2))
                 if (quickEngine != null) Text(engine.name,style = T.caption,color = selectionTextColor(true),maxLines = 1,overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 100.dp).styleSurface(c.accent.copy(alpha = 0.12f),RoundedCornerShape(D.s1),selected = true,outline = false)

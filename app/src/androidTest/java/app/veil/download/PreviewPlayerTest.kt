@@ -36,6 +36,8 @@ class PreviewPlayerTest {
     private var previousAppVolume = 100
     private var previousInk = false
     private var previousBinary = false
+    private var previousPip = true
+    private var previousBackgroundAudio = false
 
     @Before fun setup() = runBlocking {
         server = FixtureServer(instrument.context.assets)
@@ -58,6 +60,8 @@ class PreviewPlayerTest {
             previousClear = app.prefs.autoClear; app.prefs.autoClear = true
             previousAppVolume = app.prefs.previewVolume; app.prefs.previewVolume = 50
             previousInk = app.prefs.eink; previousBinary = app.prefs.einkBinary
+            previousPip = app.prefs.pipEnabled; previousBackgroundAudio = app.prefs.backgroundAudio
+            app.prefs.pipEnabled = false; app.prefs.backgroundAudio = false
             if (InstrumentationRegistry.getArguments().getString("test_eink") == "true") {
                 app.prefs.eink = true; app.prefs.einkBinary = false
             }
@@ -72,6 +76,7 @@ class PreviewPlayerTest {
             app.closePreview(); app.downloads.wipe(); app.prefs.autoClear = previousClear
             app.prefs.previewVolume = previousAppVolume
             app.prefs.eink = previousInk; app.prefs.einkBinary = previousBinary
+            app.prefs.pipEnabled = previousPip; app.prefs.backgroundAudio = previousBackgroundAudio
             activity.finish()
         }
         server.close()
@@ -227,14 +232,8 @@ class PreviewPlayerTest {
         val systemMode = android.provider.Settings.System.getInt(resolver,android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,-1)
         val activityBrightness = withContext(Dispatchers.Main) { activity.window.attributes.screenBrightness }
         openOnline()
-        val window = withContext(Dispatchers.Main) {
-            fun find(view: android.view.View): android.view.Window? {
-                if (view is androidx.compose.ui.window.DialogWindowProvider) return view.window
-                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
-                return null
-            }
-            android.view.inspector.WindowInspector.getGlobalWindowViews().firstNotNullOf { find(it) }
-        }
+        // Video now belongs to the Activity so the same surface can enter system PiP.
+        val window = activity.window
         val original = withContext(Dispatchers.Main) { window.attributes.screenBrightness }
         val originalVolume = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
         swipeVolume(right = false,up = true)

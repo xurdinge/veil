@@ -98,4 +98,20 @@ class VaultSearchTest {
         assertFalse(withContext(Dispatchers.Main) { app.vaultOpen })
         withContext(Dispatchers.Main) { app.lockVault(); assertFalse(app.openVaultAddress("locked.example")) }
     }
+    @Test fun lockingWhileCodeCheckIsPendingCannotReopenPrivateSpace() = runBlocking<Unit> {
+        val pending = withContext(Dispatchers.Main) {
+            app.lockVault()
+            val parent = app.scope.coroutineContext[Job]!!
+            val before = parent.children.toSet()
+            app.submit("vault-search-fixture")
+            val submission = parent.children.first { it !in before }
+            app.shield = true; app.lockVault()
+            submission
+        }
+        try {
+            withTimeout(15000) { pending.join() }
+            withContext(Dispatchers.Main) { assertNull(app.vault.opened); assertFalse(app.vaultOpen) }
+            assertTrue("The code must never become a search request",server.requests.none { it.path.contains("vault-search-fixture") })
+        } finally { withContext(Dispatchers.Main) { app.shield = false } }
+    }
 }

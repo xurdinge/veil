@@ -72,6 +72,8 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.WEB -> Group {
                         ValueRow(tr(R.string.ui_user_agent),BrowserIdentity.global(p).label) { app.identitySettings = true }
                         ValueRow(tr(R.string.ui_page_translation),app.translations.targetLabel) { app.settingsPage = SettingsPage.TRANSLATION }
+                        SwitchRow(tr(R.string.ui_picture_in_picture),p.pipEnabled) { p.pipEnabled = it }
+                        SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
                     }
                     SettingsPage.ADBLOCK -> Group {
                         SwitchRow(tr(R.string.ui_block_ads_and_trackers),p.adblock) { p.adblock = it; Engine.setAdblock(it) }
@@ -83,7 +85,8 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.DATA -> Group {
                         SwitchRow(tr(R.string.ui_keep_cookies),p.keepCookies) { p.keepCookies = it; if (!it) Engine.clearLeftovers(cookies = true); app.browser.host?.toast(tr(R.string.ui_applies_to_new_tabs)) }
                         SwitchRow(tr(R.string.ui_auto_clear_after_leaving),p.autoClear) { p.autoClear = it; app.downloads.onChanged?.invoke(); if (!it && app.downloads.activeCount > 0) requestDownloadNotifications(app) }
-                        if (p.autoClear) ValueRow(tr(R.string.ui_delay),tr(R.string.ui_s ,(p.autoClearDelay).toString())) { picker = "delay" }
+                        if (p.autoClear) ValueRow(tr(R.string.ui_delay),if (p.autoClearDelay == 0) tr(R.string.ui_immediate) else tr(R.string.ui_s,p.autoClearDelay.toString())) { picker = "delay" }
+                        SwitchRow(tr(R.string.ui_clear_on_screen_off),p.clearOnScreenOff) { p.clearOnScreenOff = it }
                         ListRow(tr(R.string.ui_clear_all),titleColor = c.danger,onClick = { app.panic(); app.browser.host?.toast(tr(R.string.ui_cleared)) })
                     }
                     SettingsPage.DOWNLOAD -> {
@@ -94,7 +97,8 @@ fun SettingsScreen(app: AppState) {
                                 catch (_: Exception) { app.browser.host?.toast(tr(R.string.ui_could_not_choose_folder)) }
                             } })
                             SwitchRow(tr(R.string.ui_ask_where_to_export_each_time),p.askExportLocation) { p.askExportLocation = it }
-                            if (p.exportFolder.isNotBlank()) ListRow(tr(R.string.ui_reset_export_location),onClick = { p.exportFolder = ""; p.exportFolderName = "" })
+                            if (p.exportFolder.isNotBlank()) SwitchRow(tr(R.string.ui_auto_export),p.autoExport) { p.autoExport = it }
+                            if (p.exportFolder.isNotBlank()) ListRow(tr(R.string.ui_reset_export_location),onClick = { p.exportFolder = ""; p.exportFolderName = ""; p.autoExport = false })
                         }
                         Group { ListRow(tr(R.string.ui_open_downloads),onClick = { app.settingsOpen = false; app.openDownloads() }) }
                     }
@@ -127,7 +131,10 @@ fun SettingsScreen(app: AppState) {
         }
         "theme" -> PickDialog(tr(R.string.ui_theme),themes,p.theme,{ picker = null }) { p.theme = it; app.applyAppearance() }
         "doh" -> PickDialog(tr(R.string.ui_encrypted_dns),Engine.DOH_PROVIDERS.map { it.name },p.doh,{ picker = null }) { p.doh = it; Engine.applyDoh(it) }
-        "delay" -> PickDialog(tr(R.string.ui_delay),listOf(tr(R.string.ui_3_s),tr(R.string.ui_5_s)),if (p.autoClearDelay == 5) 1 else 0,{ picker = null }) { p.autoClearDelay = if (it == 0) 3 else 5 }
+        "delay" -> {
+            val delays = listOf(0,3,5,15,60)
+            PickDialog(tr(R.string.ui_delay),delays.map { if (it == 0) tr(R.string.ui_immediate) else tr(R.string.ui_s,it.toString()) },delays.indexOf(p.autoClearDelay).coerceAtLeast(0),{ picker = null }) { p.autoClearDelay = delays[it] }
+        }
         "engine" -> EngineDialog(app,{ picker = null }) { e -> picker = null; engineForm = e ?: SearchEngine("","","https://",custom = true) }
     }
     engineForm?.let { EngineForm(app,it) { engineForm = null } }

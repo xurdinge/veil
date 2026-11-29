@@ -4,6 +4,7 @@ import app.veil.R
 import app.veil.core.tr
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -29,12 +30,18 @@ import kotlinx.coroutines.withContext
 
 /** UI-level state shared by all screens. One instance per process. */
 class AppState(context: Context) {
+    private val appContext = context.applicationContext
     val prefs = Prefs(context)
     val icons = app.veil.core.AppIcons(context,prefs)
     val menu = MenuLayoutStore(prefs)
     val bookmarks = Bookmarks(context)
     val vault = Vault(context)
-    val browser = Browser(context, prefs)
+    val browser = Browser(context, prefs).also { browser -> browser.onDocumentChange = { tab ->
+        if (findOwner === tab) closeFind()
+        tts.stop(tab.id)
+    } }
+    val playback = app.veil.browser.PlaybackCoordinator(context,prefs,browser)
+    val tts = app.veil.browser.ReaderTts(context)
     val translations = app.veil.browser.PageTranslations(prefs)
     val downloads = DownloadManager(context, prefs, vault)
     val scope: CoroutineScope = MainScope()
@@ -63,6 +70,67 @@ class AppState(context: Context) {
     private val captureLock = kotlinx.coroutines.sync.Mutex()
 
     var editing by mutableStateOf(false)
+    var zoomOpen by mutableStateOf(false)
+    var siteInfoOpen by mutableStateOf(false)
+    var inPip by mutableStateOf(false)
+    var enterPictureInPicture: (() -> Boolean)? = null
+    @Volatile private var privateAccessEpoch = 0L
+    private var biometricBusy = false
+    fun toggleReaderTts(tab: Tab) {
+        if (tts.speaking) {
+            tts.stop()
+            return
+        }
+        tab.reader.onExitReader = { tts.stop(tab.id) }
+        tab.reader.requestText { chunks,language ->
+            if (browser.current !== tab || !tab.reader.active || shield) return@requestText
+            tts.start(chunks,language,tab.id) { browser.host?.toast(tr(R.string.ui_offline_voice_required)) }
+        }
+    }
+    var finding by mutableStateOf(false)
+    var findQuery by mutableStateOf("")
+    var findCurrent by mutableIntStateOf(0)
+    var findTotal by mutableIntStateOf(0)
+    private var findOwner: Tab? = null
+    private var findGeneration = 0L
+    fun startFind() {
+        findOwner = browser.current?.takeUnless { it.home }; finding = findOwner != null
+        findOwner?.session?.finder?.displayFlags = org.mozilla.geckoview.GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL
+        if (findQuery.isNotEmpty()) updateFind(findQuery)
+    }
+    fun closeFind() {
+        finding = false
+        findQuery = ""
+        findCurrent = 0
+        findTotal = 0
+        findGeneration++; findOwner?.session?.finder?.clear(); findOwner = null
+    }
+    fun updateFind(query: String) {
+        findQuery = query
+        val tab = findOwner?.takeIf { it === browser.current && finding } ?: return
+        val finder = tab.session.finder
+        val generation = ++findGeneration
+        if (query.isEmpty()) {
+            findCurrent = 0; findTotal = 0; finder.clear(); return
+        }
+        finder.find(query, org.mozilla.geckoview.GeckoSession.FINDER_FIND_FORWARD).accept { res ->
+            if (generation != findGeneration || tab !== browser.current || !finding) return@accept
+            findCurrent = res?.current ?: 0
+            findTotal = res?.total ?: 0
+        }
+    }
+    fun stepFind(backwards: Boolean) {
+        val tab = findOwner?.takeIf { it === browser.current && finding } ?: return
+        val finder = tab.session.finder
+        val generation = ++findGeneration
+        if (findQuery.isEmpty()) return
+        val flags = if (backwards) org.mozilla.geckoview.GeckoSession.FINDER_FIND_BACKWARDS else org.mozilla.geckoview.GeckoSession.FINDER_FIND_FORWARD
+        finder.find(null, flags).accept { res ->
+            if (generation != findGeneration || tab !== browser.current || !finding) return@accept
+            findCurrent = res?.current ?: 0
+            findTotal = res?.total ?: 0
+        }
+    }
     var tabsOpen by mutableStateOf(false)
     var menuOpen by mutableStateOf(false)
     var menuEditorOpen by mutableStateOf(false)
@@ -253,15 +321,17 @@ class AppState(context: Context) {
         editing = false
         if (text.isBlank()) return
         val t0 = android.os.SystemClock.elapsedRealtime()
+        val epoch = privateAccessEpoch
         scope.launch {
             val isCode = withContext(Dispatchers.IO) { vault.matches(text) }
             if (BuildConfig.DEBUG) android.util.Log.d("VeilPerf", "code check ${android.os.SystemClock.elapsedRealtime() - t0} ms")
             if (isCode) {
+                if (privateAccessEpoch != epoch || shield) return@launch
                 if (vault.opened == null) {
                     unlocking = true
-                    val ok = withContext(Dispatchers.Default) { vault.unlock(text) }
+                    val ok = withContext(Dispatchers.Default) { vault.unlock(text) { privateAccessEpoch == epoch } }
                     unlocking = false
-                    if (!ok) return@launch
+                    if (!ok || privateAccessEpoch != epoch) { vault.lock(); return@launch }
                     downloads.privateOpened()
                 }
                 vaultFrom = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
@@ -274,6 +344,35 @@ class AppState(context: Context) {
         }
     }
 
+    fun openVaultBiometric(context: Context) {
+        if (biometricBusy || !app.veil.vault.VaultBiometric.isEnrolled(context)) return
+        if (vault.opened != null) {
+            vaultFrom = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
+            editing = false
+            vaultOpen = true
+            return
+        }
+        biometricBusy = true
+        val epoch = privateAccessEpoch
+        app.veil.vault.VaultBiometric.unlock(context, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { dek ->
+            if (dek == null) { biometricBusy = false; return@unlock }
+            scope.launch {
+                val ok = try { withContext(Dispatchers.Default) { vault.unlockWithDek(dek) { epoch == privateAccessEpoch } } }
+                    finally { dek.fill(0); biometricBusy = false }
+                if (epoch != privateAccessEpoch) return@launch
+                if (!ok) {
+                    app.veil.vault.VaultBiometric.disable(appContext)
+                    browser.host?.toast(tr(R.string.ui_biometric_failed))
+                    return@launch
+                }
+                downloads.privateOpened()
+                vaultFrom = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
+                editing = false
+                vaultOpen = true
+            }
+        }
+    }
+
     fun openVaultAddress(text: String): Boolean {
         if (vault.opened == null) return false
         val url = Search.resolve(text,prefs) ?: return false
@@ -283,6 +382,8 @@ class AppState(context: Context) {
     }
 
     fun lockVault() {
+        privateAccessEpoch++; app.veil.vault.VaultBiometric.cancel()
+        tts.owner?.let { id -> if (browser.tabs.any { it.id == id && it.vault }) tts.stop() }
         if (browser.current?.vault == true) readerSettingsOpen = false
         if (translations.tab?.vault == true) translations.tab = null
         if (identityTab?.vault == true) identityTab = null
@@ -301,6 +402,7 @@ class AppState(context: Context) {
 
     /** One tap: close every tab, wipe site data, lock the private space. */
     fun panic() {
+        playback.pause(); playback.syncService(false); inPip = false
         readerSettingsOpen = false; refreshJob?.cancel(); einkFlash = 0
         translations.tab = null
         if (menuEditorOpen) closeMenuEditor(reopen = false)
@@ -312,6 +414,10 @@ class AppState(context: Context) {
         cancelExports?.invoke()
         downloads.wipe()
         closeScan()
+        closeFind()
+        tts.stop()
+        zoomOpen = false
+        siteInfoOpen = false
         editing = false
         tabsOpen = false
         menuOpen = false
@@ -323,7 +429,9 @@ class AppState(context: Context) {
 
     /** Leaving via back: close everything, but keep cookies if you chose to. */
     fun exit() {
+        playback.pause(); playback.syncService(false); closeFind(); zoomOpen = false; siteInfoOpen = false
         readerSettingsOpen = false; refreshJob?.cancel(); einkFlash = 0
+        tts.shutdown()
         updater.cancel()
         translations.tab = null
         if (menuEditorOpen) closeMenuEditor(reopen = false)
@@ -347,7 +455,10 @@ class AppState(context: Context) {
             try {
                 downloads.destroyPrivate()
                 lockVault()
-                withContext(Dispatchers.IO) { vault.destroy() }
+                withContext(Dispatchers.IO) {
+                    app.veil.vault.VaultBiometric.disable(appContext)
+                    vault.destroy()
+                }
             } catch (_: Exception) { browser.host?.toast(tr(R.string.ui_could_not_delete)) }
         }
     }

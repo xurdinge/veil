@@ -28,10 +28,13 @@ internal class Permissions(private val b: Browser, private val tab: Tab) : Permi
 
     override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> =
         when (perm.permission) {
-            // Muted autoplay and DRM video playback are allowed; sound never starts on its own.
+            // Muted autoplay and DRM video playback are allowed; audible autoplay follows the per-tab toggle.
             PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
             PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
             -> GeckoResult.fromValue(ContentPermission.VALUE_ALLOW)
+
+            PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+            -> GeckoResult.fromValue(if (tab.allowAudibleAutoplay) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
 
             PermissionDelegate.PERMISSION_GEOLOCATION -> {
                 val r = GeckoResult<Int>()

@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_immediate">"Сразу"</string>
+    <string name="ui_clear_on_screen_off">"Очищать всё при выключении экрана"</string>
+    <string name="ui_more_actions">"Другие действия"</string>
+    <string name="ui_close_other_tabs">"Закрыть другие вкладки"</string>
+    <string name="ui_close_tabs_to_right">"Закрыть вкладки справа"</string>
+    <string name="ui_filter_tabs">"Фильтр вкладок"</string>
+    <string name="ui_find_in_page">"Поиск на странице"</string>
+    <string name="ui_find_previous">"Предыдущее совпадение"</string>
+    <string name="ui_find_next">"Следующее совпадение"</string>
+    <string name="ui_page_zoom">"Масштаб страницы"</string>
+    <string name="ui_set_as_default">"Сделать по умолчанию"</string>
+    <string name="ui_edge_gestures">"Навигация свайпом от края"</string>
+    <string name="ui_volume_key_paging">"Листание клавишами громкости"</string>
+    <string name="ui_read_aloud">"Читать вслух"</string>
+    <string name="ui_tts_unavailable">"Озвучивание текста недоступно"</string>
+    <string name="ui_rate_x">"%1$sx"</string>
+    <string name="ui_site_info">"Информация о сайте"</string>
+    <string name="ui_connection_secure">"Соединение защищено"</string>
+    <string name="ui_connection_not_secure">"Соединение не защищено"</string>
+    <string name="ui_javascript">"JavaScript"</string>
+    <string name="ui_allow_audible_autoplay">"Разрешить автовоспроизведение со звуком"</string>
+    <string name="ui_biometric_unlock">"Биометрическая разблокировка"</string>
+    <string name="ui_biometric_enabled">"Биометрическая разблокировка включена"</string>
+    <string name="ui_biometric_disabled">"Биометрическая разблокировка отключена"</string>
+    <string name="ui_biometric_failed">"Ошибка биометрической проверки"</string>
+    <string name="ui_picture_in_picture">"Картинка в картинке"</string>
+    <string name="ui_background_audio">"Воспроизведение звука в фоне"</string>
+    <string name="ui_folder_optional">"Папка или тег (необязательно)"</string>
+    <string name="ui_auto_export">"Автоматически экспортировать загрузки"</string>
+    <string name="ui_offline_voice_required">"Нет доступного офлайн-голоса"</string>
+    <string name="ui_media_playback">"Воспроизведение медиа"</string>
+    <string name="ui_media_playing">"Veil воспроизводит медиа"</string>
+    <string name="ui_media_paused">"Воспроизведение приостановлено"</string>
+    <string name="ui_pip_unavailable">"Режим «картинка в картинке» недоступен"</string>
+    <string name="ui_auto_export_failed">"Не удалось выполнить автоэкспорт"</string>
+    <string name="ui_tab_swipe">"Смена вкладок свайпом адресной строки"</string>
+    <string name="ui_bookmark_group">"Группа (необязательно)"</string>
+</resources>

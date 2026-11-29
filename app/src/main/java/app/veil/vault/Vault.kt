@@ -25,6 +25,7 @@ data class VaultItem(val title: String, val url: String, val added: Long)
  * The data file is padded to 16 KiB steps so its size does not reveal how many items it holds.
  */
 class Vault(context: Context) {
+    private val appContext = context.applicationContext
     private val dir = context.noBackupFilesDir
     private val headFile = File(dir, "gfx_shader.idx")
     private val dataFile = File(dir, "gfx_shader.bin")
@@ -50,12 +51,21 @@ class Vault(context: Context) {
 
     /** Slow (Argon2id). Call off the main thread. */
     @Synchronized
-    fun unlock(input: String): Boolean {
+    fun unlock(input: String,allowed: () -> Boolean = { true }): Boolean {
         val code = input.trim()
         val head = readHead() ?: return false
         val dek = unwrap(code, head) ?: return false
-        val decoded = runCatching { decode(VaultCrypto.open(dek, dataFile.readBytes())) }.getOrNull() ?: return false
-        opened = Opened(dek, mutableStateListOf<VaultItem>().apply { addAll(decoded.first) }, decoded.second)
+        return try { unlockWithDek(dek,allowed) } finally { dek.fill(0) }
+    }
+
+    @Synchronized
+    fun unlockWithDek(dek: ByteArray,allowed: () -> Boolean = { true }): Boolean {
+        if (dek.size != 32) return false
+        val copy = dek.copyOf()
+        val decoded = runCatching { decode(VaultCrypto.open(copy, dataFile.readBytes())) }.getOrNull()
+        if (decoded == null || !allowed()) { copy.fill(0); return false }
+        opened?.dek?.fill(0)
+        opened = Opened(copy, mutableStateListOf<VaultItem>().apply { addAll(decoded.first) }, decoded.second)
         return true
     }
 
@@ -91,14 +101,18 @@ class Vault(context: Context) {
         if (!exists()) {
             if (cur.isNotEmpty()) return false
             val dek = VaultCrypto.randomBytes(32)
-            writeHead(next, dek)
-            writeData(dek, emptyList())
+            try { writeHead(next, dek); writeData(dek, emptyList()) }
+            finally { dek.fill(0) }
+            VaultBiometric.disable(appContext)
             return true
         }
         val head = readHead() ?: return false
         val dek = unwrap(cur, head) ?: return false
-        writeHead(next, dek)
-        opened?.let { if (!it.dek.contentEquals(dek)) it.dek = dek }
+        try {
+            writeHead(next, dek)
+            opened?.let { if (!it.dek.contentEquals(dek)) { it.dek.fill(0); it.dek = dek.copyOf() } }
+        } finally { dek.fill(0) }
+        VaultBiometric.disable(appContext)
         return true
     }
 
@@ -132,6 +146,7 @@ class Vault(context: Context) {
     /** Erases the space completely. */
     @Synchronized
     fun destroy() {
+        VaultBiometric.disable(appContext)
         lock()
         listOf(headFile, dataFile).forEach { f ->
             if (f.exists()) {

@@ -49,7 +49,9 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     var onChanged: (() -> Unit)? = null
     var onStopCapture: ((DownloadTask) -> Unit)? = null
     val activeCount get() = tasks.count { it.active }
-    val working get() = activeCount > 0 || exports.progress != null
+    val automaticExports = AutomaticExports(context,prefs,store,exports,scope)
+    // Completion still owns work while the encrypted index is persisted and export is enqueued.
+    val working get() = activeCount > 0 || jobs.values.any { it.isActive } || exports.progress != null || automaticExports.running
     val aggregateProgress get() = tasks.filter { it.active }.let { active ->
         val total = active.sumOf { it.total.coerceAtLeast(0) }
         if (total <= 0) 0f else (active.sumOf { it.received }.toFloat() / total).coerceIn(0f, 1f)
@@ -57,6 +59,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
 
     init {
         exports.onChanged = { changed() }
+        automaticExports.onChanged = { changed() }
         val loadedGeneration = generation
         val initialReady = ready
         scope.launch {
@@ -106,6 +109,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         if (discard || task.received == 0L) { delete(task); return }
         task.tracks = task.tracks.map { track -> track.copy(segments = track.segments.map { it.copy(durationUs = durationUs.coerceAtLeast(1_000_000)) }) }
         task.total = task.received; task.state = DownloadState.COMPLETE; task.headers = emptyMap(); persist(); changed()
+        automaticExports.enqueue(task)
     }
 
     suspend fun enqueue(resource: Resource, selection: String = "", incoming: InputStream? = null, filename: String? = null): DownloadTask {
@@ -186,6 +190,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                         task.state = DownloadState.COMPLETE; task.headers = emptyMap(); task.speed = 0
                         task.total = task.received
                         persist()
+                        automaticExports.enqueue(task)
                     }
                 }
             } catch (_: CancellationException) {
@@ -491,6 +496,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
 
     /** Explicit browser exit stops transfers and commits their encrypted resume state. */
     suspend fun stopForExit(clear: Boolean) {
+        automaticExports.cancel()
         ready.await()
         val active = tasks.filter { it.active }.toList()
         val stopping = active.mapNotNull { jobs[it.id] }
@@ -502,6 +508,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     }
 
     fun wipe() {
+        automaticExports.cancel()
         generation++
         privateSession++
         privateLoaded = false; privateReady.complete(Unit)

@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_immediate">"즉시"</string>
+    <string name="ui_clear_on_screen_off">"화면이 꺼질 때 모두 지우기"</string>
+    <string name="ui_more_actions">"더 많은 작업"</string>
+    <string name="ui_close_other_tabs">"다른 탭 닫기"</string>
+    <string name="ui_close_tabs_to_right">"오른쪽 탭 닫기"</string>
+    <string name="ui_filter_tabs">"탭 필터"</string>
+    <string name="ui_find_in_page">"페이지에서 찾기"</string>
+    <string name="ui_find_previous">"이전 일치"</string>
+    <string name="ui_find_next">"다음 일치"</string>
+    <string name="ui_page_zoom">"페이지 확대/축소"</string>
+    <string name="ui_set_as_default">"기본값으로 설정"</string>
+    <string name="ui_edge_gestures">"가장자리 스와이프 탐색"</string>
+    <string name="ui_volume_key_paging">"볼륨 키로 페이지 넘기기"</string>
+    <string name="ui_read_aloud">"소리 내어 읽기"</string>
+    <string name="ui_tts_unavailable">"음성 변환을 사용할 수 없습니다"</string>
+    <string name="ui_rate_x">"%1$sx"</string>
+    <string name="ui_site_info">"사이트 정보"</string>
+    <string name="ui_connection_secure">"연결이 암호화됨"</string>
+    <string name="ui_connection_not_secure">"연결이 암호화되지 않음"</string>
+    <string name="ui_javascript">"JavaScript"</string>
+    <string name="ui_allow_audible_autoplay">"소리 포함 자동 재생 허용"</string>
+    <string name="ui_biometric_unlock">"생체 인식으로 잠금 해제"</string>
+    <string name="ui_biometric_enabled">"생체 인식 잠금 해제가 활성화됨"</string>
+    <string name="ui_biometric_disabled">"생체 인식 잠금 해제가 비활성화됨"</string>
+    <string name="ui_biometric_failed">"생체 인식 인증에 실패했습니다"</string>
+    <string name="ui_picture_in_picture">"화면 속 화면(PiP)"</string>
+    <string name="ui_background_audio">"백그라운드 오디오 재생"</string>
+    <string name="ui_folder_optional">"폴더 또는 태그(선택 사항)"</string>
+    <string name="ui_auto_export">"완료된 다운로드 자동 내보내기"</string>
+    <string name="ui_offline_voice_required">"사용 가능한 오프라인 음성이 없습니다"</string>
+    <string name="ui_media_playback">"미디어 재생"</string>
+    <string name="ui_media_playing">"Veil에서 재생 중"</string>
+    <string name="ui_media_paused">"재생 일시중지됨"</string>
+    <string name="ui_pip_unavailable">"화면 속 화면을 사용할 수 없습니다"</string>
+    <string name="ui_auto_export_failed">"자동 내보내기 실패"</string>
+    <string name="ui_tab_swipe">"주소창을 밀어 탭 전환"</string>
+    <string name="ui_bookmark_group">"그룹 (선택 사항)"</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_immediate">"即時"</string>
+    <string name="ui_clear_on_screen_off">"画面オフ時にすべて消去"</string>
+    <string name="ui_more_actions">"その他の操作"</string>
+    <string name="ui_close_other_tabs">"他のタブを閉じる"</string>
+    <string name="ui_close_tabs_to_right">"右側のタブを閉じる"</string>
+    <string name="ui_filter_tabs">"タブを絞り込む"</string>
+    <string name="ui_find_in_page">"ページ内検索"</string>
+    <string name="ui_find_previous">"前の一致"</string>
+    <string name="ui_find_next">"次の一致"</string>
+    <string name="ui_page_zoom">"ページ拡大率"</string>
+    <string name="ui_set_as_default">"既定に設定"</string>
+    <string name="ui_edge_gestures">"エッジスワイプ操作"</string>
+    <string name="ui_volume_key_paging">"音量キーでページ送り"</string>
+    <string name="ui_read_aloud">"音声読み上げ"</string>
+    <string name="ui_tts_unavailable">"音声読み上げを利用できません"</string>
+    <string name="ui_rate_x">"%1$sx"</string>
+    <string name="ui_site_info">"サイト情報"</string>
+    <string name="ui_connection_secure">"接続は暗号化されています"</string>
+    <string name="ui_connection_not_secure">"接続は暗号化されていません"</string>
+    <string name="ui_javascript">"JavaScript"</string>
+    <string name="ui_allow_audible_autoplay">"音声付き自動再生を許可"</string>
+    <string name="ui_biometric_unlock">"生体認証でロック解除"</string>
+    <string name="ui_biometric_enabled">"生体認証を有効にしました"</string>
+    <string name="ui_biometric_disabled">"生体認証を無効にしました"</string>
+    <string name="ui_biometric_failed">"生体認証に失敗しました"</string>
+    <string name="ui_picture_in_picture">"ピクチャーインピクチャー"</string>
+    <string name="ui_background_audio">"バックグラウンド音声再生"</string>
+    <string name="ui_folder_optional">"フォルダまたはタグ（任意）"</string>
+    <string name="ui_auto_export">"完了したダウンロードを自動で書き出す"</string>
+    <string name="ui_offline_voice_required">"オフライン音声がありません"</string>
+    <string name="ui_media_playback">"メディア再生"</string>
+    <string name="ui_media_playing">"Veil で再生中"</string>
+    <string name="ui_media_paused">"再生を一時停止中"</string>
+    <string name="ui_pip_unavailable">"ピクチャーインピクチャーを利用できません"</string>
+    <string name="ui_auto_export_failed">"自動書き出しに失敗しました"</string>
+    <string name="ui_tab_swipe">"アドレスバーをスワイプしてタブ切替"</string>
+    <string name="ui_bookmark_group">"グループ（任意）"</string>
+</resources>

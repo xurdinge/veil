@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
@@ -93,6 +95,10 @@ private val HOME_CELL = 64.dp
 fun HomePage(app: AppState) {
     val c = C.c
     val items = app.bookmarks.items
+    val folders = app.bookmarks.folders
+    var selectedFolder by remember { mutableStateOf("") }
+    if (selectedFolder.isNotEmpty() && selectedFolder !in folders) selectedFolder = ""
+    val visible = if (selectedFolder.isEmpty()) items else items.filter { it.folder == selectedFolder }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
     NativeStylePage {
     BoxWithConstraints(Modifier.fillMaxSize().background(if (S.current.material.glass) androidx.compose.ui.graphics.Color.Transparent else c.bg)) {
@@ -109,7 +115,18 @@ fun HomePage(app: AppState) {
             HomeSearchBox(app)
             if (items.isNotEmpty()) {
                 Spacer(Modifier.height(HOME_GAP))
-                items.chunked(4).forEach { row ->
+                if (folders.isNotEmpty()) {
+                    LazyRow(
+                        Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(bottom = D.s3),
+                        horizontalArrangement = Arrangement.spacedBy(D.s2),
+                    ) {
+                        item { DownloadFilter(tr(R.string.ui_all),selectedFolder.isEmpty()) { selectedFolder = "" } }
+                        items(folders) { folder ->
+                            DownloadFilter(folder,selectedFolder == folder) { selectedFolder = if (selectedFolder == folder) "" else folder }
+                        }
+                    }
+                }
+                visible.chunked(4).forEach { row ->
                     Row(
                         Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(bottom = D.s4),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -171,6 +188,11 @@ fun HomePage(app: AppState) {
             },
             onSave = { t, u ->
                 app.bookmarks.update(bm, t, u)
+                editing = null
+            },
+            folder = bm.folder,
+            onSaveWithFolder = { t, u, f ->
+                app.bookmarks.update(bm, t, u, f)
                 editing = null
             },
         )

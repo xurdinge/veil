@@ -87,36 +87,39 @@ fun ResourcePreviewScreen(app: AppState, request: ResourcePreview) {
     }
 }
 
+internal fun previewWindow(view: android.view.View): android.view.Window? =
+    (view.parent as? DialogWindowProvider)?.window ?: view.context.activity()?.window
+
 @Composable
-internal fun PreviewFrame(app: AppState, name: String, overlay: Boolean = false, onClose: () -> Unit = { app.closePreview() }, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn)) {
-        StyleDialogWindow(grayscaleMedia = true)
+internal fun PreviewFrame(app: AppState,name: String,overlay: Boolean = false,onClose: () -> Unit = { app.closePreview() },content: @Composable () -> Unit) {
+    @Composable fun frame() {
+        if (!overlay) StyleDialogWindow(grayscaleMedia = true)
         val view = LocalView.current
-        DisposableEffect(view, overlay) {
-            (view.parent as? DialogWindowProvider)?.window?.let {
-                WindowCompat.setDecorFitsSystemWindows(it, false)
-                it.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                WindowCompat.getInsetsController(it, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+        DisposableEffect(view,overlay) {
+            previewWindow(view)?.let {
+                it.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                WindowCompat.setDecorFitsSystemWindows(it,false)
+                if (!overlay) it.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
+                WindowCompat.getInsetsController(it,view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
             }
-            onDispose { }
+            onDispose { if (overlay && !app.prefs.noScreenshots) previewWindow(view)?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
         }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (overlay) content() else Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                Row(Modifier.fillMaxWidth().height(D.bar).padding(horizontal = D.s2), verticalAlignment = Alignment.CenterVertically) {
-                    IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.ui_back), onClick = { app.closePreview() }, tint = Color.White)
-                    Text(name, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Row(Modifier.fillMaxWidth().height(D.bar).padding(horizontal = D.s2),verticalAlignment = Alignment.CenterVertically) {
+                    IconBtn(Icons.AutoMirrored.Rounded.ArrowBack,tr(R.string.ui_back),onClick = onClose,tint = Color.White)
+                    Text(name,style = T.title,color = Color.White,maxLines = 1,overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = D.s2))
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    content()
-                }
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             }
-            if (app.shield) Box(Modifier.fillMaxSize().background(C.c.bg), contentAlignment = Alignment.Center) {
-                VeilMark(Modifier.size(D.bar))
-            }
+            if (app.shield && !app.inPip) Box(Modifier.fillMaxSize().background(C.c.bg),contentAlignment = Alignment.Center) { VeilMark(Modifier.size(D.bar)) }
         }
     }
+    // Video belongs to the Activity window so Android PiP can retain its surface and player.
+    // MainActivity applies FLAG_SECURE whenever previewing; image/PDF dialogs stay SecureOn.
+    if (overlay) frame() else Dialog(onDismissRequest = onClose,properties = DialogProperties(
+        usePlatformDefaultWidth = false,decorFitsSystemWindows = false,securePolicy = SecureFlagPolicy.SecureOn)) { frame() }
 }
 
 @Composable

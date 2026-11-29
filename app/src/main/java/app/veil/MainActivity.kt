@@ -42,6 +42,7 @@ import app.veil.ui.theme.BinaryDisplay
 import app.veil.ui.theme.isDark
 import app.veil.ui.theme.resolveStyle
 import app.veil.vault.VaultCrypto
+import app.veil.vault.VaultBiometric
 import app.veil.download.DownloadTask
 import app.veil.download.DownloadService
 import app.veil.download.Exporter
@@ -132,6 +133,7 @@ class BrowserActivity : ComponentActivity(), Host {
         app.scope.launch { runCatching { app.icons.restore() } }
         Engine.init(this, app.prefs)
         app.browser.ensureTab()
+        androidx.core.content.ContextCompat.registerReceiver(this,screenOffReceiver,android.content.IntentFilter(Intent.ACTION_SCREEN_OFF),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         // The system grabs the recents thumbnail before our cover can draw, so on Android 13+
         // we opt out of live thumbnails entirely; recents then shows a plain Veil card.
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
@@ -139,6 +141,7 @@ class BrowserActivity : ComponentActivity(), Host {
         // Keys exist on every install, so their presence says nothing about the private space.
         Thread { runCatching { VaultCrypto.ensureKeys() } }.start()
         app.browser.host = this
+        app.enterPictureInPicture = ::enterPlaybackPip
         app.pickExportFolder = { remember ->
             folderMutex.lock()
             try {
@@ -178,7 +181,7 @@ class BrowserActivity : ComponentActivity(), Host {
         val composition = window.decorView.createLifecycleAwareWindowRecomposer(motionScale,lifecycle)
         setContent(parent = composition) {
             val dark = isDark(app.prefs.theme)
-            VeilTheme(dark,app.prefs.interfaceStyle,app.prefs.eink,app.prefs.glassTint/100f,app.prefs.einkBinary && BinaryDisplay.supported) {
+            VeilTheme(dark,app.prefs.interfaceStyle,app.prefs.eink,app.prefs.glassTint/100f,app.prefs.einkBinary && BinaryDisplay.supported,grayscaleMedia = app.previewing) {
                 LaunchedEffect(dark,app.prefs.interfaceStyle,app.prefs.eink,app.prefs.appIcon) { syncTaskAppearance() }
                 LaunchedEffect(dark,app.prefs.eink,app.prefs.einkContrast,app.prefs.einkReducedMotion,AppLanguage.tag) { app.applyAppearance() }
                 LaunchedEffect(dark, app.scan != null, app.previewing) {
@@ -226,12 +229,16 @@ class BrowserActivity : ComponentActivity(), Host {
         automaticUpdateDelay?.cancel(); app.updater.stopAutomaticCheck()
         syncTaskAppearance()
         super.onPause()
+        app.tts.stop()
+        app.playback.inBackground = true
+        if (app.playback.canContinueAudio || app.inPip) app.playback.syncService()
+        else { app.playback.pause(); app.playback.syncService(false) }
         app.browser.tabs.filter { it.sniffer.recording }.forEach { it.sniffer.requestRecording(false) }
         // Cover first (synchronously), then swap in a blurred snapshot of the page if it
         // arrives in time. The system's recents thumbnail is taken after this frame.
         val showPage = app.pageVisible
-        app.shield = true
-        if (showPage && !app.prefs.eink) {
+        app.shield = !app.inPip
+        if (showPage && !app.prefs.eink && !app.inPip) {
             app.browser.capture()?.accept({ bmp ->
                 if (bmp != null && app.shield) {
                     val small = bmp.scale((bmp.width / 4).coerceAtLeast(1), (bmp.height / 4).coerceAtLeast(1))
@@ -246,6 +253,9 @@ class BrowserActivity : ComponentActivity(), Host {
         super.onResume()
         app.shield = false
         app.shieldImage = null
+        app.playback.inBackground = false
+        app.playback.syncService(false)
+        app.browser.current?.session?.setActive(true)
         automaticUpdateDelay?.cancel()
         automaticUpdateDelay = lifecycleScope.launch {
             delay(2000)
@@ -261,7 +271,7 @@ class BrowserActivity : ComponentActivity(), Host {
             val tab = app.browser.current
             val readerPaging = tab?.reader?.active == true && (app.prefs.readerPaging == 1 || app.prefs.readerPaging < 0 && app.prefs.eink)
             if (event.action == android.view.KeyEvent.ACTION_DOWN && app.pageVisible && !app.browser.fullscreen && tab?.reader?.imageOpen != true &&
-                (readerPaging || app.prefs.eink && app.prefs.einkPaging == 1)) {
+                (readerPaging || app.prefs.eink && app.prefs.einkPaging == 1 || app.prefs.volumeKeyPaging)) {
                 if (tab?.reader?.page(if (code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1) == true) { pagingKey = code; return true }
             }
         }
@@ -286,20 +296,25 @@ class BrowserActivity : ComponentActivity(), Host {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        VaultBiometric.cancel()
+        if (!app.inPip && !app.playback.canContinueAudio) app.playback.stopBackground()
+        if (!app.inPip && !app.playback.canContinueAudio) app.browser.current?.session?.setActive(false)
         // Leaving the app locks the private space and closes its tabs.
         app.lockVault()
         if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingExportFolder && !app.pickingAppIcon && exportTickets.isEmpty()) {
-            handler.postDelayed(autoClear, app.prefs.autoClearDelay * 1000L)
+            handler.postDelayed(autoClear, app.prefs.autoClearDelay.coerceIn(0,60) * 1000L)
         }
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOffReceiver) }
         contentResolver.unregisterContentObserver(motionObserver)
         handler.removeCallbacks(autoClear)
         if (isFinishing) {
             // A fresh activity may already own these callbacks during a quick reopen.
             if (app.browser.host === this) {
                 app.browser.host = null
+                app.enterPictureInPicture = null
                 app.exportFiles = null; app.cancelExports = null
                 app.pickExportFolder = null
             }
@@ -310,6 +325,38 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     private var exiting = false
+    private val screenOffReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?,intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && app.prefs.clearOnScreenOff) {
+                app.panic(); finishAndRemoveTask()
+            }
+        }
+    }
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        enterPlaybackPip()
+    }
+    private fun enterPlaybackPip(): Boolean {
+        if (app.playback.canPip && (!app.previewing || app.playback.nativePlayer != null) && app.scan == null && !app.settingsOpen && !app.vaultOpen && !app.editing &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            app.inPip = true
+            val ratio = app.playback.aspect.coerceIn(1f/2.39f,2.39f)
+            val entered = runCatching { enterPictureInPictureMode(android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational((ratio*1000).toInt(),1000)).build()) }.getOrDefault(false)
+            if (!entered) app.inPip = false
+            return entered
+        }
+        return false
+    }
+    override fun onPictureInPictureModeChanged(inPicture: Boolean,newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPicture,newConfig)
+        app.inPip = inPicture
+        if (inPicture) { app.shield = false; app.shieldImage = null }
+        else if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            app.shield = true
+            if (!app.playback.canContinueAudio) app.playback.stopBackground()
+        }
+    }
     private fun exit() = exitBrowser()
 
     override fun exitBrowser() {
