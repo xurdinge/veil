@@ -65,11 +65,25 @@ class BrowserActivity : ComponentActivity(), Host {
     }
     private val app by lazy { (application as VeilApp).state }
     private var automaticUpdateDelay: Job? = null
+    private fun nativeDarkMode() = app.prefs.theme == 2 || app.prefs.theme == 0 && resources.configuration.uiMode and
+        android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    private fun syncNativeTheme() {
+        val p = app.prefs
+        // OEM recents covers can read native theme attributes instead of TaskDescription.
+        // Use fixed palettes: the system's -night qualifier may disagree with Veil's theme.
+        setTheme(if (nativeDarkMode()) {
+            if (p.eink || p.interfaceStyle == 1) R.style.Theme_Veil_NativeBlack else R.style.Theme_Veil_NativeDark
+        } else when {
+            p.eink -> R.style.Theme_Veil_NativeInkLight
+            p.interfaceStyle == 1 -> R.style.Theme_Veil_NativeGlassLight
+            else -> R.style.Theme_Veil_NativeLight
+        })
+    }
     @Suppress("DEPRECATION")
     private fun syncTaskAppearance() {
+        syncNativeTheme()
         val p = app.prefs
-        val dark = p.theme == 2 || p.theme == 0 && resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val dark = nativeDarkMode()
         val color = resolveStyle(dark,p.interfaceStyle,p.eink,p.glassTint/100f).colors.bg.toArgb()
         window.setBackgroundDrawable(ColorDrawable(color))
         val label = getString(R.string.app_name)
@@ -113,6 +127,7 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        syncNativeTheme()
         super.onCreate(savedInstanceState)
         app.scope.launch { runCatching { app.icons.restore() } }
         Engine.init(this, app.prefs)

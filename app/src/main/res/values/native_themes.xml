@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed palettes must not follow the device's -night resource qualifier. -->
+    <style name="Theme.Veil.NativeLight.Base" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">#F7F7F8</item>
+        <item name="android:windowBackground">#F7F7F8</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.Veil.NativeDark.Base" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#0E0F11</item>
+        <item name="android:windowBackground">#0E0F11</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.Veil.NativeLight" parent="Theme.Veil.NativeLight.Base" />
+    <style name="Theme.Veil.NativeDark" parent="Theme.Veil.NativeDark.Base" />
+    <style name="Theme.Veil.NativeGlassLight" parent="Theme.Veil.NativeLight">
+        <item name="android:colorBackground">#F2F2F7</item>
+        <item name="android:windowBackground">#F2F2F7</item>
+    </style>
+    <style name="Theme.Veil.NativeInkLight" parent="Theme.Veil.NativeLight">
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+    <style name="Theme.Veil.NativeBlack" parent="Theme.Veil.NativeDark">
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>
