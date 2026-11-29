@@ -69,19 +69,25 @@ class LanguageSupportTest {
         return walk(instrument.uiAutomation.rootInActiveWindow)
     }
     private suspend fun node(label: String, horizontal: Boolean = false): AccessibilityNodeInfo = withTimeout(15000) {
+        var forward = false
         while (true) {
             find(label)?.let { return@withTimeout it }
             fun scroll(item: AccessibilityNodeInfo?): Boolean {
                 if (item == null) return false
                 if (item.isScrollable && item.isVisibleToUser && item.actionList.any {
-                    it.id == if (horizontal) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id
-                        else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id }) {
-                    return item.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    it.id == if (horizontal) {
+                        if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id
+                    } else {
+                        if (forward) AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id
+                    } }) {
+                    return item.performAction(if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
                 }
                 for (i in 0 until item.childCount) if (scroll(item.getChild(i))) return true
                 return false
             }
-            scroll(instrument.uiAutomation.rootInActiveWindow); delay(100)
+            // Large landscape pages may leave the next target above the viewport.
+            if (!scroll(instrument.uiAutomation.rootInActiveWindow)) forward = !forward
+            delay(100)
         }
         @Suppress("UNREACHABLE_CODE") error(label)
     }

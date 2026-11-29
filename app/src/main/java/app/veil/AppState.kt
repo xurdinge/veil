@@ -79,6 +79,7 @@ class AppState(context: Context) {
     var settingsOpen by mutableStateOf(false)
     var settingsPage by mutableStateOf<app.veil.ui.SettingsPage?>(null)
     fun backSettings() {
+        if (settingsPage == app.veil.ui.SettingsPage.DOWNLOAD && downloadsOpen) { downloadSettingsOpen = false; return }
         if (settingsPage == app.veil.ui.SettingsPage.UPDATE_MIRRORS) { updater.cancelMirrorTest(); settingsPage = app.veil.ui.SettingsPage.UPDATE; return }
         if (settingsPage == app.veil.ui.SettingsPage.UPDATE) { settingsPage = app.veil.ui.SettingsPage.ABOUT; return }
         if (settingsPage == app.veil.ui.SettingsPage.TRANSLATION) settingsPage = app.veil.ui.SettingsPage.WEB

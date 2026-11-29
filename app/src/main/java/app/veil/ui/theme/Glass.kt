@@ -50,8 +50,8 @@ fun Modifier.recordVeilBackdrop(backdrop: VeilBackdrop?) = if (backdrop == null)
 }
 
 /** Applied inside every native dialog so e-ink never receives a dimming layer or window animation. */
-@Composable fun StyleDialogWindow() {
-    BinaryWindow()
+@Composable fun StyleDialogWindow(grayscaleMedia: Boolean = false) {
+    BinaryWindow(grayscaleMedia)
     if (!S.current.eink) return
     val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
     SideEffect { window?.setDimAmount(0f); window?.setWindowAnimations(0) }

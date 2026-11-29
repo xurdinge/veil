@@ -32,14 +32,16 @@ import androidx.compose.ui.unit.dp
     val control = modifier.size(52.dp,D.touch).then(if (onCheckedChange != null) Modifier.toggleable(checked,enabled,Role.Switch,onValueChange = onCheckedChange)
         else Modifier.semantics { toggleableState = ToggleableState(checked); role = Role.Switch }).alpha(if (enabled || style.binary) 1f else .5f)
     if (!style.material.glass && !style.eink) {
-        Box(control,contentAlignment = Alignment.Center) { Switch(checked,null,enabled = enabled,colors = colors) }
+        Box(control,contentAlignment = Alignment.Center) { Switch(checked,null,enabled = enabled,
+            colors = colors.copy(uncheckedBorderColor = C.c.textDim)) }
         return
     }
     val target = if (checked) 1f else 0f
     val position = if (style.motion.reduced) target else animateFloatAsState(target,style.motion.springSpec()).value
     Box(control,contentAlignment = Alignment.Center) {
-        Box(Modifier.size(52.dp,32.dp).styleSurface(C.c.pill,CircleShape,outline = style.eink)) {
-            if (checked) Box(Modifier.matchParentSize().background(style.controls.switchColor,CircleShape))
+        // A control's off-state track needs a fixed fill; glass cards intentionally replace their fill.
+        Box(Modifier.size(52.dp,32.dp).background(if (checked) style.controls.switchColor else C.c.pill,CircleShape)
+            .then(if (!checked) Modifier.border(if (style.eink) S.stroke else 1.dp,if (style.eink) C.c.text else C.c.textDim,CircleShape) else Modifier)) {
             Box(Modifier.align(Alignment.CenterStart).offset(x = (2+20*position).dp).size(28.dp)
                 .then(if (style.material.glass) Modifier.shadow(2.dp,CircleShape) else Modifier)
                 .background(if (style.eink) if (checked) C.c.onAccent else C.c.text else Color.White,CircleShape))

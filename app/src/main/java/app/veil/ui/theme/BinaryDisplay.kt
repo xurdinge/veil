@@ -3,6 +3,7 @@ package app.veil.ui.theme
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
+import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.View
@@ -41,6 +42,16 @@ internal object BinaryDisplay {
         }
         return attachLegacy(view)
     }
+    internal fun attachGrayscale(view: View): () -> Unit {
+        val filter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        if (Build.VERSION.SDK_INT >= 31) {
+            view.setRenderEffect(RenderEffect.createColorFilterEffect(filter))
+            return { view.setRenderEffect(null) }
+        }
+        val previousLayer = view.layerType
+        view.setLayerType(View.LAYER_TYPE_HARDWARE,Paint().apply { colorFilter = filter })
+        return { view.setLayerType(previousLayer,null) }
+    }
     internal fun attachLegacy(view: View): () -> Unit {
         if (Build.VERSION.SDK_INT >= 31) {
             view.setRenderEffect(RenderEffect.createColorFilterEffect(legacyFilter()))
@@ -51,11 +62,12 @@ internal object BinaryDisplay {
 }
 
 /** Dialogs and popups have separate roots and must opt in at their own window boundary. */
-@Composable fun BinaryWindow() {
+@Composable fun BinaryWindow(grayscaleMedia: Boolean = false) {
     val root = LocalView.current.rootView
     val enabled = S.current.binary
-    DisposableEffect(root,enabled) {
-        val release = if (enabled) BinaryDisplay.attach(root) else ({})
+    val grayscale = grayscaleMedia && S.current.eink && !enabled
+    DisposableEffect(root,enabled,grayscale) {
+        val release = when { enabled -> BinaryDisplay.attach(root); grayscale -> BinaryDisplay.attachGrayscale(root); else -> ({}) }
         onDispose { release() }
     }
 }

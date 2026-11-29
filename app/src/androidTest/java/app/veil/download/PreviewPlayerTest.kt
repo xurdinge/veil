@@ -34,6 +34,8 @@ class PreviewPlayerTest {
     private lateinit var audio: android.media.AudioManager
     private var previousVolume = 0
     private var previousAppVolume = 100
+    private var previousInk = false
+    private var previousBinary = false
 
     @Before fun setup() = runBlocking {
         server = FixtureServer(instrument.context.assets)
@@ -55,6 +57,10 @@ class PreviewPlayerTest {
         withContext(Dispatchers.Main) {
             previousClear = app.prefs.autoClear; app.prefs.autoClear = true
             previousAppVolume = app.prefs.previewVolume; app.prefs.previewVolume = 50
+            previousInk = app.prefs.eink; previousBinary = app.prefs.einkBinary
+            if (InstrumentationRegistry.getArguments().getString("test_eink") == "true") {
+                app.prefs.eink = true; app.prefs.einkBinary = false
+            }
             app.closePreview(); app.downloads.wipe()
         }
         withTimeout(15_000) { while (app.downloads.loading) delay(25) }
@@ -65,6 +71,7 @@ class PreviewPlayerTest {
         withContext(Dispatchers.Main) {
             app.closePreview(); app.downloads.wipe(); app.prefs.autoClear = previousClear
             app.prefs.previewVolume = previousAppVolume
+            app.prefs.eink = previousInk; app.prefs.einkBinary = previousBinary
             activity.finish()
         }
         server.close()
@@ -397,5 +404,31 @@ class PreviewPlayerTest {
         click("播放"); node("暂停"); delay(300)
         hold(MotionEvent.ACTION_CANCEL, "3×", "3×")
         assertNull(description("下载"))
+    }
+
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    @Test fun einkChangesPreserveProtectedDownloadPlaybackAndItsVideoSurface() = runBlocking<Unit> {
+        val task = withContext(Dispatchers.Main) { app.downloads.enqueue(resource(),"${server.base}/low.m3u8") }
+        withTimeout(30000) { while (task.state != DownloadState.COMPLETE) { assertNotEquals(task.error,DownloadState.FAILED,task.state); delay(50) } }
+        withContext(Dispatchers.Main) { app.prefs.eink = true; app.prefs.einkBinary = false; app.previewTask = task }
+        node("暂停"); delay(1000); selectRate("1.25×")
+        fun texture(view: android.view.View): android.view.TextureView? {
+            if (view is org.mozilla.geckoview.GeckoView) return null
+            if (view is android.view.TextureView) return view
+            return if (view is android.view.ViewGroup) (0 until view.childCount).firstNotNullOfOrNull { texture(view.getChildAt(it)) } else null
+        }
+        fun video() = android.view.inspector.WindowInspector.getGlobalWindowViews().firstNotNullOf { texture(it) }
+        val initial = withContext(Dispatchers.Main) { video() }
+        for ((ink,binary) in listOf(true to true,false to true,true to false)) {
+            withContext(Dispatchers.Main) { app.prefs.eink = ink; app.prefs.einkBinary = binary }
+            delay(400); awaitRate("1.25×")
+            withContext(Dispatchers.Main) {
+                assertSame("Changing display mode must retain the playing texture",initial,video())
+                val flags = (initial.rootView.layoutParams as android.view.WindowManager.LayoutParams).flags
+                assertTrue("Media previews must retain FLAG_SECURE",flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+            assertSame(task,app.previewTask)
+        }
+        click("暂停"); node("播放")
     }
 }
