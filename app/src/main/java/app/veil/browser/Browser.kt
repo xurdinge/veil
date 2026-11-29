@@ -141,7 +141,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
             tab.covering = true
             tab.url = url
             tab.loading = true
-            session.loadUri(url)
+            navigate(tab,url)
         }
         if (select) select(tab)
         return tab
@@ -227,7 +227,14 @@ class Browser(private val context: Context, val prefs: Prefs) {
             tab.url = url
             tab.loading = true
             applyIdentity(tab, url)
-            tab.session.loadUri(url)
+            navigate(tab,url)
+        }
+    }
+
+    private fun navigate(tab: Tab,url: String) {
+        val generation = ++tab.navigationGeneration
+        Engine.preparePageTheme(url,prefs.theme) {
+            if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
         }
     }
 

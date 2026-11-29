@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Veil helper",
-  "version": "2.16",
+  "version": "2.21",
   "description": "Cookie housekeeping and extra ad rules for Veil. Talks only to the Veil app.",
   "browser_specific_settings": {
     "gecko": {
@@ -50,7 +50,8 @@
     "scripts": [
       "background.js",
       "sniffer.js",
-      "identity-background.js"
+      "identity-background.js",
+      "search-theme.js"
     ]
   }
 }

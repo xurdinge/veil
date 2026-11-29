@@ -32,8 +32,10 @@ class AutomaticUpdateTest {
     private lateinit var isolated: android.content.SharedPreferences
     private lateinit var model: AppUpdater
     private val day = 24*60*60*1000L
+    private val hour = 60*60*1000L
+    private var versionOffset = 1L
     private var clock = 10*day
-    private val candidate get() = UpdateRelease(BuildConfig.VERSION_CODE+1L,"1.2.0",
+    private val candidate get() = UpdateRelease(BuildConfig.VERSION_CODE+versionOffset,"1.2.0",
         "https://github.com/xurdinge/veil/releases/download/v1.2.0/veil.apk","0".repeat(64),1024*1024,26)
     private inner class Source : UpdateSource {
         var calls = 0; var downloads = 0; var failure: Exception? = null
@@ -80,15 +82,18 @@ class AutomaticUpdateTest {
             }
         } } catch (error: TimeoutCancellationException) { throw AssertionError("Cannot click $label in ${AppLanguage.tag}",error) }
     }
-    @Test fun defaultsCheckOncePerDayAndNeverDownloadUntilRequested() = runBlocking<Unit> {
+    @Test fun successfulChecksUseAnHourlyIntervalAndSnoozeOnlyTheSameVersion() = runBlocking<Unit> {
         assertTrue(prefs.autoUpdateCheck)
         withContext(Dispatchers.Main) { model.checkAutomatically() }
         await { model.automaticPrompt != null }
         assertEquals(1,source.calls); assertEquals(0,source.downloads); assertEquals(clock,prefs.lastUpdateCheck)
         withContext(Dispatchers.Main) { model.dismissAutomaticPrompt(); model.checkAutomatically() }
         assertNull(model.automaticPrompt); assertEquals(1,source.calls)
-        clock += day
-        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { source.calls == 2 && model.automaticPrompt != null }
+        clock += hour
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { source.calls == 2 && model.stage == UpdateStage.AVAILABLE }
+        assertNull("The same snoozed version must not interrupt the user",model.automaticPrompt)
+        clock += hour; versionOffset++
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { source.calls == 3 && model.automaticPrompt != null }
         assertEquals(0,source.downloads)
     }
     @Test fun disablingCancelsInFlightChecksWhileManualChecksStillWork() = runBlocking<Unit> {
@@ -109,12 +114,57 @@ class AutomaticUpdateTest {
         withContext(Dispatchers.Main) { model.check() }; await { model.stage == UpdateStage.FAILED }
         assertEquals(R.string.update_check_failed,model.error)
         withContext(Dispatchers.Main) {
-            prefs.lastUpdateCheck = 0; source.failure = null; source.gate = CompletableDeferred(); model.checkAutomatically()
+            prefs.lastUpdateCheck = 0; prefs.updateRetryAfter = 0; prefs.updateCheckFailures = 0
+            source.failure = null; source.gate = CompletableDeferred(); model.checkAutomatically()
         }
         await { model.stage == UpdateStage.CHECKING }
         withContext(Dispatchers.Main) { model.stopAutomaticCheck(); source.gate!!.complete(Unit) }
         delay(100); assertEquals(0,prefs.lastUpdateCheck)
         withContext(Dispatchers.Main) { model.checkAutomatically() }; await { model.automaticPrompt != null }
+    }
+    @Test fun aFailedAutomaticAttemptDoesNotConsumeTheSuccessfulCheckInterval() = runBlocking<Unit> {
+        source.failure = IOException("Offline")
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { model.stage == UpdateStage.IDLE }
+        assertEquals("An offline attempt must not count as a successful check",0L,prefs.lastUpdateCheck)
+        source.failure = null; clock += 4*60*1000L
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; assertEquals(1,source.calls)
+        clock += 60*1000L
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { model.automaticPrompt != null }
+        assertEquals(2,source.calls)
+    }
+    @Test fun enablingAutomaticChecksImmediatelyRefreshesEvenAfterARecentCheck() = runBlocking<Unit> {
+        prefs.autoUpdateCheck = false; prefs.lastUpdateCheck = clock
+        withContext(Dispatchers.Main) { model.setAutomaticChecks(true) }
+        await { model.automaticPrompt != null }
+        assertEquals(1,source.calls)
+    }
+    @Test fun coldStartChecksAgainAfterARecentSuccessfulCheck() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { model.checkAutomatically() }; await { model.automaticPrompt != null }
+        withContext(Dispatchers.Main) {
+            model = AppUpdater(activity,scope,source,prefs) { clock }
+            model.checkAutomatically()
+        }
+        await { model.automaticPrompt != null }; assertEquals(2,source.calls)
+    }
+    @Test fun failuresBackOffAcrossRestartsAndManualSuccessResetsTheRetry() = runBlocking<Unit> {
+        source.failure = IOException("Offline")
+        for ((index,minutes) in listOf(5,15,60).withIndex()) {
+            withContext(Dispatchers.Main) { model.checkAutomatically() }; await { model.stage == UpdateStage.IDLE }
+            assertEquals(index+1,prefs.updateCheckFailures)
+            assertEquals(clock+minutes*60*1000L,prefs.updateRetryAfter)
+            withContext(Dispatchers.Main) {
+                model = AppUpdater(activity,scope,source,prefs) { clock }
+                model.checkAutomatically()
+            }
+            assertEquals(index+1,source.calls)
+            clock += minutes*60*1000L
+        }
+        clock -= 59*60*1000L
+        assertTrue(prefs.updateRetryAfter > clock)
+        source.failure = null
+        withContext(Dispatchers.Main) { model.check() }; await { model.stage == UpdateStage.AVAILABLE }
+        assertEquals(0,prefs.updateCheckFailures); assertEquals(0L,prefs.updateRetryAfter)
+        assertEquals(clock,prefs.lastUpdateCheck); assertNull(model.automaticPrompt)
     }
     @Test fun promptAndToggleFollowAllSixLanguagesAndStyles() = runBlocking<Unit> {
         var viewed = 0

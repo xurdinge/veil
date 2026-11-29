@@ -247,7 +247,10 @@ class BrowserActivity : ComponentActivity(), Host {
         app.shield = false
         app.shieldImage = null
         automaticUpdateDelay?.cancel()
-        automaticUpdateDelay = lifecycleScope.launch { delay(2000); app.updater.checkAutomatically() }
+        automaticUpdateDelay = lifecycleScope.launch {
+            delay(2000)
+            while (isActive) { app.updater.checkAutomatically(); delay(60000) }
+        }
     }
 
     private var pagingKey = 0

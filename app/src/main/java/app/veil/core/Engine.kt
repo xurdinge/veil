@@ -242,7 +242,8 @@ object Engine {
     private var nextHelperId = 1
 
     /** Sent but not answered yet. Re-sent if the helper restarts; every command is idempotent. */
-    private val helperPending = sortedMapOf<Int, Pair<JSONObject, () -> Unit>>()
+    private data class HelperCommand(val message: JSONObject,val fallback: () -> Unit,val complete: () -> Unit)
+    private val helperPending = sortedMapOf<Int, HelperCommand>()
 
     private fun installHelper() {
         val c = runtime.webExtensionController
@@ -263,14 +264,14 @@ object Engine {
                         port.setDelegate(object : WebExtension.PortDelegate {
                             override fun onPortMessage(message: Any, port: WebExtension.Port) {
                                 if (BuildConfig.DEBUG) Log.d(TAG, "helper: $message")
-                                (message as? JSONObject)?.optInt("id")?.let { helperPending.remove(it) }
+                                (message as? JSONObject)?.optInt("id")?.let { helperPending.remove(it)?.complete?.invoke() }
                             }
 
                             override fun onDisconnect(port: WebExtension.Port) {
                                 if (helperPort === port) helperPort = null
                             }
                         })
-                        helperPending.values.forEach { (msg, _) -> port.postMessage(msg) }
+                        helperPending.values.forEach { port.postMessage(it.message) }
                     }
                 }, "veil")
             }, { e ->
@@ -282,18 +283,18 @@ object Engine {
     /** Without the helper, fall back to GeckoView's coarser clearing (settings cookies go too). */
     private fun helperUnavailable() {
         helperFailed = true
-        helperPending.values.forEach { (_, fallback) -> fallback() }
+        helperPending.values.toList().forEach { it.fallback() }
         helperPending.clear()
     }
 
     /** Sends now, or as soon as the helper has started. [fallback] runs if the helper is missing. */
-    private fun toHelper(msg: JSONObject, fallback: () -> Unit) {
+    private fun toHelper(msg: JSONObject, complete: () -> Unit = {}, fallback: () -> Unit) {
         if (helperFailed) return fallback()
         val keep = JSONObject()
         Search.SETTINGS_COOKIES.forEach { (d, names) -> keep.put(d, JSONArray(names)) }
         val id = nextHelperId++
         msg.put("id", id).put("keep", keep)
-        helperPending[id] = msg to fallback
+        helperPending[id] = HelperCommand(msg,fallback,complete)
         helperPort?.postMessage(msg)
     }
 
@@ -342,6 +343,24 @@ object Engine {
 
     fun applyTheme(theme: Int) {
         runtime.settings.setPreferredColorScheme(colorScheme(theme))
+        toHelper(JSONObject().put("cmd","searchTheme").put("dark",searchDark(theme))) { }
+    }
+
+    private fun searchDark(theme: Int) = theme == 2 || theme == 0 && appContext.resources.configuration.uiMode and
+        android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** Wait for startup cookie clearing and the Bing listener before the first search request. */
+    fun preparePageTheme(url: String,theme: Int,ready: () -> Unit) {
+        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
+        val host = uri?.host?.lowercase(java.util.Locale.ROOT).orEmpty()
+        val path = uri?.path.orEmpty().trimEnd('/').lowercase(java.util.Locale.ROOT)
+        if ((host != "bing.com" && !host.endsWith(".bing.com")) || path !in listOf("","/search")) { ready(); return }
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var completed = false
+        val timeout = Runnable { if (!completed) { completed = true; ready() } }
+        val complete = { if (!completed) { completed = true; handler.removeCallbacks(timeout); ready() } }
+        handler.postDelayed(timeout,2000)
+        toHelper(JSONObject().put("cmd","searchTheme").put("dark",searchDark(theme)),complete = complete,fallback = complete)
     }
 
     @androidx.annotation.OptIn(org.mozilla.geckoview.ExperimentalGeckoViewApi::class)

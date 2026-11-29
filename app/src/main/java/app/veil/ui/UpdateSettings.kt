@@ -35,7 +35,7 @@ internal fun UpdateSettings(app: AppState) {
     VeilAlertDialog(onDismissRequest = { model.dismissAutomaticPrompt() },
         title = { Text(tr(R.string.update_new_version),style = T.title) },
         text = { Text(tr(R.string.update_available_message,candidate.versionName),style = T.body) },
-        confirmButton = { VeilTextButton(onClick = { model.dismissAutomaticPrompt(); onView() }) { Text(tr(R.string.update_view)) } },
+        confirmButton = { VeilTextButton(onClick = { model.dismissAutomaticPrompt(snooze = false); onView() }) { Text(tr(R.string.update_view)) } },
         dismissButton = { VeilTextButton(onClick = { model.dismissAutomaticPrompt() }) { Text(tr(R.string.update_later)) } })
 }
 

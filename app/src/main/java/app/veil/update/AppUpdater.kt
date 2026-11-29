@@ -23,19 +23,31 @@ class AppUpdater internal constructor(private val context: Context, private val 
     internal val hasAutomaticSettings get() = prefs != null
     var automaticPrompt by mutableStateOf<UpdateRelease?>(null); private set
     private var automaticChecking = false
+    private var checkedThisProcess = false
     private var checkGeneration = 0L
-    fun dismissAutomaticPrompt() { automaticPrompt = null }
+    fun dismissAutomaticPrompt(snooze: Boolean = true) {
+        if (snooze) automaticPrompt?.let { candidate ->
+            prefs?.updateSnoozedVersion = candidate.versionCode
+            prefs?.updateSnoozedUntil = now()+24*60*60*1000L
+        }
+        automaticPrompt = null
+    }
     fun setAutomaticChecks(enabled: Boolean) {
         prefs?.autoUpdateCheck = enabled
-        if (enabled) checkAutomatically() else { dismissAutomaticPrompt(); stopAutomaticCheck() }
+        if (enabled) {
+            prefs?.updateSnoozedVersion = 0L; prefs?.updateSnoozedUntil = 0L
+            checkAutomatically(force = true)
+        } else { dismissAutomaticPrompt(snooze = false); stopAutomaticCheck() }
     }
     fun stopAutomaticCheck() { if (automaticChecking) cancel() }
-    fun checkAutomatically() {
+    fun checkAutomatically(force: Boolean = false) {
         val settings = prefs ?: return
         if (!settings.autoUpdateCheck || stage in listOf(UpdateStage.CHECKING,UpdateStage.DOWNLOADING,UpdateStage.READY) ||
             installing || testingMirrors || mirrors?.testing == true) return
         val last = settings.lastUpdateCheck; val time = now()
-        if (last > 0 && time >= last && time-last < 24*60*60*1000L) return
+        val retry = settings.updateRetryAfter-time
+        if (!force && retry in 1..60*60*1000L) return
+        if (!force && checkedThisProcess && settings.updateCheckFailures == 0 && last > 0 && time >= last && time-last < 60*60*1000L) return
         check(automatic = true)
     }
     val mirrors: UpdateMirrors? get() = (source as? GitHubUpdateSource)?.mirrors
@@ -83,17 +95,22 @@ class AppUpdater internal constructor(private val context: Context, private val 
             try {
                 val candidate = source.latest()
                 currentCoroutineContext().ensureActive()
-                prefs?.lastUpdateCheck = now()
+                if (candidate.versionCode > BuildConfig.VERSION_CODE && candidate.minSdk > Build.VERSION.SDK_INT) throw UnsupportedOperationException()
+                checkedThisProcess = true
+                prefs?.lastUpdateCheck = now(); prefs?.updateRetryAfter = 0L; prefs?.updateCheckFailures = 0
                 if (candidate.versionCode <= BuildConfig.VERSION_CODE) stage = UpdateStage.CURRENT
                 else {
-                    if (candidate.minSdk > Build.VERSION.SDK_INT) throw UnsupportedOperationException()
                     release = candidate; stage = UpdateStage.AVAILABLE
-                    if (automatic && automaticChecksEnabled) automaticPrompt = candidate
+                    val snooze = (prefs?.updateSnoozedUntil ?: 0L)-now()
+                    if (automatic && automaticChecksEnabled && !(prefs?.updateSnoozedVersion == candidate.versionCode && snooze in 1..24*60*60*1000L)) automaticPrompt = candidate
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                if (automatic) { prefs?.lastUpdateCheck = now(); stage = UpdateStage.IDLE }
+                val failures = (prefs?.updateCheckFailures ?: 0).coerceIn(0,2)+1
+                prefs?.updateCheckFailures = failures
+                prefs?.updateRetryAfter = now()+when (failures) { 1 -> 5; 2 -> 15; else -> 60 }*60*1000L
+                if (automatic) { stage = UpdateStage.IDLE }
                 else fail(when {
                 e is UpdateHttpFailure && e.status == 404 -> R.string.update_no_release
                 e is UpdateHttpFailure && e.status in listOf(403,429) -> R.string.update_rate_limit

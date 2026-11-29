@@ -26,6 +26,7 @@ class Tab(
     var title by mutableStateOf("")
     var progress by mutableIntStateOf(0)
     var loading by mutableStateOf(false)
+    internal var navigationGeneration = 0L
     var canBack by mutableStateOf(false)
     var canForward by mutableStateOf(false)
     var secure by mutableStateOf(false)
