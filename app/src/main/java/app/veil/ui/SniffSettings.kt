@@ -31,8 +31,11 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SniffSettings(app: AppState) {
-    Group { SwitchRow(tr(R.string.ui_enable_sniffing_by_default),app.prefs.sniffEnabled) { app.setSniffEnabled(it) } }
-    Group { SniffDepthControl(SniffDepth.from(app.prefs.sniffDepth),app::setSniffDepth) }
+    Group {
+        SwitchRow(tr(R.string.ui_enable_sniffing_by_default),app.prefs.sniffEnabled) { app.setSniffEnabled(it) }
+        SwitchRow(tr(R.string.sniff_floating_button),app.prefs.sniffFloatingButton) { app.prefs.sniffFloatingButton = it }
+    }
+    Group { Box(Modifier.settingTarget(tr(R.string.ui_sniffing_depth))) { SniffDepthControl(SniffDepth.from(app.prefs.sniffDepth),app::setSniffDepth) } }
 }
 
 /** A single-row scale keeps the resource panel focused on its results. */

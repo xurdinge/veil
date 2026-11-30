@@ -65,7 +65,7 @@ fun AppIconSettings(app: AppState) {
                 row.forEach { preset ->
                     val checked = app.icons.current == preset
                     val image = remember(preset) { app.icons.preview(preset).asImageBitmap() }
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(S.card))
+                    Column(Modifier.weight(1f).settingTarget(preset.label).clip(RoundedCornerShape(S.card))
                         .selectable(selected = checked,enabled = !applying,role = Role.RadioButton) {
                             applying = true
                             app.scope.launch {

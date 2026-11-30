@@ -121,6 +121,7 @@ fun ListRow(
     Row(
         modifier
             .fillMaxWidth()
+            .settingTarget(title)
             .heightIn(min = D.bar)
             .then(
                 if (onClick != null || onLongClick != null) {
@@ -150,13 +151,15 @@ fun ListRow(
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, caption: String? = null, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, caption: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = C.c
     val track = S.current.controls.switchColor
-    ListRow(title, caption = caption, onClick = { onChange(!checked) }, trailing = {
+    ListRow(title, caption = caption, titleColor = if (enabled) c.text else c.textDim,
+        onClick = if (enabled) { { onChange(!checked) } } else null, trailing = {
         Switch(
             checked = checked,
             onCheckedChange = onChange,
+            enabled = enabled,
             modifier = Modifier.semantics { contentDescription = title },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = if (S.current.material.glass) Color.White else c.onAccent, checkedTrackColor = track,

@@ -149,7 +149,7 @@ class BrowserFeaturesTest {
             tap("个性化"); tap("软件图标"); node("自定义桌面图标")
             capture("app-icons")
             val pm = activity.packageManager
-            for (preset in listOf(AppIconPreset.WHITE,AppIconPreset.INDIGO,AppIconPreset.MIST,AppIconPreset.BLACK)) {
+            for (preset in AppIconPreset.entries.filter { it != previous }+previous) {
                 tap(preset.label); await { app.icons.current == preset }
                 assertEquals(preset.id,Prefs(activity).appIcon)
                 val launches = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(activity.packageName),0)

@@ -84,6 +84,11 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
     val lifecycle = LocalLifecycleOwner.current
     val activity = context.activity()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val gesturesEnabled = app.prefs.playerGestures
+    val swipeSeekEnabled = gesturesEnabled && app.prefs.playerSwipeSeek
+    val holdSpeedEnabled = gesturesEnabled && app.prefs.playerHoldSpeed
+    val swipeVolumeEnabled = gesturesEnabled && app.prefs.playerSwipeVolume
+    val swipeBrightnessEnabled = gesturesEnabled && app.prefs.playerSwipeBrightness
     val resource = task?.resource ?: request!!.resource
     val pipSupported = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) }
     val player = remember(task?.id, request?.id) {
@@ -248,12 +253,13 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             if (!mini) Box(Modifier.matchParentSize().semantics {
                 contentDescription = tr(R.string.ui_video_display); stateDescription = PreviewPlaybackRate.label(rate.actual)
                 onClick(tr(R.string.ui_show_playback_controls)) { showControls(); true }
-            }.pointerInput(rate) {
+            }.pointerInput(rate,swipeSeekEnabled,holdSpeedEnabled,swipeVolumeEnabled,swipeBrightnessEnabled) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val initialVolume = volume.fraction
                     brightness.refresh()
                     val initialBrightness = brightness.fraction
+                    val initialPosition = position
                     var cancelled = false
                     val settled = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                         while (true) {
@@ -271,9 +277,33 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                     if (settled != null) {
                         val up = currentEvent.changes.firstOrNull { it.id == down.id }
                         val delta = up?.let { it.position - down.position } ?: Offset.Zero
+                        if (up != null && up.pressed && !up.isConsumed && swipeSeekEnabled && duration > 0 && player.isCurrentMediaItemSeekable &&
+                            abs(delta.x) > viewConfiguration.touchSlop && abs(delta.x) > abs(delta.y) && currentEvent.changes.count { it.pressed } == 1) {
+                            var target = initialPosition.toFloat()/duration
+                            var released = false
+                            fun adjust(x: Float) {
+                                val span = minOf(duration,120000L)
+                                val maximum = if (session?.rangeUnsupported == true) minOf(duration,buffered) else duration
+                                target = ((initialPosition+(x-down.position.x)/size.width*span).coerceIn(0f,maximum.toFloat())/duration).coerceIn(0f,1f)
+                                dragging = target
+                            }
+                            try {
+                                adjust(up.position.x); up.consume()
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (event.changes.count { it.pressed } > 1 || change.isConsumed) break
+                                    adjust(change.position.x); change.consume()
+                                    if (!change.pressed) { released = true; break }
+                                }
+                            } finally { dragging = null; interaction++ }
+                            if (released) seek(target)
+                            return@awaitEachGesture
+                        }
                         if (up != null && up.pressed && !up.isConsumed &&
                             abs(delta.y) > viewConfiguration.touchSlop && abs(delta.y) > abs(delta.x) && currentEvent.changes.count { it.pressed } == 1) {
                             val right = down.position.x >= size.width / 2f
+                            if (right && !swipeVolumeEnabled || !right && !swipeBrightnessEnabled) return@awaitEachGesture
                             adjustingVolume = right; adjustingBrightness = !right
                             fun adjust(y: Float) {
                                 val delta = (down.position.y - y) / (size.height * 0.6f).coerceAtLeast(1f)
@@ -298,6 +328,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                         return@awaitEachGesture
                     }
                     val held = currentEvent.changes.firstOrNull { it.id == down.id && it.pressed } ?: return@awaitEachGesture
+                    if (!holdSpeedEnabled) return@awaitEachGesture
                     if (currentEvent.changes.count { it.pressed } != 1) return@awaitEachGesture
                     held.consume(); rate.beginBoost()
                     try { while (true) {

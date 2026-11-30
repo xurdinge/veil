@@ -81,5 +81,21 @@
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_mist">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
+        <activity-alias android:name=".LauncherAmber" android:targetActivity=".BrowserActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_amber">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherAurora" android:targetActivity=".BrowserActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_aurora">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherRose" android:targetActivity=".BrowserActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_rose">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherOrbit" android:targetActivity=".BrowserActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_orbit">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
     </application>
 </manifest>

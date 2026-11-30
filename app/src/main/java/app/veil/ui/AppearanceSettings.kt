@@ -31,7 +31,7 @@ import app.veil.ui.theme.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun StyleChoices(title: String,labels: List<String>,selected: Int,onSelect: (Int) -> Unit) {
     val c = C.c
-    Column(Modifier.fillMaxWidth().padding(horizontal = D.s4,vertical = D.s2)) {
+    Column(Modifier.fillMaxWidth().settingTarget(title).padding(horizontal = D.s4,vertical = D.s2)) {
         Text(title,style = T.body,color = c.text,modifier = Modifier.padding(bottom = D.s2))
         FlowRow(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement = Arrangement.spacedBy(D.s2),verticalArrangement = Arrangement.spacedBy(D.s2)) {
             labels.forEachIndexed { index,label ->
@@ -60,7 +60,7 @@ import app.veil.ui.theme.*
     InterfaceStyleCards(app)
     Group {
         if (p.interfaceStyle == 1 && !p.eink) {
-            Text(tr(R.string.appearance_glass_tint),style = T.body,color = C.c.text,modifier = Modifier.padding(horizontal = D.s4,vertical = D.s2))
+            Text(tr(R.string.appearance_glass_tint),style = T.body,color = C.c.text,modifier = Modifier.settingTarget(tr(R.string.appearance_glass_tint)).padding(horizontal = D.s4,vertical = D.s2))
             Slider(value = p.glassTint.coerceIn(GlassStyle.minimumTint,100).toFloat(),onValueChange = { p.glassTint = it.toInt() },valueRange = GlassStyle.minimumTint.toFloat()..100f,
                 modifier = Modifier.fillMaxWidth().heightIn(min = D.touch).padding(horizontal = D.s4).semantics { contentDescription = tr(R.string.appearance_glass_tint) })
             Row(Modifier.fillMaxWidth().padding(horizontal = D.s4)) {
@@ -106,7 +106,7 @@ import app.veil.ui.theme.*
 
 @Composable internal fun ReaderAppearanceControls(app: AppState) {
     val p = app.prefs
-    Row(Modifier.fillMaxWidth().padding(horizontal = D.s4)) {
+    Row(Modifier.fillMaxWidth().settingTarget(tr(R.string.reader_font_size)).padding(horizontal = D.s4)) {
         Text(tr(R.string.reader_font_size),style = T.body,color = C.c.text,modifier = Modifier.weight(1f))
         Text((15+2*p.readerFontSize.coerceIn(0,6)).toString(),style = T.body,color = C.c.textDim)
     }

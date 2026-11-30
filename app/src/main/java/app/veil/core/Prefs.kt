@@ -45,6 +45,11 @@ class Prefs(context: Context) {
     var volumeKeyPaging by bool("volume_key_paging",false)
     var pipEnabled by bool("pip_enabled",true)
     var backgroundAudio by bool("background_audio",false)
+    var playerGestures by bool("player_gestures",true)
+    var playerSwipeSeek by bool("player_swipe_seek",true)
+    var playerHoldSpeed by bool("player_hold_speed",true)
+    var playerSwipeVolume by bool("player_swipe_volume",true)
+    var playerSwipeBrightness by bool("player_swipe_brightness",true)
     var appIcon by string("app_icon", "black")
     var engineId by string("engine", "yandex")
     /** JSON array of {id,name,template} */
@@ -52,6 +57,7 @@ class Prefs(context: Context) {
     var searchShortcuts by string("search_shortcuts", "{}")
     var sniffDepth by int("sniff_depth", SniffDepth.STANDARD.ordinal)
     var sniffEnabled by bool("sniff_enabled", true)
+    var sniffFloatingButton by bool("sniff_floating_button",true)
     var adblock by bool("adblock", true)
     /** false = HTTPS-First (upgrade, fall back to http); true = HTTPS-Only (strict) */
     var httpsStrict by bool("https_strict", false)

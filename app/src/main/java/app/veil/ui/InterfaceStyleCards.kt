@@ -31,7 +31,7 @@ import app.veil.ui.theme.*
 
 @Composable internal fun InterfaceStyleCards(app: AppState) {
     val c = C.c
-    Column(Modifier.fillMaxWidth().padding(horizontal = D.s4)) {
+    Column(Modifier.fillMaxWidth().settingTarget(tr(R.string.appearance_style)).padding(horizontal = D.s4)) {
         Text(tr(R.string.appearance_style),style = T.body,color = c.text,
             modifier = Modifier.padding(horizontal = D.s4,vertical = D.s3))
         BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {

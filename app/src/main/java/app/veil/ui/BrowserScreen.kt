@@ -208,6 +208,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
         }
         if (tab?.reader?.active == true) Box(Modifier.align(Alignment.TopStart).statusBarsPadding().fillMaxWidth(tab.reader.progress.coerceIn(0f,1f)).height(2.dp).background(c.accent))
 
+        SniffFloatingButton(app,imeVisible)
         if (app.editing) AddressEditor(app)
         if (app.tabsOpen) TabsSheet(app)
         if (app.menuOpen) MenuSheet(app)

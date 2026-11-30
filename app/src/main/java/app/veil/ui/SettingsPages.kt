@@ -1,5 +1,6 @@
 package app.veil.ui
 
+import androidx.activity.compose.BackHandler
 import app.veil.R
 import app.veil.core.tr
 import androidx.compose.foundation.background
@@ -24,11 +25,12 @@ import app.veil.core.*
 import app.veil.ui.theme.*
 import kotlinx.coroutines.launch
 
-enum class SettingsPage(@param:androidx.annotation.StringRes private val titleId: Int) {
+enum class SettingsPage(@param:androidx.annotation.StringRes val titleId: Int) {
     SEARCH(R.string.ui_search), APPEARANCE(R.string.ui_personalization), WEB(R.string.settings_browsing), ADBLOCK(R.string.ui_ad_blocking),
     INTERACTION(R.string.settings_interaction), READING(R.string.settings_reading), MEDIA(R.string.settings_media),
     PRIVACY(R.string.ui_privacy_and_security), DATA(R.string.settings_data), DOWNLOAD(R.string.settings_downloads), ABOUT(R.string.ui_about), TRANSLATION(R.string.ui_page_translation), SHORTCUTS(R.string.ui_quick_search), SNIFF(R.string.ui_sniffer), ICONS(R.string.ui_app_icon), UPDATE(R.string.update_title)
-    , EINK(R.string.eink_settings), UPDATE_MIRRORS(R.string.update_mirrors);
+    , EINK(R.string.eink_settings), UPDATE_MIRRORS(R.string.update_mirrors), PLAYER_GESTURES(R.string.player_gestures),
+    TERMS(R.string.legal_terms), PRIVACY_POLICY(R.string.legal_privacy);
     val title: String get() = tr(titleId)
     val parent: SettingsPage? get() = when (this) {
         ADBLOCK -> PRIVACY
@@ -38,6 +40,8 @@ enum class SettingsPage(@param:androidx.annotation.StringRes private val titleId
         ICONS, EINK -> APPEARANCE
         UPDATE -> ABOUT
         UPDATE_MIRRORS -> UPDATE
+        PLAYER_GESTURES -> MEDIA
+        TERMS, PRIVACY_POLICY -> ABOUT
         else -> null
     }
 }
@@ -58,14 +62,24 @@ fun SettingsScreen(app: AppState) {
     var picker by remember { mutableStateOf<String?>(null) }
     var engineForm by remember { mutableStateOf<SearchEngine?>(null) }
     var zoomPicker by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = searchOpen) { searchOpen = false }
     var taps by remember { mutableIntStateOf(0) }; var lastTap by remember { mutableLongStateOf(0L) }
     val scroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
     val glass = S.current.material.glass
     var titleHeight by remember(page,glass) { mutableIntStateOf(0) }
     val title = page?.title ?: tr(R.string.ui_settings)
+    val focus = app.settingsFocus?.takeIf { it.page == page }
+    CompositionLocalProvider(LocalSettingsFocus provides focus?.let { target ->
+        SettingsFocusContext(tr(target.titleId),target.token) { if (app.settingsFocus == target) app.settingsFocus = null }
+    }) {
     NativeStylePage {
     Column(Modifier.fillMaxSize().background(if (glass) androidx.compose.ui.graphics.Color.Transparent else c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        TopBar(if (glass && (titleHeight == 0 || scroll.value < titleHeight)) "" else title, { app.backSettings() })
+        if (searchOpen) SettingsSearchContent(app) { searchOpen = false }
+        else {
+        TopBar(if (glass && (titleHeight == 0 || scroll.value < titleHeight)) "" else title, { app.backSettings() }) {
+            IconBtn(Icons.Rounded.Search,tr(R.string.settings_search),onClick = { searchOpen = true })
+        }
         key(page) {
             Column(Modifier.weight(1f).verticalScroll(scroll)) {
                 if (glass) Text(title,style = T.large,color = c.text,modifier = Modifier.padding(horizontal = D.s6,vertical = D.s2).onSizeChanged { titleHeight = it.height })
@@ -106,7 +120,11 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.MEDIA -> Group {
                         SwitchRow(tr(R.string.ui_system_pip_on_leave),p.pipEnabled) { p.pipEnabled = it }
                         SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
+                        ValueRow(tr(R.string.player_gestures),"") { app.settingsPage = SettingsPage.PLAYER_GESTURES }
                     }
+                    SettingsPage.PLAYER_GESTURES -> PlayerGestureSettings(app)
+                    SettingsPage.TERMS -> LegalDocument(false)
+                    SettingsPage.PRIVACY_POLICY -> LegalDocument(true)
                     SettingsPage.ADBLOCK -> Group {
                         SwitchRow(tr(R.string.ui_block_ads_and_trackers),p.adblock) { p.adblock = it; Engine.setAdblock(it) }
                         ValueRow(tr(R.string.ui_filters_and_advanced_settings),"") { app.settingsOpen = false; app.browser.openUboDashboard() }
@@ -145,12 +163,15 @@ fun SettingsScreen(app: AppState) {
                             if (taps >= 7) { taps = 0; app.vaultSetupOpen = true }
                         }
                         ValueRow(tr(R.string.update_check),"") { app.settingsPage = SettingsPage.UPDATE; app.updater.check() }
+                        ValueRow(tr(R.string.legal_terms),"") { app.settingsPage = SettingsPage.TERMS }
+                        ValueRow(tr(R.string.legal_privacy),"") { app.settingsPage = SettingsPage.PRIVACY_POLICY }
                         ValueRow(tr(R.string.ui_open_source_components),"") { app.browser.requests += UiRequest.Message(app.browser.nextId(),tr(R.string.ui_open_source_components),
                             tr(R.string.ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi)) { } }
                     }
                 }
                 Spacer(Modifier.height(D.s6))
             }
+        }
         }
     }
     when (picker) {
@@ -176,6 +197,7 @@ fun SettingsScreen(app: AppState) {
         PickDialog(tr(R.string.ui_page_zoom),levels.map { "$it%" },levels.indices.minBy { kotlin.math.abs(levels[it]-p.pageZoom) },{ zoomPicker = false }) { index ->
             p.pageZoom = levels[index]; app.browser.tabs.forEach { it.reader.setZoom(p.pageZoom) }
         }
+    }
     }
     }
 }

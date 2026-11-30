@@ -27,11 +27,15 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-enum class AppIconPreset(val id: String, @param:androidx.annotation.StringRes private val labelId: Int, val resource: Int, val launcher: String) {
+enum class AppIconPreset(val id: String, @param:androidx.annotation.StringRes val labelId: Int, val resource: Int, val launcher: String) {
     BLACK("black",R.string.ui_default,R.mipmap.ic_launcher,"MainActivity"),
     WHITE("white",R.string.ui_white,R.mipmap.ic_launcher_white,"LauncherWhite"),
     INDIGO("indigo",R.string.ui_indigo,R.mipmap.ic_launcher_indigo,"LauncherIndigo"),
     MIST("mist",R.string.ui_mist,R.mipmap.ic_launcher_mist,"LauncherMist"),
+    AMBER("amber",R.string.icon_amber,R.mipmap.ic_launcher_amber,"LauncherAmber"),
+    AURORA("aurora",R.string.icon_aurora,R.mipmap.ic_launcher_aurora,"LauncherAurora"),
+    ROSE("rose",R.string.icon_rose,R.mipmap.ic_launcher_rose,"LauncherRose"),
+    ORBIT("orbit",R.string.icon_orbit,R.mipmap.ic_launcher_orbit,"LauncherOrbit"),
     ;
     val label: String get() = tr(labelId)
 

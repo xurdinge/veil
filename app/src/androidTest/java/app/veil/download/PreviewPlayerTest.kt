@@ -38,6 +38,7 @@ class PreviewPlayerTest {
     private var previousBinary = false
     private var previousPip = true
     private var previousBackgroundAudio = false
+    private var previousGestures = emptyList<Boolean>()
 
     @Before fun setup() = runBlocking {
         server = FixtureServer(instrument.context.assets)
@@ -61,6 +62,9 @@ class PreviewPlayerTest {
             previousAppVolume = app.prefs.previewVolume; app.prefs.previewVolume = 50
             previousInk = app.prefs.eink; previousBinary = app.prefs.einkBinary
             previousPip = app.prefs.pipEnabled; previousBackgroundAudio = app.prefs.backgroundAudio
+            previousGestures = listOf(app.prefs.playerGestures,app.prefs.playerSwipeSeek,app.prefs.playerHoldSpeed,app.prefs.playerSwipeVolume,app.prefs.playerSwipeBrightness)
+            app.prefs.playerGestures = true; app.prefs.playerSwipeSeek = true; app.prefs.playerHoldSpeed = true
+            app.prefs.playerSwipeVolume = true; app.prefs.playerSwipeBrightness = true
             app.prefs.pipEnabled = false; app.prefs.backgroundAudio = false
             if (InstrumentationRegistry.getArguments().getString("test_eink") == "true") {
                 app.prefs.eink = true; app.prefs.einkBinary = false
@@ -77,6 +81,8 @@ class PreviewPlayerTest {
             app.prefs.previewVolume = previousAppVolume
             app.prefs.eink = previousInk; app.prefs.einkBinary = previousBinary
             app.prefs.pipEnabled = previousPip; app.prefs.backgroundAudio = previousBackgroundAudio
+            app.prefs.playerGestures = previousGestures[0]; app.prefs.playerSwipeSeek = previousGestures[1]
+            app.prefs.playerHoldSpeed = previousGestures[2]; app.prefs.playerSwipeVolume = previousGestures[3]; app.prefs.playerSwipeBrightness = previousGestures[4]
             activity.finish()
         }
         server.close()
@@ -189,6 +195,64 @@ class PreviewPlayerTest {
         touch(MotionEvent.ACTION_UP, now, box.exactCenterX(), box.exactCenterY())
         node("暂停"); click("暂停"); delay(4500)
         node("播放")
+    }
+    @Test fun gestureSwitchesGateActionsWithoutDisablingPlaybackControls() = runBlocking<Unit> {
+        openOnline()
+        val brightness = withContext(Dispatchers.Main) { activity.window.attributes.screenBrightness }
+        val volume = app.prefs.previewVolume
+        for (master in listOf(false,true)) {
+            withContext(Dispatchers.Main) {
+                app.prefs.playerGestures = master; app.prefs.playerHoldSpeed = !master
+                app.prefs.playerSwipeVolume = !master; app.prefs.playerSwipeBrightness = !master
+            }; delay(200)
+            swipeVolume(right = true,up = true); swipeVolume(right = false,up = true)
+            assertEquals(volume,app.prefs.previewVolume)
+            assertEquals(brightness,withContext(Dispatchers.Main) { activity.window.attributes.screenBrightness },.001f)
+            hold(MotionEvent.ACTION_UP,"1×","1×")
+        }
+        withContext(Dispatchers.Main) { app.prefs.playerSwipeVolume = true }; delay(150)
+        swipeVolume(right = true,up = true)
+        assertTrue(app.prefs.previewVolume > volume)
+        assertEquals(brightness,withContext(Dispatchers.Main) { activity.window.attributes.screenBrightness },.001f)
+        withContext(Dispatchers.Main) { app.prefs.playerSwipeBrightness = true; app.prefs.playerSwipeVolume = false }; delay(150)
+        val heldVolume = app.prefs.previewVolume
+        swipeVolume(right = false,up = true)
+        assertNotEquals(brightness,withContext(Dispatchers.Main) { activity.window.attributes.screenBrightness })
+        assertEquals(heldVolume,app.prefs.previewVolume)
+        withContext(Dispatchers.Main) { app.prefs.playerHoldSpeed = true }; delay(150)
+        hold(MotionEvent.ACTION_UP,"2×","1×")
+        click("暂停"); node("播放")
+    }
+    private suspend fun swipeSeek(forward: Boolean) {
+        val box = bounds(node("播放画面")); val now = SystemClock.uptimeMillis()
+        val start = box.left+box.width()*(if (forward) .32f else .68f)
+        val end = box.left+box.width()*(if (forward) .68f else .32f)
+        touch(MotionEvent.ACTION_DOWN,now,start,box.exactCenterY())
+        for (step in 1..12) { delay(15); touch(MotionEvent.ACTION_MOVE,now,start+(end-start)*step/12,box.exactCenterY()) }
+        touch(MotionEvent.ACTION_UP,now,end,box.exactCenterY()); delay(400)
+    }
+    @Test fun horizontalSeekingHonorsItsSwitchAndLeavesTheTimelineUsable() = runBlocking<Unit> {
+        openOnline(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
+        withContext(Dispatchers.Main) { player.pause(); player.seekTo(40000) }; delay(500)
+        val start = withContext(Dispatchers.Main) { player.currentPosition }
+        withContext(Dispatchers.Main) { app.prefs.playerSwipeSeek = false }; delay(150)
+        swipeSeek(true)
+        assertEquals(start,withContext(Dispatchers.Main) { player.currentPosition })
+        withContext(Dispatchers.Main) { app.prefs.playerSwipeSeek = true }; delay(150)
+        swipeSeek(true)
+        val advanced = withContext(Dispatchers.Main) { player.currentPosition }
+        assertTrue("Enabled swipe did not seek forward",advanced > start+20000)
+        swipeSeek(false)
+        assertTrue("Enabled swipe did not seek backward",withContext(Dispatchers.Main) { player.currentPosition < advanced-20000 })
+        withContext(Dispatchers.Main) { app.prefs.playerGestures = false }; delay(150)
+        val before = withContext(Dispatchers.Main) { player.currentPosition }; swipeSeek(true)
+        assertEquals(before,withContext(Dispatchers.Main) { player.currentPosition })
+        val progress = node("播放进度")
+        assertTrue(progress.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,android.os.Bundle().apply {
+            putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,(progress.rangeInfo?.max ?: 1f)*.25f)
+        })); delay(300)
+        assertTrue(kotlin.math.abs(withContext(Dispatchers.Main) { player.currentPosition }-30000)<2000)
+        assertFalse(withContext(Dispatchers.Main) { player.playWhenReady })
     }
 
     private suspend fun swipeVolume(right: Boolean, up: Boolean) {
@@ -383,6 +447,11 @@ class PreviewPlayerTest {
             delay(ViewConfiguration.getLongPressTimeout() + 200L); awaitRate("2×")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             withTimeout(5000) { while (!app.shield) delay(25) }
+            // Playback pauses after the activity is stopped; a transient pause also occurs
+            // while expanding system PiP and must not be mistaken for leaving the app.
+            withTimeout(5000) { while (withContext(Dispatchers.Main) {
+                activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || app.playback.nativePlayer?.playWhenReady != false
+            }) delay(25) }
         } finally { runCatching { touch(MotionEvent.ACTION_CANCEL, began, box.exactCenterX(), box.exactCenterY()) } }
         instrument.targetContext.startActivity(Intent(instrument.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         withTimeout(5000) { while (app.shield) delay(25) }

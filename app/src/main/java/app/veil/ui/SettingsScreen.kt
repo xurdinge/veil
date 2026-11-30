@@ -85,7 +85,7 @@ internal fun Group(title: String? = null, rows: @Composable () -> Unit) {
     val c = C.c
     if (title != null) Text(
         title, style = T.caption, color = c.textDim,
-        modifier = Modifier.padding(start = D.s4 * 2, end = D.s4, top = D.s6, bottom = D.s2),
+        modifier = Modifier.settingTarget(title).padding(start = D.s4 * 2, end = D.s4, top = D.s6, bottom = D.s2),
     )
     else Spacer(Modifier.height(D.s4))
     GlassSurface(Modifier.padding(horizontal = D.s4).fillMaxWidth()) {

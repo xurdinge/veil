@@ -5,4 +5,8 @@
     <color name="veil_icon_white">#FFFFFF</color>
     <color name="veil_icon_indigo">#4F5BD5</color>
     <color name="veil_icon_mist">#DFEDE9</color>
+    <color name="veil_icon_amber">#F5E7CB</color>
+    <color name="veil_icon_aurora">#103D42</color>
+    <color name="veil_icon_rose">#F5DDE4</color>
+    <color name="veil_icon_orbit">#111C32</color>
 </resources>

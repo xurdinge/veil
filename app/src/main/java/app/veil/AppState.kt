@@ -149,7 +149,9 @@ class AppState(context: Context) {
     }
     var settingsOpen by mutableStateOf(false)
     var settingsPage by mutableStateOf<app.veil.ui.SettingsPage?>(null)
+    var settingsFocus by mutableStateOf<app.veil.ui.SettingsFocus?>(null)
     fun backSettings() {
+        settingsFocus = null
         if (settingsPage == app.veil.ui.SettingsPage.DOWNLOAD && downloadsOpen) { downloadSettingsOpen = false; return }
         if (settingsPage == app.veil.ui.SettingsPage.UPDATE_MIRRORS) updater.cancelMirrorTest()
         if (settingsPage != null) settingsPage = settingsPage?.parent else settingsOpen = false
