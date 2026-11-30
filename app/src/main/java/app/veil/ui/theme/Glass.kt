@@ -27,6 +27,12 @@ class VeilBackdrop(val layer: GraphicsLayer) {
     var available = false
 }
 val LocalVeilBackdrop = staticCompositionLocalOf<VeilBackdrop?> { null }
+// Modal windows own their native material; an Activity's recorded layer cannot cross windows.
+val LocalNativeSheet = staticCompositionLocalOf { false }
+
+@Composable fun nativePageBrush(): Brush = C.c.let { colors ->
+    Brush.verticalGradient(listOf(colors.bg,colors.accent.copy(alpha = .10f).compositeOver(colors.bg),colors.bg))
+}
 
 fun Modifier.recordVeilBackdrop(backdrop: VeilBackdrop?) = if (backdrop == null) this else
     onGloballyPositioned { backdrop.origin = it.positionOnScreen() }.drawWithContent {
@@ -39,11 +45,9 @@ fun Modifier.recordVeilBackdrop(backdrop: VeilBackdrop?) = if (backdrop == null)
     if (!S.current.material.glass) { content(); return }
     val layer = rememberGraphicsLayer()
     val backdrop = remember(layer) { VeilBackdrop(layer) }
-    val colors = C.c
     CompositionLocalProvider(LocalVeilBackdrop provides backdrop) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().recordVeilBackdrop(backdrop).background(Brush.verticalGradient(listOf(colors.bg,
-                colors.accent.copy(alpha = .10f).compositeOver(colors.bg),colors.bg))))
+            Box(Modifier.matchParentSize().recordVeilBackdrop(backdrop).background(nativePageBrush()))
             content()
         }
     }
@@ -68,12 +72,14 @@ fun Modifier.recordVeilBackdrop(backdrop: VeilBackdrop?) = if (backdrop == null)
     outline: Boolean = true,elevation: Dp = 0.dp,selected: Boolean = false,
     web: Boolean = LocalVeilBackdrop.current == null): Modifier {
     val style = S.current; val colors = C.c; val backdrop = LocalVeilBackdrop.current
+    val nativeSheet = LocalNativeSheet.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     val glass = style.material.glass
-    val canBlur = glass && !web && Build.VERSION.SDK_INT >= 31 && backdrop != null
+    val canBlur = glass && !nativeSheet && !web && Build.VERSION.SDK_INT >= 31 && backdrop != null
     val blurLayer = if (canBlur) rememberGraphicsLayer() else null
     val blur = remember { BlurEffect(24f,24f,TileMode.Clamp) }
-    val opacity = if (!glass) 1f else if (web) style.material.tint.coerceAtLeast(GlassStyle.minimumWebTint)
+    val opacity = if (!glass) 1f else if (nativeSheet) style.material.tint.coerceAtLeast(GlassStyle.minimumFallbackTint)
+        else if (web) style.material.tint.coerceAtLeast(GlassStyle.minimumWebTint)
         else if (!canBlur) style.material.tint.coerceAtLeast(GlassStyle.minimumFallbackTint) else style.material.tint
     val fill = when {
         glass -> colors.surface.copy(alpha = opacity)
@@ -81,9 +87,9 @@ fun Modifier.recordVeilBackdrop(backdrop: VeilBackdrop?) = if (backdrop == null)
         style.eink && color.alpha > 0f -> color.copy(alpha = 1f)
         else -> color
     }
-    return then(if (glass && elevation > 0.dp) Modifier.shadow(elevation,shape) else Modifier).clip(shape)
+    return then(if (glass && !nativeSheet && elevation > 0.dp) Modifier.shadow(elevation,shape) else Modifier).clip(shape)
         .onGloballyPositioned { origin = it.positionOnScreen() }
-        .then(if (outline) Modifier.styleBorder(shape) else Modifier).drawWithContent {
+        .then(if (outline && !nativeSheet) Modifier.styleBorder(shape) else Modifier).drawWithContent {
         if (canBlur && backdrop?.available == true && blurLayer != null) {
             blurLayer.renderEffect = blur
             blurLayer.record {

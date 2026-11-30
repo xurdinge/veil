@@ -53,7 +53,7 @@ internal fun resolveStyle(dark: Boolean, style: Int, eink: Boolean, tint: Float,
         body = it.body.copy(fontWeight = FontWeight.Medium),caption = it.caption.copy(fontWeight = FontWeight.Medium)) } else VeilType()
     return VeilStyle(colors,if (glass) VeilShapes(24.dp,28.dp,28.dp) else VeilShapes(stroke = if (eink) 1.5.dp else 1.dp),
         type,VeilMaterial(glass,if (glass) tint.coerceIn(GlassStyle.minimumTint/100f,1f) else 1f),VeilMotion(eink,if (glass) .96f else 1f),
-        VeilControls(colors.accent),VeilChrome(glass),eink,eink && binary)
+        VeilControls(if (glass) Color(0xFF34C759) else colors.accent),VeilChrome(glass),eink,eink && binary)
 }
 
 val LocalVeilStyle = staticCompositionLocalOf { resolveStyle(false,0,false,1f) }

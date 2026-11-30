@@ -146,6 +146,47 @@ class ExtendedPlaybackTest {
         instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         await { app.shield }; assertFalse(app.inPip); assertFalse(activity.isInPictureInPictureMode)
     }
+    @Test fun miniPlayerUsesVideoAspectAndHidesOverlayControlsUntilTapped() = runBlocking<Unit> {
+        video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
+        tap(tr(R.string.ui_picture_in_picture)); tap(tr(R.string.ui_in_app_pip)); await { app.previewMini }
+        fun node(label: String): android.view.accessibility.AccessibilityNodeInfo? {
+            instrument.uiAutomation.clearCache()
+            fun visit(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (n == null || !n.isVisibleToUser) return null
+                if (n.contentDescription?.toString() == label) return n
+                return (0 until n.childCount).firstNotNullOfOrNull { visit(n.getChild(it)) }
+            }
+            return visit(instrument.uiAutomation.rootInActiveWindow)
+        }
+        await("mini visible") { node(tr(R.string.ui_in_app_pip)) != null }
+        val bounds = android.graphics.Rect().also(node(tr(R.string.ui_in_app_pip))!!::getBoundsInScreen)
+        val size = withContext(Dispatchers.Main) { player.videoSize }
+        val ratio = size.width*size.pixelWidthHeightRatio/size.height
+        assertEquals("Mini controls reserve space outside the video",ratio,bounds.width().toFloat()/bounds.height(),.04f)
+        delay(4500)
+        assertNull("Mini controls never hide",node(tr(R.string.ui_expand_player)))
+        var began = android.os.SystemClock.uptimeMillis()
+        fun touch(action: Int,x: Float,y: Float) {
+            if (action == android.view.MotionEvent.ACTION_DOWN) began = android.os.SystemClock.uptimeMillis()
+            android.view.MotionEvent.obtain(began,android.os.SystemClock.uptimeMillis(),action,x,y,0).also {
+                it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(instrument.uiAutomation.injectInputEvent(it,true)) } finally { it.recycle() }
+            }
+        }
+        touch(android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY())
+        touch(android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY())
+        tap(tr(R.string.ui_pause)); delay(3500)
+        assertNotNull("Paused controls must remain visible",node(tr(R.string.ui_expand_player)))
+        val distance = 64*activity.resources.displayMetrics.density
+        touch(android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY())
+        repeat(8) { delay(25); touch(android.view.MotionEvent.ACTION_MOVE,bounds.exactCenterX()-(it+1)*distance/8,bounds.exactCenterY()) }
+        touch(android.view.MotionEvent.ACTION_UP,bounds.exactCenterX()-distance,bounds.exactCenterY())
+        delay(300)
+        val moved = android.graphics.Rect().also(node(tr(R.string.ui_in_app_pip))!!::getBoundsInScreen)
+        assertTrue("Mini does not follow the drag: $bounds -> $moved",moved.left < bounds.left-distance*.65f)
+        tap(tr(R.string.ui_play)); tap(tr(R.string.ui_expand_player)); await { !app.previewMini }
+        assertSame(player,app.playback.nativePlayer)
+    }
     @Test fun backgroundAudioContinuesOnlyWhenExplicitlyEnabled() = runBlocking<Unit> {
         video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
         instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)

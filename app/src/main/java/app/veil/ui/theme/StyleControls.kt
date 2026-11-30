@@ -40,10 +40,10 @@ import androidx.compose.ui.unit.dp
     val position = if (style.motion.reduced) target else animateFloatAsState(target,style.motion.springSpec()).value
     Box(control,contentAlignment = Alignment.Center) {
         // A control's off-state track needs a fixed fill; glass cards intentionally replace their fill.
-        Box(Modifier.size(52.dp,32.dp).background(if (checked) C.c.accent else C.c.pill,CircleShape)
-            .then(if (!checked) Modifier.border(if (style.eink) S.stroke else 1.dp,if (style.eink) C.c.text else C.c.textDim.copy(alpha = .65f),CircleShape) else Modifier)) {
-            Box(Modifier.align(Alignment.CenterStart).offset(x = (4+20*position).dp).size(24.dp)
-                .background(if (checked) C.c.onAccent else C.c.textDim,CircleShape))
+        Box(Modifier.size(52.dp,32.dp).background(if (checked) style.controls.switchColor else if (style.material.glass) C.c.line else C.c.pill,CircleShape)
+            .then(if (style.eink && !checked) Modifier.border(S.stroke,C.c.text,CircleShape) else Modifier)) {
+            Box(Modifier.align(Alignment.CenterStart).offset(x = (2+20*position).dp).size(28.dp)
+                .background(if (style.eink) { if (checked) C.c.onAccent else C.c.text } else Color.White,CircleShape))
         }
     }
 }

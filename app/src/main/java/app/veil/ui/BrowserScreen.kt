@@ -178,17 +178,22 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             if (!floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme && !app.finding)) {
                 Column(Modifier.background(c.surface).navigationBarsPadding()) {
                     if (app.tts.speaking && tab?.reader?.active == true) TtsBar(app)
-                    if (app.finding && !showHome) FindBar(app)
-                    TranslationBar(app,tab)
-                    ProgressLine(tab)
-                    BottomBar(app, tab)
+                    if (app.finding && !showHome) FindBar(app) else {
+                        TranslationBar(app,tab)
+                        ProgressLine(tab)
+                        BottomBar(app, tab)
+                    }
                 }
             }
         }
 
         if (floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme && !app.finding)) {
             Box(Modifier.align(Alignment.BottomCenter).then(if (app.finding) Modifier.imePadding() else Modifier).navigationBarsPadding().padding(D.s4)) {
-                if (collapsed && tab != null) {
+                if (app.finding && !showHome) {
+                    CompositionLocalProvider(LocalVeilBackdrop provides null,LocalNativeSheet provides true) {
+                        Box(Modifier.width(chromeWidth).clip(RoundedCornerShape(12.dp)).background(nativePageBrush())) { FindBar(app) }
+                    }
+                } else if (collapsed && tab != null) {
                     GlassSurface(Modifier.width(chromeWidth).heightIn(min = D.touch).semantics { contentDescription = tr(R.string.chrome_expand) }.clickable { tab.reader.expandChrome() },web = true,shape = RoundedCornerShape(100.dp)) {
                         Text(tab.host,style = T.bodyStrong,color = c.text,maxLines = 1,overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.align(Alignment.Center).padding(horizontal = D.s6,vertical = D.s3))
@@ -196,7 +201,6 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
                 } else GlassSurface(Modifier.width(chromeWidth),web = !showHome,shape = RoundedCornerShape(100.dp)) {
                     Column {
                         if (app.tts.speaking && tab?.reader?.active == true) TtsBar(app)
-                        if (app.finding && !showHome) FindBar(app)
                         TranslationBar(app,tab); ProgressLine(tab); BottomBar(app,tab)
                     }
                 }

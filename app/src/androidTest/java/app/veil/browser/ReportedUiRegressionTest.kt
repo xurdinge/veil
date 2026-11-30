@@ -63,6 +63,35 @@ class ReportedUiRegressionTest {
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { field(view.getChildAt(it)) }
         else -> null
     }
+    @Test fun webPanelsDoNotCompositeThePageBehindTheirControls() = runBlocking<Unit> {
+        val tab = app.browser.current!!
+        for (identity in listOf(true,false)) {
+            val samples = mutableListOf<Int>()
+            for ((index,color) in listOf("black","white").withIndex()) {
+                val ticket = "PANEL_$identity$index"
+                withContext(Dispatchers.Main) { tab.session.loadUri("javascript:void(document.documentElement.style.background='$color',document.body.style.background='$color',document.title='$ticket')") }
+                await { tab.title == ticket }
+                withContext(Dispatchers.Main) { if (identity) app.identityTab = tab else app.siteInfoOpen = true }
+                val label = if (identity) tr(R.string.ui_user_agent) else tab.host
+                withTimeout(5000) { while (node(label) == null) delay(50) }; delay(700)
+                val bounds = Rect().also(node(label)!!::getBoundsInScreen)
+                val image = instrument.uiAutomation.takeScreenshot()!!
+                try {
+                    val x = image.width-(40*activity.resources.displayMetrics.density).toInt()
+                    samples += image.getPixel(x,bounds.centerY())
+                } finally { image.recycle() }
+                withContext(Dispatchers.Main) { app.identityTab = null; app.siteInfoOpen = false }; delay(250)
+            }
+            val delta = kotlin.math.abs(android.graphics.Color.red(samples[0])-android.graphics.Color.red(samples[1]))
+            assertTrue("Web content changes native panel fill (identity=$identity, delta=$delta)",delta <= 2)
+        }
+    }
+    @Test fun findReplacesNavigationWithASingleCompactToolbar() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { app.startFind() }
+        await { field(activity.window.decorView)?.hasFocus() == true }; delay(1000)
+        assertNull("Navigation was packed into the find surface",node(tr(R.string.ui_menu)))
+        assertNotNull(node(tr(R.string.ui_find_next)))
+    }
     @Test fun findKeepsOneInputAndKeyboardWhileTyping() = runBlocking<Unit> {
         for (style in listOf(0,1)) {
         withContext(Dispatchers.Main) { app.closeFind(); app.prefs.interfaceStyle = style }; delay(300)

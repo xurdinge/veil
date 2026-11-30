@@ -1,5 +1,7 @@
 package app.veil.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -111,22 +113,22 @@ internal fun FindBar(app: AppState) {
         Modifier.fillMaxWidth().heightIn(min = D.bar).padding(horizontal = D.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FieldBox(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).background(c.pill,RoundedCornerShape(8.dp))) {
             PrivateField(
                 app.findQuery,
                 { app.updateFind(it) },
+                modifier = Modifier.fillMaxWidth().height(D.touch).padding(horizontal = D.s2),
                 hint = tr(R.string.ui_find_in_page),
                 onAction = { app.stepFind(false) }, autoFocus = true,
             )
         }
-        if (app.findQuery.isNotEmpty()) {
-            Text(
-                "${app.findCurrent}/${app.findTotal}",
-                style = T.caption,
-                color = c.textDim,
-                modifier = Modifier.padding(horizontal = D.s2),
-            )
-        }
+        Text(
+            if (app.findQuery.isEmpty()) "" else "${app.findCurrent}/${app.findTotal}",
+            style = T.caption,
+            color = c.textDim,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(min = 36.dp).padding(horizontal = D.s1),
+        )
         IconBtn(Icons.Rounded.KeyboardArrowUp, tr(R.string.ui_find_previous), enabled = app.findTotal > 0, onClick = { app.stepFind(true) })
         IconBtn(Icons.Rounded.KeyboardArrowDown, tr(R.string.ui_find_next), enabled = app.findTotal > 0, onClick = { app.stepFind(false) })
         IconBtn(Icons.Rounded.Close, tr(R.string.ui_close), onClick = { app.closeFind() })

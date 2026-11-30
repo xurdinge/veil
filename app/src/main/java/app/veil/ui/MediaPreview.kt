@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -237,7 +239,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             }
             onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        MiniPlayerLayout(app,aspect,mini,playIntent && !ended,onPlayPause = { if (player.playWhenReady) player.pause() else player.play() },
+        MiniPlayerLayout(app,aspect,mini,playIntent && readyOnce && !ended && !error,onPlayPause = { if (player.playWhenReady) player.pause() else player.play() },
             onExpand = { app.previewMini = false; showControls() }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val videoWidth = minOf(maxWidth, maxHeight * aspect)
@@ -433,24 +435,58 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
 private fun MiniPlayerLayout(app: AppState,aspect: Float,mini: Boolean,playing: Boolean,onPlayPause: () -> Unit,onExpand: () -> Unit,content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().then(if (mini) Modifier.safeDrawingPadding() else Modifier)) {
         val density = LocalDensity.current
-        val width = minOf(240.dp,maxWidth-D.s4*2)
-        val height = minOf(width/aspect.coerceIn(.6f,2.4f)+D.touch,maxHeight-D.bar*2)
+        val ratio = aspect.coerceAtLeast(.1f)
+        val heightLimit = minOf(300.dp,(maxHeight-D.bar-D.s4*2).coerceAtLeast(D.touch))
+        val width = minOf(240.dp,maxWidth-D.s4*2,heightLimit*ratio)
+        val height = width/ratio
         val limitX = with(density) { (maxWidth-width-D.s4*2).toPx().coerceAtLeast(0f) }
         val limitY = with(density) { (maxHeight-height-D.bar-D.s4*2).toPx().coerceAtLeast(0f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
-        if (mini) Column(Modifier.align(Alignment.BottomEnd).padding(end = D.s4,bottom = D.bar+D.s4)
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        var controls by remember(mini) { mutableStateOf(true) }
+        var dragging by remember { mutableStateOf(false) }
+        var interaction by remember { mutableIntStateOf(0) }
+        val accessibility = LocalAccessibilityManager.current
+        fun reveal() { controls = true; interaction++ }
+        LaunchedEffect(mini,controls,playing,dragging,interaction) {
+            if (mini && controls && playing && !dragging) {
+                delay(accessibility?.calculateRecommendedTimeoutMillis(3500L,containsIcons = true,containsControls = true) ?: 3500L)
+                controls = false
+            }
+        }
+        LaunchedEffect(playing) { if (!playing) reveal() }
+        if (mini) Box(Modifier.align(Alignment.BottomEnd).padding(end = D.s4,bottom = D.bar+D.s4)
             .offset { IntOffset(offset.x.coerceIn(-limitX,0f).toInt(),offset.y.coerceIn(-limitY,0f).toInt()) }
             .size(width,height).shadow(4.dp,RoundedCornerShape(S.card)).clip(RoundedCornerShape(S.card)).background(PlayerStyle.panel)
-            .semantics { contentDescription = tr(R.string.ui_in_app_pip) }) {
-            Row(Modifier.fillMaxWidth().height(D.touch).pointerInput(limitX,limitY) {
-                detectDragGestures { change,delta -> change.consume(); offset = Offset((offset.x+delta.x).coerceIn(-limitX,0f),(offset.y+delta.y).coerceIn(-limitY,0f)) }
-            },verticalAlignment = Alignment.CenterVertically) {
-                PlayerAction(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,tr(if (playing) R.string.ui_pause else R.string.ui_play),true,onClick = onPlayPause)
-                Spacer(Modifier.weight(1f))
-                PlayerAction(Icons.Rounded.OpenInFull,tr(R.string.ui_expand_player),true,onClick = onExpand)
-                PlayerAction(Icons.Rounded.Close,tr(R.string.ui_close),true,onClick = { app.closePreview() })
+            .onGloballyPositioned { origin = it.positionOnScreen() }
+            .semantics { contentDescription = tr(R.string.ui_in_app_pip) }
+            .clickable(onClickLabel = tr(R.string.ui_show_playback_controls)) { controls = !controls; interaction++ }
+            .pointerInput(limitX,limitY) {
+                var beganAt = Offset.Zero
+                var initialOffset = Offset.Zero
+                detectDragGestures(onDragStart = {
+                    beganAt = origin+it; initialOffset = offset; dragging = true; reveal()
+                },onDragEnd = { dragging = false; reveal() },onDragCancel = { dragging = false }) { change,_ ->
+                    // Local deltas change as the window moves. Keep the gesture in screen coordinates.
+                    val delta = origin+change.position-beganAt
+                    change.consume(); offset = Offset((initialOffset.x+delta.x).coerceIn(-limitX,0f),(initialOffset.y+delta.y).coerceIn(-limitY,0f))
+                }
+            }) {
+            content()
+            AnimatedVisibility(controls,enter = fadeIn(),exit = fadeOut()) {
+                Box(Modifier.size(width,height).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .65f),Color.Transparent)))) {
+                    if (width >= D.touch*3) Row(Modifier.fillMaxWidth().height(D.touch),verticalAlignment = Alignment.CenterVertically) {
+                        PlayerAction(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,tr(if (playing) R.string.ui_pause else R.string.ui_play),true,onClick = { onPlayPause(); reveal() })
+                        Spacer(Modifier.weight(1f))
+                        PlayerAction(Icons.Rounded.OpenInFull,tr(R.string.ui_expand_player),true,onClick = onExpand)
+                        PlayerAction(Icons.Rounded.Close,tr(R.string.ui_close),true,onClick = { app.closePreview() })
+                    } else Column(Modifier.align(Alignment.TopEnd)) {
+                        PlayerAction(Icons.Rounded.OpenInFull,tr(R.string.ui_expand_player),true,onClick = onExpand)
+                        PlayerAction(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,tr(if (playing) R.string.ui_pause else R.string.ui_play),true,onClick = { onPlayPause(); reveal() })
+                        PlayerAction(Icons.Rounded.Close,tr(R.string.ui_close),true,onClick = { app.closePreview() })
+                    }
+                }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         } else content()
     }
 }
