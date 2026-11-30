@@ -239,7 +239,7 @@ class BrowserActivity : ComponentActivity(), Host {
         app.tts.stop()
         app.playback.inBackground = true
         if (app.playback.canContinueAudio || app.inPip) app.playback.syncService()
-        else { app.playback.pause(); app.playback.syncService(false) }
+        else app.playback.syncService(false)
         app.browser.tabs.filter { it.sniffer.recording }.forEach { it.sniffer.requestRecording(false) }
         // Cover first (synchronously), then swap in a blurred snapshot of the page if it
         // arrives in time. The system's recents thumbnail is taken after this frame.
@@ -363,7 +363,12 @@ class BrowserActivity : ComponentActivity(), Host {
         if (inPicture) { app.shield = false; app.shieldImage = null }
         else if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
             app.shield = true
-            if (!app.playback.canContinueAudio) app.playback.stopBackground()
+            // Expansion leaves the Activity STARTED before RESUMED. Dismissal can
+            // report PiP=false after onStop, so finish the background policy here too.
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !app.playback.canContinueAudio) {
+                app.playback.stopBackground()
+                app.browser.current?.session?.setActive(false)
+            }
         }
     }
     private fun exit() = exitBrowser()

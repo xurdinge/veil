@@ -452,4 +452,10 @@
     <string name="update_download_failed">"Update download failed. Try again"</string>
     <string name="update_install_failed">"Could not open the installer"</string>
     <string name="update_allow_install">"Allow update installation"</string>
+    <string name="settings_browsing">"Browsing"</string>
+    <string name="settings_interaction">"Gestures and keys"</string>
+    <string name="settings_reading">"Reading"</string>
+    <string name="settings_media">"Video and audio"</string>
+    <string name="settings_data">"Data and clearing"</string>
+    <string name="settings_downloads">"Sniffing and downloads"</string>
 </resources>

@@ -151,13 +151,8 @@ class AppState(context: Context) {
     var settingsPage by mutableStateOf<app.veil.ui.SettingsPage?>(null)
     fun backSettings() {
         if (settingsPage == app.veil.ui.SettingsPage.DOWNLOAD && downloadsOpen) { downloadSettingsOpen = false; return }
-        if (settingsPage == app.veil.ui.SettingsPage.UPDATE_MIRRORS) { updater.cancelMirrorTest(); settingsPage = app.veil.ui.SettingsPage.UPDATE; return }
-        if (settingsPage == app.veil.ui.SettingsPage.UPDATE) { settingsPage = app.veil.ui.SettingsPage.ABOUT; return }
-        if (settingsPage == app.veil.ui.SettingsPage.TRANSLATION) settingsPage = app.veil.ui.SettingsPage.WEB
-        else if (settingsPage == app.veil.ui.SettingsPage.SHORTCUTS) settingsPage = app.veil.ui.SettingsPage.SEARCH
-        else if (settingsPage == app.veil.ui.SettingsPage.SNIFF) settingsPage = app.veil.ui.SettingsPage.DOWNLOAD
-        else if (settingsPage == app.veil.ui.SettingsPage.ICONS || settingsPage == app.veil.ui.SettingsPage.EINK) settingsPage = app.veil.ui.SettingsPage.APPEARANCE
-        else if (settingsPage != null) settingsPage = null else settingsOpen = false
+        if (settingsPage == app.veil.ui.SettingsPage.UPDATE_MIRRORS) updater.cancelMirrorTest()
+        if (settingsPage != null) settingsPage = settingsPage?.parent else settingsOpen = false
     }
     var vaultOpen by mutableStateOf(false)
     var vaultSetupOpen by mutableStateOf(false)

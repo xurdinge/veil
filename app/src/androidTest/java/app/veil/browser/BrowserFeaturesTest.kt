@@ -118,7 +118,7 @@ class BrowserFeaturesTest {
     @Test fun settingsHaveTwoLevelsAndTheAboutEntryKeepsItsHiddenGesture() = runBlocking<Unit> {
         withContext(Dispatchers.Main) { app.settingsOpen = true }
         capture("settings-root")
-        tap("搜索"); await { app.settingsPage == SettingsPage.SEARCH }; node("清除搜索引擎 Cookie")
+        tap("搜索"); await { app.settingsPage == SettingsPage.SEARCH }; node("快捷搜索")
         tap("返回"); await { app.settingsPage == null && app.settingsOpen }
         tap("个性化"); node("菜单显示文字"); node("自定义菜单")
         capture("settings-appearance")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,10 +25,21 @@ import app.veil.ui.theme.*
 import kotlinx.coroutines.launch
 
 enum class SettingsPage(@param:androidx.annotation.StringRes private val titleId: Int) {
-    SEARCH(R.string.ui_search), APPEARANCE(R.string.ui_personalization), WEB(R.string.ui_web), ADBLOCK(R.string.ui_ad_blocking),
-    PRIVACY(R.string.ui_privacy_and_security), DATA(R.string.ui_cookies_and_clearing), DOWNLOAD(R.string.ui_downloads), ABOUT(R.string.ui_about), TRANSLATION(R.string.ui_page_translation), SHORTCUTS(R.string.ui_quick_search), SNIFF(R.string.ui_sniffer), ICONS(R.string.ui_app_icon), UPDATE(R.string.update_title)
+    SEARCH(R.string.ui_search), APPEARANCE(R.string.ui_personalization), WEB(R.string.settings_browsing), ADBLOCK(R.string.ui_ad_blocking),
+    INTERACTION(R.string.settings_interaction), READING(R.string.settings_reading), MEDIA(R.string.settings_media),
+    PRIVACY(R.string.ui_privacy_and_security), DATA(R.string.settings_data), DOWNLOAD(R.string.settings_downloads), ABOUT(R.string.ui_about), TRANSLATION(R.string.ui_page_translation), SHORTCUTS(R.string.ui_quick_search), SNIFF(R.string.ui_sniffer), ICONS(R.string.ui_app_icon), UPDATE(R.string.update_title)
     , EINK(R.string.eink_settings), UPDATE_MIRRORS(R.string.update_mirrors);
     val title: String get() = tr(titleId)
+    val parent: SettingsPage? get() = when (this) {
+        ADBLOCK -> PRIVACY
+        TRANSLATION -> WEB
+        SHORTCUTS -> SEARCH
+        SNIFF -> DOWNLOAD
+        ICONS, EINK -> APPEARANCE
+        UPDATE -> ABOUT
+        UPDATE_MIRRORS -> UPDATE
+        else -> null
+    }
 }
 
 @Composable
@@ -45,6 +57,7 @@ fun SettingsScreen(app: AppState) {
     val themes = listOf(tr(R.string.ui_follow_system),tr(R.string.ui_light),tr(R.string.ui_dark))
     var picker by remember { mutableStateOf<String?>(null) }
     var engineForm by remember { mutableStateOf<SearchEngine?>(null) }
+    var zoomPicker by remember { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }; var lastTap by remember { mutableLongStateOf(0L) }
     val scroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
     val glass = S.current.material.glass
@@ -60,7 +73,9 @@ fun SettingsScreen(app: AppState) {
                     val groups = listOf(
                         listOf(SettingsPage.SEARCH to Icons.Rounded.Search,SettingsPage.APPEARANCE to Icons.Rounded.Palette,
                             SettingsPage.WEB to Icons.Rounded.Language),
-                        listOf(SettingsPage.ADBLOCK to Icons.Rounded.Shield,SettingsPage.PRIVACY to Icons.Rounded.Lock,
+                        listOf(SettingsPage.INTERACTION to Icons.Rounded.Swipe,SettingsPage.READING to Icons.AutoMirrored.Rounded.MenuBook,
+                            SettingsPage.MEDIA to Icons.Rounded.PlayCircle),
+                        listOf(SettingsPage.PRIVACY to Icons.Rounded.Lock,
                             SettingsPage.DATA to Icons.Rounded.Cookie),
                         listOf(SettingsPage.DOWNLOAD to Icons.Rounded.Download,SettingsPage.ABOUT to Icons.Rounded.Info),
                     )
@@ -73,14 +88,22 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.SEARCH -> Group {
                         ValueRow(tr(R.string.ui_search_engine),Search.current(p).name) { picker = "engine" }
                         ValueRow(tr(R.string.ui_quick_search),"") { app.settingsPage = SettingsPage.SHORTCUTS }
-                        SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
                     }
                     SettingsPage.APPEARANCE -> AppearanceSettings(app,{ picker = "language" },{ picker = "theme" })
                     SettingsPage.EINK -> EinkSettings(app)
                     SettingsPage.WEB -> Group {
                         ValueRow(tr(R.string.ui_default_browser),if (defaultBrowser) tr(R.string.ui_default_browser_selected) else tr(R.string.ui_default_browser_set)) { app.chooseDefaultBrowser?.invoke() }
                         ValueRow(tr(R.string.ui_user_agent),BrowserIdentity.global(p).label) { app.identitySettings = true }
+                        ValueRow(tr(R.string.ui_page_zoom),"${p.pageZoom}%") { zoomPicker = true }
                         ValueRow(tr(R.string.ui_page_translation),app.translations.targetLabel) { app.settingsPage = SettingsPage.TRANSLATION }
+                    }
+                    SettingsPage.INTERACTION -> Group {
+                        SwitchRow(tr(R.string.ui_tab_swipe),p.tabSwipe) { p.tabSwipe = it }
+                        SwitchRow(tr(R.string.ui_edge_gestures),p.edgeGestures) { p.edgeGestures = it }
+                        SwitchRow(tr(R.string.ui_volume_key_paging),p.volumeKeyPaging) { p.volumeKeyPaging = it }
+                    }
+                    SettingsPage.READING -> Group { ReaderAppearanceControls(app) }
+                    SettingsPage.MEDIA -> Group {
                         SwitchRow(tr(R.string.ui_system_pip_on_leave),p.pipEnabled) { p.pipEnabled = it }
                         SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
                     }
@@ -93,6 +116,7 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.ICONS -> AppIconSettings(app)
                     SettingsPage.DATA -> Group {
                         SwitchRow(tr(R.string.ui_keep_cookies),p.keepCookies) { p.keepCookies = it; if (!it) Engine.clearLeftovers(cookies = true); app.browser.host?.toast(tr(R.string.ui_applies_to_new_tabs)) }
+                        SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
                         SwitchRow(tr(R.string.ui_auto_clear_after_leaving),p.autoClear) { p.autoClear = it; app.downloads.onChanged?.invoke(); if (!it && app.downloads.activeCount > 0) requestDownloadNotifications(app) }
                         if (p.autoClear) ValueRow(tr(R.string.ui_delay),if (p.autoClearDelay == 0) tr(R.string.ui_immediate) else tr(R.string.ui_s,p.autoClearDelay.toString())) { picker = "delay" }
                         SwitchRow(tr(R.string.ui_clear_on_screen_off),p.clearOnScreenOff) { p.clearOnScreenOff = it }
@@ -147,5 +171,11 @@ fun SettingsScreen(app: AppState) {
         "engine" -> EngineDialog(app,{ picker = null }) { e -> picker = null; engineForm = e ?: SearchEngine("","","https://",custom = true) }
     }
     engineForm?.let { EngineForm(app,it) { engineForm = null } }
+    if (zoomPicker) {
+        val levels = listOf(50,75,85,100,115,125,150,175,200)
+        PickDialog(tr(R.string.ui_page_zoom),levels.map { "$it%" },levels.indices.minBy { kotlin.math.abs(levels[it]-p.pageZoom) },{ zoomPicker = false }) { index ->
+            p.pageZoom = levels[index]; app.browser.tabs.forEach { it.reader.setZoom(p.pageZoom) }
+        }
+    }
     }
 }

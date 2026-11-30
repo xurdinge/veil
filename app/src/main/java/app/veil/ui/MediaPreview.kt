@@ -210,7 +210,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
         app.playback.attach(player,resource.vault,resource.kind == ResourceKind.VIDEO)
         val orientation = activity?.requestedOrientation
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) {
-            brightness.pause(); rate.endBoost(); if (!app.inPip && !app.playback.canContinueAudio) player.pause(); volumeMenu = false; speedMenu = false; volumeHud = false; brightnessHud = false; showControls()
+            brightness.pause(); rate.endBoost(); volumeMenu = false; speedMenu = false; volumeHud = false; brightnessHud = false; showControls()
         } else if (event == Lifecycle.Event.ON_RESUME) brightness.resume() }
         lifecycle.lifecycle.addObserver(observer)
         onDispose {

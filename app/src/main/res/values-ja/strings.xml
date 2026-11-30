@@ -445,4 +445,10 @@
     <string name="update_download_failed">"更新のダウンロードに失敗しました。再試行してください"</string>
     <string name="update_install_failed">"インストーラーを開けません"</string>
     <string name="update_allow_install">"更新のインストールを許可"</string>
+    <string name="settings_browsing">"ウェブ閲覧"</string>
+    <string name="settings_interaction">"ジェスチャーとキー"</string>
+    <string name="settings_reading">"リーダー"</string>
+    <string name="settings_media">"動画と音声"</string>
+    <string name="settings_data">"データと消去"</string>
+    <string name="settings_downloads">"リソース検出とダウンロード"</string>
 </resources>

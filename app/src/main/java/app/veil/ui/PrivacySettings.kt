@@ -21,6 +21,9 @@ fun PrivacySettings(app: AppState, chooseDns: () -> Unit) {
     val p = app.prefs; val c = C.c
     var expanded by remember { mutableStateOf(false) }
     Group {
+        ValueRow(tr(R.string.ui_ad_blocking),if (p.adblock) tr(R.string.ui_on) else tr(R.string.ui_off)) { app.settingsPage = SettingsPage.ADBLOCK }
+    }
+    Group {
         SwitchRow(tr(R.string.ui_https_only),p.httpsStrict) { p.httpsStrict = it; Engine.applyHttps(it) }
         SwitchRow(tr(R.string.ui_safe_browsing),p.safeBrowsing) { p.safeBrowsing = it; Engine.applySafeBrowsing(it) }
         ValueRow(tr(R.string.ui_encrypted_dns),Engine.DOH_PROVIDERS[p.doh.coerceIn(0,Engine.DOH_PROVIDERS.lastIndex)].name,onClick = chooseDns)

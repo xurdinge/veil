@@ -7,6 +7,7 @@ import app.veil.*
 import app.veil.download.FixtureServer
 import app.veil.download.ResourcePreview
 import app.veil.core.tr
+import app.veil.ui.SettingsPage
 import kotlinx.coroutines.*
 import org.junit.*
 import org.junit.Assert.*
@@ -56,16 +57,15 @@ class ExtendedPlaybackTest {
             // Exercise the user's system Expand action; self-launching an already visible
             // pinned singleTask Activity does not consistently expand it on Android 16.
             delay(800)
-            val window = withTimeout(5000) {
-                while (true) { instrument.uiAutomation.windows.firstOrNull { it.isInPictureInPictureMode }?.let { return@withTimeout it }; delay(50) }
-                @Suppress("UNREACHABLE_CODE") error("PiP window")
-            }
-            val bounds = android.graphics.Rect().also(window::getBoundsInScreen)
-            val began = android.os.SystemClock.uptimeMillis()
-            for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
-                android.view.MotionEvent.obtain(began,android.os.SystemClock.uptimeMillis(),action,bounds.exactCenterX(),bounds.exactCenterY(),0).also {
-                    it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-                    try { assertTrue(instrument.uiAutomation.injectInputEvent(it,true)) } finally { it.recycle() }
+            suspend fun revealMenu() {
+                val window = instrument.uiAutomation.windows.firstOrNull { it.isInPictureInPictureMode } ?: return
+                val bounds = android.graphics.Rect().also(window::getBoundsInScreen)
+                val began = android.os.SystemClock.uptimeMillis()
+                for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+                    android.view.MotionEvent.obtain(began,android.os.SystemClock.uptimeMillis(),action,bounds.exactCenterX(),bounds.exactCenterY(),0).also {
+                        it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(instrument.uiAutomation.injectInputEvent(it,true)) } finally { it.recycle() }
+                    }
                 }
             }
             fun expand(): android.view.accessibility.AccessibilityNodeInfo? {
@@ -77,8 +77,14 @@ class ExtendedPlaybackTest {
                 }
                 return instrument.uiAutomation.windows.firstNotNullOfOrNull { visit(it.root) }
             }
-            withTimeout(5000) { while (expand() == null) delay(50) }
-            assertTrue(expand()!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            withTimeout(10000) {
+                while (withContext(Dispatchers.Main) { app.inPip || activity.isInPictureInPictureMode }) {
+                    // Web fullscreen returns from landscape while the system moves the PiP
+                    // window. Reveal its menu at the latest bounds after that transition.
+                    if (expand()?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) != true) revealMenu()
+                    delay(400)
+                }
+            }
         } else instrument.targetContext.startActivity(Intent(instrument.targetContext,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         await("foreground") { !app.playback.inBackground && !app.shield && !app.inPip }
     }
@@ -87,6 +93,33 @@ class ExtendedPlaybackTest {
             mapOf("Cookie" to "fixture=source"),"${server.base}/page","Fixture",private)
         withContext(Dispatchers.Main) { app.previewResource = ResourcePreview(resource) }
         await { app.playback.nativePlayer?.isPlaying == true }
+    }
+    @Test fun dismissingSystemPipStopsPlaybackWhenBackgroundAudioIsOff() = runBlocking<Unit> {
+        video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
+        withContext(Dispatchers.Main) { assertTrue(app.enterPictureInPicture!!.invoke()) }
+        await { app.inPip }; delay(800)
+        val window = instrument.uiAutomation.windows.first { it.isInPictureInPictureMode }
+        val bounds = android.graphics.Rect().also(window::getBoundsInScreen)
+        val began = android.os.SystemClock.uptimeMillis()
+        for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+            android.view.MotionEvent.obtain(began,android.os.SystemClock.uptimeMillis(),action,bounds.exactCenterX(),bounds.exactCenterY(),0).also {
+                it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(instrument.uiAutomation.injectInputEvent(it,true)) } finally { it.recycle() }
+            }
+        }
+        fun close(): android.view.accessibility.AccessibilityNodeInfo? {
+            instrument.uiAutomation.clearCache()
+            fun visit(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (n == null) return null
+                if (n.viewIdResourceName?.let { it.endsWith("/dismiss_button") || it.endsWith("/dismiss") } == true ||
+                    n.contentDescription?.toString() in listOf("Close","Dismiss","Close picture-in-picture")) return n
+                return (0 until n.childCount).firstNotNullOfOrNull { visit(n.getChild(it)) }
+            }
+            return instrument.uiAutomation.windows.firstNotNullOfOrNull { visit(it.root) }
+        }
+        withTimeout(5000) { while (close() == null) delay(50) }
+        assertTrue(close()!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        await("dismiss PiP") { !app.inPip && !player.playWhenReady }
     }
     @Test fun nativeVideoEntersRealPipAndPreservesItsSecurePlayer() = runBlocking<Unit> {
         video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
@@ -116,6 +149,15 @@ class ExtendedPlaybackTest {
         val before = withContext(Dispatchers.Main) { player.currentPosition }; delay(800)
         assertTrue(withContext(Dispatchers.Main) { player.currentPosition > before })
         foreground(); assertSame(player,app.playback.nativePlayer)
+        delay(500)
+        assertTrue("Expanding system PiP paused playback with background audio disabled",withContext(Dispatchers.Main) { player.playWhenReady })
+        val expandedPosition = withContext(Dispatchers.Main) { player.currentPosition }; delay(700)
+        assertTrue("Expanded player stopped advancing",withContext(Dispatchers.Main) { player.currentPosition > expandedPosition })
+        withContext(Dispatchers.Main) { assertTrue(app.enterPictureInPicture!!.invoke()) }
+        await { app.inPip }
+        withContext(Dispatchers.Main) { player.pause() }
+        foreground(); delay(300)
+        assertFalse("Expanding PiP resumed a video paused by the user",withContext(Dispatchers.Main) { player.playWhenReady })
     }
     private suspend fun tap(label: String) {
         fun find(): android.view.accessibility.AccessibilityNodeInfo? {
@@ -145,6 +187,27 @@ class ExtendedPlaybackTest {
         withContext(Dispatchers.Main) { app.prefs.pipEnabled = true }
         instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         await { app.shield }; assertFalse(app.inPip); assertFalse(activity.isInPictureInPictureMode)
+    }
+    @Test fun backNavigatesUnderlyingScreensWithoutClosingMiniPlayer() = runBlocking<Unit> {
+        video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
+        tap(tr(R.string.ui_picture_in_picture)); tap(tr(R.string.ui_in_app_pip)); await { app.previewMini }
+        suspend fun back(stage: String,check: () -> Boolean) {
+            instrument.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
+            await(stage,check)
+            assertTrue("Back closed mini-player in $stage",app.previewMini)
+            assertSame(player,app.playback.nativePlayer)
+            assertTrue(withContext(Dispatchers.Main) { player.playWhenReady })
+        }
+        withContext(Dispatchers.Main) { app.settingsPage = SettingsPage.APPEARANCE; app.settingsOpen = true }
+        delay(400)
+        back("settings category") { app.settingsOpen && app.settingsPage == null }
+        back("settings home") { !app.settingsOpen }
+        withContext(Dispatchers.Main) { app.openDownloads() }; delay(300)
+        back("downloads") { !app.downloadsOpen }
+        withContext(Dispatchers.Main) { app.browser.newTab(); app.browser.newTab() }; delay(300)
+        val count = app.browser.tabs.size
+        back("browser tabs") { app.browser.tabs.size == count-1 }
+        withContext(Dispatchers.Main) { app.closePreview() }; await { app.playback.nativePlayer == null }
     }
     @Test fun miniPlayerUsesVideoAspectAndHidesOverlayControlsUntilTapped() = runBlocking<Unit> {
         video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
@@ -213,10 +276,13 @@ class ExtendedPlaybackTest {
         }
         server.add("web.mp4",video.toByteArray()); server.type("web.mp4","video/mp4")
         server.addPage("page/web-video","""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-            <script>document.cookie='fixture=source;path=/'</script><video id="movie" src="/web.mp4" loop muted controls></video>
-            <button onclick="movie.play();movie.requestFullscreen()">Play web fixture</button>""")
+            <style>#start{position:fixed;inset:0;z-index:9;font-size:20px}</style>
+            <script>document.cookie='fixture=source;path=/'</script><video id="movie" src="/web.mp4" loop muted controls
+                onloadeddata="document.title='Video ready';document.getElementById('start').disabled=false"></video>
+            <button id="start" disabled onclick="this.style.display='none';document.title='Clicked';movie.play().catch(e=>document.title='Play '+e.name);movie.requestFullscreen().catch(e=>document.title='Fullscreen '+e.name)">Play web fixture</button>""")
         val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/web-video"); app.browser.current!! }
         await { !tab.loading && !tab.covering }
+        await("web video ready") { tab.title == "Video ready" }
         fun button(): android.view.accessibility.AccessibilityNodeInfo? {
             instrument.uiAutomation.clearCache()
             fun visit(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
@@ -227,13 +293,24 @@ class ExtendedPlaybackTest {
             return visit(instrument.uiAutomation.rootInActiveWindow)
         }
         withTimeout(5000) { while (button() == null) delay(50) }
-        assertTrue(button()!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
-        await("web fullscreen") { app.browser.fullscreen && tab.mediaPlaying }
+        // Gecko fullscreen requires a trusted touch; accessibility click does not
+        // consistently grant the document transient user activation.
+        val buttonBounds = android.graphics.Rect().also(button()!!::getBoundsInScreen)
+        val touchedAt = android.os.SystemClock.uptimeMillis()
+        for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+            android.view.MotionEvent.obtain(touchedAt,android.os.SystemClock.uptimeMillis(),action,buttonBounds.exactCenterX(),buttonBounds.exactCenterY(),0).also {
+                it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { assertTrue(instrument.uiAutomation.injectInputEvent(it,true)) } finally { it.recycle() }
+            }
+        }
+        try { await("web fullscreen") { app.browser.fullscreen && tab.mediaPlaying } }
+        catch (e: AssertionError) { throw AssertionError("Web fixture: ${tab.title}",e) }
         withContext(Dispatchers.Main) { app.prefs.pipEnabled = true }
         assertTrue(instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))
         await("web PiP") { app.inPip && activity.isInPictureInPictureMode }
         assertSame(tab.session,app.browser.current!!.session); assertFalse(app.shield)
         foreground()
+        await("expanded web PiP keeps playing") { tab.mediaPlaying }
         withContext(Dispatchers.Main) { tab.session.exitFullScreen(); tab.mediaControls?.pause(); app.browser.close(tab) }
     }
 }

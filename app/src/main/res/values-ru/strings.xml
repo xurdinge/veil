@@ -445,4 +445,10 @@
     <string name="update_download_failed">"Не удалось скачать обновление. Повторите попытку"</string>
     <string name="update_install_failed">"Не удалось открыть установщик"</string>
     <string name="update_allow_install">"Разрешить установку обновлений"</string>
+    <string name="settings_browsing">"Просмотр сайтов"</string>
+    <string name="settings_interaction">"Жесты и клавиши"</string>
+    <string name="settings_reading">"Чтение"</string>
+    <string name="settings_media">"Видео и аудио"</string>
+    <string name="settings_data">"Данные и очистка"</string>
+    <string name="settings_downloads">"Ресурсы и загрузки"</string>
 </resources>

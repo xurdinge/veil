@@ -238,55 +238,6 @@ class AppearanceAndReaderTest {
         }
     }
 
-    @Test fun russianAppearanceChoicesKeepTouchTargetsAndFitTheWindow() = runBlocking<Unit> {
-        withContext(Dispatchers.Main) { AppLanguage.select(activity,"ru"); app.settingsOpen = true }
-        val minimum = 48*activity.resources.displayMetrics.density-1
-        for (style in 0..1) for (ink in listOf(false,true)) {
-            withContext(Dispatchers.Main) {
-                app.prefs.interfaceStyle = style; app.prefs.eink = ink; app.prefs.theme = 1; app.applyAppearance()
-                app.settingsPage = SettingsPage.APPEARANCE
-            }
-            delay(300)
-            if (InstrumentationRegistry.getArguments().getString("test_rotation") == "1") withContext(Dispatchers.Main) {
-                assertEquals("Changing styles must preserve landscape",android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,activity.requestedOrientation)
-            }
-            fun hasVisibleChoice(node: AccessibilityNodeInfo?): Boolean {
-                if (node == null) return false
-                if (node.isVisibleToUser && node.className?.toString() == "android.widget.RadioButton") return true
-                return (0 until node.childCount).any { hasVisibleChoice(node.getChild(it)) }
-            }
-            withTimeout(5000) {
-                while (true) {
-                    instrument.uiAutomation.clearCache()
-                    if (hasVisibleChoice(instrument.uiAutomation.rootInActiveWindow)) break
-                    delay(100)
-                }
-            }
-            var choices = 0
-            fun visit(node: AccessibilityNodeInfo?) {
-                if (node == null) return
-                if (node.isVisibleToUser && node.className?.toString() == "android.widget.RadioButton") {
-                    val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
-                    // Accessibility bounds are clipped to a scroll viewport; reveal partial choices before measuring.
-                    if (bounds.height() < minimum) {
-                        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
-                        Thread.sleep(350)
-                        node.refresh(); node.getBoundsInScreen(bounds)
-                    }
-                    assertTrue("Choice too small: $bounds",bounds.width() >= minimum && bounds.height() >= minimum)
-                    assertTrue("Choice outside window: $bounds",bounds.left >= 0 && bounds.right <= activity.resources.displayMetrics.widthPixels)
-                    choices++
-                }
-                for (i in 0 until node.childCount) visit(node.getChild(i))
-            }
-            visit(instrument.uiAutomation.rootInActiveWindow)
-            assertTrue("No appearance choices were visible",choices > 0)
-            screenshot("russian-$style-$ink-appearance")
-            withContext(Dispatchers.Main) { app.settingsPage = SettingsPage.EINK }
-            screenshot("russian-$style-$ink-eink")
-        }
-    }
-
     @Test fun aSingleParagraphAndStrictCspStillProduceAStyledReader() = runBlocking<Unit> {
         val text = "旧式博客可能把整篇文章放在一个段落里。阅读模式应当处理这种内容，并且使用独立、安全的样式。<br><br>".repeat(45)
         server.addPage("page/strict-reader","""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

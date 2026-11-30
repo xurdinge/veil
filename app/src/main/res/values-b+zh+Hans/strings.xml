@@ -445,4 +445,10 @@
     <string name="update_download_failed">"更新下载失败，请重试"</string>
     <string name="update_install_failed">"无法打开安装界面"</string>
     <string name="update_allow_install">"允许安装更新"</string>
+    <string name="settings_browsing">"网页浏览"</string>
+    <string name="settings_interaction">"手势与按键"</string>
+    <string name="settings_reading">"阅读"</string>
+    <string name="settings_media">"视频与音频"</string>
+    <string name="settings_data">"数据与清理"</string>
+    <string name="settings_downloads">"嗅探与下载"</string>
 </resources>

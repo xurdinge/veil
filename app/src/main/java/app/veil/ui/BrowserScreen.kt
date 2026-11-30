@@ -262,7 +262,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             app.zoomOpen -> app.zoomOpen = false
             app.menuEditorOpen -> app.closeMenuEditor()
             app.readerSettingsOpen -> app.readerSettingsOpen = false
-            app.previewing -> app.closePreview()
+            app.previewing && !app.previewMini -> app.closePreview()
             app.settingsOpen && app.settingsPage != null -> app.backSettings()
             app.downloadsOpen -> app.downloadsOpen = false
             app.sniffOpen -> app.sniffOpen = false
