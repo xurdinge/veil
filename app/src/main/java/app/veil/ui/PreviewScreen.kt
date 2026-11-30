@@ -62,6 +62,7 @@ import java.io.ByteArrayOutputStream
 
 @Composable
 fun PreviewScreen(app: AppState, task: DownloadTask) {
+    LaunchedEffect(task.id) { app.previewMini = false }
     when {
         task.resource.kind == ResourceKind.IMAGE -> PreviewFrame(app, task.name) { ImagePreview(app, task) }
         task.pdf && Build.VERSION.SDK_INT >= 30 -> PreviewFrame(app, task.name) { PdfPreview(task.id) { openPdf(app.downloads.store, task) } }
@@ -71,6 +72,7 @@ fun PreviewScreen(app: AppState, task: DownloadTask) {
 
 @Composable
 fun ResourcePreviewScreen(app: AppState, request: ResourcePreview) {
+    LaunchedEffect(request.id) { app.previewMini = false }
     val resource = request.resource
     val name = resource.name.ifBlank { resource.title }
     val session = remember(request.id) { ResourceSession(app.downloads.fetcher, resource) {
@@ -104,7 +106,7 @@ internal fun PreviewFrame(app: AppState,name: String,overlay: Boolean = false,on
             }
             onDispose { if (overlay && !app.prefs.noScreenshots) previewWindow(view)?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().then(if (overlay && app.previewMini) Modifier else Modifier.background(Color.Black))) {
             if (overlay) content() else Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().height(D.bar).padding(horizontal = D.s2),verticalAlignment = Alignment.CenterVertically) {
                     IconBtn(Icons.AutoMirrored.Rounded.ArrowBack,tr(R.string.ui_back),onClick = onClose,tint = Color.White)

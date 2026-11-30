@@ -18,7 +18,7 @@ class PlaybackCoordinator(private val context: Context,private val prefs: Prefs,
     val playing get() = nativePlayer?.let { it.playWhenReady && it.playbackState != Player.STATE_ENDED && it.playbackState != Player.STATE_IDLE }
         ?: (browser.current?.mediaPlaying == true)
     val eligible get() = !prefs.autoClear && if (nativePlayer != null) !nativePrivate else browser.current?.let { !it.vault && !it.home } == true
-    val canPip get() = eligible && prefs.pipEnabled && playing && (if (nativePlayer != null) nativeVideo else browser.fullscreen)
+    val canPip get() = eligible && playing && (if (nativePlayer != null) nativeVideo else browser.fullscreen)
     val canContinueAudio get() = eligible && prefs.backgroundAudio
     fun attach(player: Player,private: Boolean,video: Boolean) { browser.current?.mediaControls?.pause(); nativePlayer = player; nativePrivate = private; nativeVideo = video; nativeAspect = 16f/9f }
     fun detach(player: Player) { if (nativePlayer === player) { nativePlayer = null; syncService(false) } }

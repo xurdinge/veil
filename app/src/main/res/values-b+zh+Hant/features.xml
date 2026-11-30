@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"自動匯出失敗"</string>
     <string name="ui_tab_swipe">"滑動網址列切換分頁"</string>
     <string name="ui_bookmark_group">"群組（選填）"</string>
+    <string name="ui_default_browser">"預設瀏覽器"</string>
+    <string name="ui_default_browser_set">"設為預設"</string>
+    <string name="ui_default_browser_selected">"已設為預設"</string>
+    <string name="ui_in_app_pip">"應用程式內小窗"</string>
+    <string name="ui_system_pip">"系統子母畫面"</string>
+    <string name="ui_system_pip_on_leave">"離開時進入系統子母畫面"</string>
+    <string name="ui_expand_player">"展開播放器"</string>
+    <string name="ui_biometric_help">"長按首頁搜尋欄，或空白網址輸入框左側的搜尋圖示，即可驗證解鎖。更換暗號後需重新啟用。"</string>
 </resources>

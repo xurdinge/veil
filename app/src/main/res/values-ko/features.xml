@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"자동 내보내기 실패"</string>
     <string name="ui_tab_swipe">"주소창을 밀어 탭 전환"</string>
     <string name="ui_bookmark_group">"그룹 (선택 사항)"</string>
+    <string name="ui_default_browser">"기본 브라우저"</string>
+    <string name="ui_default_browser_set">"기본으로 설정"</string>
+    <string name="ui_default_browser_selected">"설정됨"</string>
+    <string name="ui_in_app_pip">"앱 내 미니 플레이어"</string>
+    <string name="ui_system_pip">"시스템 화면 속 화면"</string>
+    <string name="ui_system_pip_on_leave">"앱을 나갈 때 시스템 작은 창 사용"</string>
+    <string name="ui_expand_player">"플레이어 확대"</string>
+    <string name="ui_biometric_help">"홈 검색창 또는 빈 주소 입력창의 검색 아이콘을 길게 눌러 인증하고 잠금을 해제하세요. 암호를 변경한 후에는 다시 활성화해야 합니다."</string>
 </resources>

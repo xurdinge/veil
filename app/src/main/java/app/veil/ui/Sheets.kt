@@ -156,6 +156,7 @@ fun VeilSheet(
             } else BottomSheetDefaults.DragHandle()
         },
     ) {
+        BinaryWindow()
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = D.s2)) { content() }
     }
 }
@@ -163,15 +164,15 @@ fun VeilSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun GlassSheet(onDismiss: () -> Unit,skipPartial: Boolean,securePolicy: SecureFlagPolicy,maxWidth: Dp,content: @Composable ColumnScope.() -> Unit) {
     val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val height = LocalWindowInfo.current.containerSize.height
-    var full by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(if (full) 0.dp else S.panel)
+    // A sheet's measured height must never change its own width. Wrapping reader controls
+    // otherwise oscillates between narrow/tall and wide/short layouts on each measure.
+    val shape = RoundedCornerShape(topStart = S.panel,topEnd = S.panel)
     ModalBottomSheet(onDismissRequest = onDismiss,sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
         properties = ModalBottomSheetProperties(securePolicy = securePolicy),containerColor = Color.Transparent,
-        contentColor = C.c.text,sheetMaxWidth = if (full) width else minOf(maxWidth,width-D.s4),dragHandle = null,
+        contentColor = C.c.text,sheetMaxWidth = minOf(maxWidth,width-D.s4),dragHandle = null,
         shape = shape,scrimColor = Color.Black.copy(alpha = if (C.c.isDark) .45f else .18f)) {
-        GlassSurface(Modifier.fillMaxWidth().onSizeChanged { if (it.height > height*.88f) full = true else if (it.height < height*.75f) full = false },
-            web = LocalVeilBackdrop.current == null,shape = shape) {
+        BinaryWindow()
+        GlassSurface(Modifier.fillMaxWidth(),web = LocalVeilBackdrop.current == null,shape = shape,outline = false,elevation = 0.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = D.s2)) {
                 BottomSheetDefaults.DragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
                 content()

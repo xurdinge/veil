@@ -131,8 +131,8 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
     // shrinks the page; the flag flips back once the editor's keyboard is fully gone.
     var pageOwnsIme by remember { mutableStateOf(true) }
     val exportProgress = app.downloads.exports.progress
-    LaunchedEffect(app.editing, imeVisible) {
-        if (app.editing) pageOwnsIme = false else if (!imeVisible) pageOwnsIme = true
+    LaunchedEffect(app.editing,app.finding, imeVisible) {
+        if (app.editing || app.finding) pageOwnsIme = false else if (!imeVisible) pageOwnsIme = true
     }
 
     CompositionLocalProvider(LocalVeilBackdrop provides if (floating && showHome) backdrop else null) {
@@ -142,7 +142,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .then(if (b.fullscreen || app.inPip) Modifier else Modifier.statusBarsPadding())
-                .then(if (pageOwnsIme) Modifier.imePadding() else Modifier),
+                .then(if (pageOwnsIme || app.finding && !floating) Modifier.imePadding() else Modifier),
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GeckoHost(app)
@@ -175,7 +175,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
                     }
                 }
             }
-            if (!floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme)) {
+            if (!floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme && !app.finding)) {
                 Column(Modifier.background(c.surface).navigationBarsPadding()) {
                     if (app.tts.speaking && tab?.reader?.active == true) TtsBar(app)
                     if (app.finding && !showHome) FindBar(app)
@@ -186,8 +186,8 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             }
         }
 
-        if (floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme)) {
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(D.s4)) {
+        if (floating && !b.fullscreen && !app.inPip && !(imeVisible && pageOwnsIme && !app.finding)) {
+            Box(Modifier.align(Alignment.BottomCenter).then(if (app.finding) Modifier.imePadding() else Modifier).navigationBarsPadding().padding(D.s4)) {
                 if (collapsed && tab != null) {
                     GlassSurface(Modifier.width(chromeWidth).heightIn(min = D.touch).semantics { contentDescription = tr(R.string.chrome_expand) }.clickable { tab.reader.expandChrome() },web = true,shape = RoundedCornerShape(100.dp)) {
                         Text(tab.host,style = T.bodyStrong,color = c.text,maxLines = 1,overflow = TextOverflow.Ellipsis,

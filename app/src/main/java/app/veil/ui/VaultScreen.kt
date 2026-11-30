@@ -63,6 +63,7 @@ import app.veil.ui.theme.S
 import app.veil.ui.theme.D
 import app.veil.ui.theme.NativeStylePage
 import app.veil.ui.theme.T
+import app.veil.ui.theme.VeilAlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -128,6 +129,11 @@ fun VaultScreen(app: AppState) {
     val context = LocalContext.current
     val bioSupported = remember(context) { VaultBiometric.isSupported(context) }
     var bioEnabled by remember(context) { mutableStateOf(VaultBiometric.isEnrolled(context)) }
+    var biometricHelp by remember { mutableStateOf(false) }
+    if (biometricHelp) VeilAlertDialog(onDismissRequest = { biometricHelp = false },
+        title = { Text(tr(R.string.ui_biometric_enabled),color = c.text) },
+        text = { Text(tr(R.string.ui_biometric_help),color = c.text) },
+        confirmButton = { TextButton(onClick = { biometricHelp = false }) { Text(tr(R.string.ui_ok)) } })
     LaunchedEffect(app.vaultSetupOpen,opened) { bioEnabled = VaultBiometric.isEnrolled(context) }
     NativeStylePage {
     Column(Modifier.fillMaxSize().background(if (glass) androidx.compose.ui.graphics.Color.Transparent else c.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
@@ -149,7 +155,7 @@ fun VaultScreen(app: AppState) {
                             VaultBiometric.enable(context, dek, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { ok ->
                                 if (app.vault.opened !== opened || !app.vaultOpen || app.shield) return@enable
                                 bioEnabled = ok
-                                app.browser.host?.toast(tr(if (ok) R.string.ui_biometric_enabled else R.string.ui_biometric_failed))
+                                if (ok) biometricHelp = true else app.browser.host?.toast(tr(R.string.ui_biometric_failed))
                             }
                         }
                     },

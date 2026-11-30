@@ -10,6 +10,7 @@ import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 
 /** Quantizes the final GPU layer, including text antialiasing; no pixels leave the renderer. */
@@ -64,6 +65,8 @@ internal object BinaryDisplay {
 /** Dialogs and popups have separate roots and must opt in at their own window boundary. */
 @Composable fun BinaryWindow(grayscaleMedia: Boolean = false) {
     val root = LocalView.current.rootView
+    // Veil renders both palettes itself; OEM Force Dark must not invert glass fills only.
+    SideEffect { if (Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false }
     val enabled = S.current.binary
     val grayscale = grayscaleMedia && S.current.eink && !enabled
     DisposableEffect(root,enabled,grayscale) {

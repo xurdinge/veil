@@ -35,6 +35,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.veil.browser.Host
 import app.veil.core.Engine
+import app.veil.core.DefaultBrowser
 import app.veil.core.AppLanguage
 import app.veil.ui.BrowserScreen
 import app.veil.ui.theme.VeilTheme
@@ -112,6 +113,7 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     private var permissionCallback: ((Boolean) -> Unit)? = null
+    private val defaultBrowserRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { app.choosingDefaultBrowser = false }
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         permissionCallback?.invoke(r.isNotEmpty() && r.values.all { it })
         permissionCallback = null
@@ -130,6 +132,7 @@ class BrowserActivity : ComponentActivity(), Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         syncNativeTheme()
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         app.scope.launch { runCatching { app.icons.restore() } }
         Engine.init(this, app.prefs)
         app.browser.ensureTab()
@@ -142,6 +145,10 @@ class BrowserActivity : ComponentActivity(), Host {
         Thread { runCatching { VaultCrypto.ensureKeys() } }.start()
         app.browser.host = this
         app.enterPictureInPicture = ::enterPlaybackPip
+        app.chooseDefaultBrowser = {
+            app.choosingDefaultBrowser = true
+            if (!DefaultBrowser.request(this) { defaultBrowserRole.launch(it) }) app.choosingDefaultBrowser = false
+        }
         app.pickExportFolder = { remember ->
             folderMutex.lock()
             try {
@@ -252,6 +259,7 @@ class BrowserActivity : ComponentActivity(), Host {
     override fun onResume() {
         super.onResume()
         app.shield = false
+        app.choosingDefaultBrowser = false
         app.shieldImage = null
         app.playback.inBackground = false
         app.playback.syncService(false)
@@ -301,7 +309,7 @@ class BrowserActivity : ComponentActivity(), Host {
         if (!app.inPip && !app.playback.canContinueAudio) app.browser.current?.session?.setActive(false)
         // Leaving the app locks the private space and closes its tabs.
         app.lockVault()
-        if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingExportFolder && !app.pickingAppIcon && exportTickets.isEmpty()) {
+        if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
             handler.postDelayed(autoClear, app.prefs.autoClearDelay.coerceIn(0,60) * 1000L)
         }
     }
@@ -315,6 +323,7 @@ class BrowserActivity : ComponentActivity(), Host {
             if (app.browser.host === this) {
                 app.browser.host = null
                 app.enterPictureInPicture = null
+                app.chooseDefaultBrowser = null
                 app.exportFiles = null; app.cancelExports = null
                 app.pickExportFolder = null
             }
@@ -334,10 +343,10 @@ class BrowserActivity : ComponentActivity(), Host {
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        enterPlaybackPip()
+        if (app.prefs.pipEnabled) enterPlaybackPip()
     }
     private fun enterPlaybackPip(): Boolean {
-        if (app.playback.canPip && (!app.previewing || app.playback.nativePlayer != null) && app.scan == null && !app.settingsOpen && !app.vaultOpen && !app.editing &&
+        if (!app.previewMini && app.playback.canPip && (!app.previewing || app.playback.nativePlayer != null) && app.scan == null && !app.settingsOpen && !app.vaultOpen && !app.editing &&
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             app.inPip = true
             val ratio = app.playback.aspect.coerceIn(1f/2.39f,2.39f)

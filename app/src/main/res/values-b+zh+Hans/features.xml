@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"自动导出失败"</string>
     <string name="ui_tab_swipe">"滑动地址栏切换标签"</string>
     <string name="ui_bookmark_group">"分组（可选）"</string>
+    <string name="ui_default_browser">"默认浏览器"</string>
+    <string name="ui_default_browser_set">"设为默认"</string>
+    <string name="ui_default_browser_selected">"已设为默认"</string>
+    <string name="ui_in_app_pip">"应用内小窗"</string>
+    <string name="ui_system_pip">"系统画中画"</string>
+    <string name="ui_system_pip_on_leave">"离开时进入系统画中画"</string>
+    <string name="ui_expand_player">"展开播放器"</string>
+    <string name="ui_biometric_help">"长按首页搜索栏，或空地址输入框左侧的搜索图标，即可验证解锁。更换暗号后需重新启用。"</string>
 </resources>

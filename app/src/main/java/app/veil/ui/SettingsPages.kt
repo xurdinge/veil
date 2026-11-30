@@ -34,6 +34,14 @@ enum class SettingsPage(@param:androidx.annotation.StringRes private val titleId
 fun SettingsScreen(app: AppState) {
     val c = C.c; val p = app.prefs; val page = app.settingsPage; val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var defaultBrowser by remember { mutableStateOf(DefaultBrowser.selected(context)) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle,context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) defaultBrowser = DefaultBrowser.selected(context)
+        }
+        lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
+    }
     val themes = listOf(tr(R.string.ui_follow_system),tr(R.string.ui_light),tr(R.string.ui_dark))
     var picker by remember { mutableStateOf<String?>(null) }
     var engineForm by remember { mutableStateOf<SearchEngine?>(null) }
@@ -70,9 +78,10 @@ fun SettingsScreen(app: AppState) {
                     SettingsPage.APPEARANCE -> AppearanceSettings(app,{ picker = "language" },{ picker = "theme" })
                     SettingsPage.EINK -> EinkSettings(app)
                     SettingsPage.WEB -> Group {
+                        ValueRow(tr(R.string.ui_default_browser),if (defaultBrowser) tr(R.string.ui_default_browser_selected) else tr(R.string.ui_default_browser_set)) { app.chooseDefaultBrowser?.invoke() }
                         ValueRow(tr(R.string.ui_user_agent),BrowserIdentity.global(p).label) { app.identitySettings = true }
                         ValueRow(tr(R.string.ui_page_translation),app.translations.targetLabel) { app.settingsPage = SettingsPage.TRANSLATION }
-                        SwitchRow(tr(R.string.ui_picture_in_picture),p.pipEnabled) { p.pipEnabled = it }
+                        SwitchRow(tr(R.string.ui_system_pip_on_leave),p.pipEnabled) { p.pipEnabled = it }
                         SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
                     }
                     SettingsPage.ADBLOCK -> Group {

@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"自動書き出しに失敗しました"</string>
     <string name="ui_tab_swipe">"アドレスバーをスワイプしてタブ切替"</string>
     <string name="ui_bookmark_group">"グループ（任意）"</string>
+    <string name="ui_default_browser">"既定のブラウザー"</string>
+    <string name="ui_default_browser_set">"既定に設定"</string>
+    <string name="ui_default_browser_selected">"設定済み"</string>
+    <string name="ui_in_app_pip">"アプリ内ミニプレーヤー"</string>
+    <string name="ui_system_pip">"システムのピクチャーインピクチャー"</string>
+    <string name="ui_system_pip_on_leave">"アプリを離れるときにシステムの小窓を使用"</string>
+    <string name="ui_expand_player">"プレーヤーを拡大"</string>
+    <string name="ui_biometric_help">"ホームの検索バー、または空のアドレス入力欄の検索アイコンを長押しすると認証して解除できます。合言葉を変更した後は再度有効にしてください。"</string>
 </resources>

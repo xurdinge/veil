@@ -90,7 +90,8 @@ class ExtendedPlaybackTest {
     }
     @Test fun nativeVideoEntersRealPipAndPreservesItsSecurePlayer() = runBlocking<Unit> {
         video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
-        withContext(Dispatchers.Main) { app.prefs.pipEnabled = true }
+        // Disabling automatic PiP must still allow the explicit system-PiP menu action.
+        withContext(Dispatchers.Main) { app.prefs.pipEnabled = false }
         fun pipButton(): android.view.accessibility.AccessibilityNodeInfo? {
             instrument.uiAutomation.clearCache()
             fun visit(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
@@ -108,12 +109,42 @@ class ExtendedPlaybackTest {
         val bounds = android.graphics.Rect().also(button::getBoundsInScreen)
         assertTrue(bounds.width() >= 48*activity.resources.displayMetrics.density-1)
         assertTrue(button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        tap(tr(R.string.ui_system_pip))
         await("enter PiP") { activity.isInPictureInPictureMode && app.inPip }
         assertFalse(app.shield); assertSame(player,app.playback.nativePlayer)
         assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
         val before = withContext(Dispatchers.Main) { player.currentPosition }; delay(800)
         assertTrue(withContext(Dispatchers.Main) { player.currentPosition > before })
         foreground(); assertSame(player,app.playback.nativePlayer)
+    }
+    private suspend fun tap(label: String) {
+        fun find(): android.view.accessibility.AccessibilityNodeInfo? {
+            instrument.uiAutomation.clearCache()
+            fun visit(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (n == null) return null
+                if (n.isVisibleToUser && (n.text?.toString() == label || n.contentDescription?.toString() == label)) return n
+                return (0 until n.childCount).firstNotNullOfOrNull { visit(n.getChild(it)) }
+            }
+            return instrument.uiAutomation.windows.firstNotNullOfOrNull { visit(it.root) } ?: visit(instrument.uiAutomation.rootInActiveWindow)
+        }
+        withTimeout(5000) { while (find() == null) delay(50) }
+        var action = find()!!; while (!action.isClickable) action = action.parent!!
+        assertTrue(action.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+    }
+    @Test fun inAppMiniPlayerKeepsPlaybackWhileBrowsingAndDoesNotEnterSystemPip() = runBlocking<Unit> {
+        video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }
+        tap(tr(R.string.ui_picture_in_picture)); tap(tr(R.string.ui_in_app_pip))
+        await { app.previewMini }; assertFalse(activity.isInPictureInPictureMode)
+        withContext(Dispatchers.Main) { app.browser.newTab(); app.menuOpen = true }
+        await { app.menuOpen }; assertSame(player,app.playback.nativePlayer)
+        withContext(Dispatchers.Main) { app.menuOpen = false }
+        val before = withContext(Dispatchers.Main) { player.currentPosition }; delay(800)
+        assertTrue(withContext(Dispatchers.Main) { player.currentPosition > before })
+        tap(tr(R.string.ui_expand_player)); await { !app.previewMini }; assertSame(player,app.playback.nativePlayer)
+        tap(tr(R.string.ui_picture_in_picture)); tap(tr(R.string.ui_in_app_pip)); await { app.previewMini }
+        withContext(Dispatchers.Main) { app.prefs.pipEnabled = true }
+        instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+        await { app.shield }; assertFalse(app.inPip); assertFalse(activity.isInPictureInPictureMode)
     }
     @Test fun backgroundAudioContinuesOnlyWhenExplicitlyEnabled() = runBlocking<Unit> {
         video(); val player = withContext(Dispatchers.Main) { app.playback.nativePlayer!! }

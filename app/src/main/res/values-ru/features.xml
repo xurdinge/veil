@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"Не удалось выполнить автоэкспорт"</string>
     <string name="ui_tab_swipe">"Смена вкладок свайпом адресной строки"</string>
     <string name="ui_bookmark_group">"Группа (необязательно)"</string>
+    <string name="ui_default_browser">"Браузер по умолчанию"</string>
+    <string name="ui_default_browser_set">"Назначить"</string>
+    <string name="ui_default_browser_selected">"Назначен"</string>
+    <string name="ui_in_app_pip">"Мини-плеер в приложении"</string>
+    <string name="ui_system_pip">"Системная картинка в картинке"</string>
+    <string name="ui_system_pip_on_leave">"Системное мини-окно при выходе"</string>
+    <string name="ui_expand_player">"Развернуть плеер"</string>
+    <string name="ui_biometric_help">"Для разблокировки удерживайте строку поиска на главной странице или значок поиска в пустой адресной строке. После смены кодовой фразы включите функцию заново."</string>
 </resources>

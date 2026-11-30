@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,9 +42,11 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
@@ -111,6 +115,8 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
     val brightness = remember(player) { PreviewBrightness(context) }
     var speedMenu by remember(player) { mutableStateOf(false) }
     var volumeMenu by remember(player) { mutableStateOf(false) }
+    var pipMenu by remember(player) { mutableStateOf(false) }
+    val mini = app.previewMini && !app.inPip
     var adjustingVolume by remember(player) { mutableStateOf(false) }
     var adjustingBrightness by remember(player) { mutableStateOf(false) }
     var volumeHud by remember(player) { mutableStateOf(false) }
@@ -184,8 +190,8 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
         }
     }
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(controls, interaction, playIntent, readyOnce, ended, error, dragging != null, speedMenu, volumeMenu, adjustingVolume, adjustingBrightness, rate.boosting, app.shield) {
-        if (controls && playIntent && readyOnce && !ended && !error && dragging == null && !speedMenu && !volumeMenu && !adjustingVolume && !adjustingBrightness && !rate.boosting && !app.shield) {
+    LaunchedEffect(controls, interaction, playIntent, readyOnce, ended, error, dragging != null, speedMenu, volumeMenu,pipMenu, adjustingVolume, adjustingBrightness, rate.boosting, app.shield) {
+        if (controls && playIntent && readyOnce && !ended && !error && dragging == null && !speedMenu && !volumeMenu && !pipMenu && !adjustingVolume && !adjustingBrightness && !rate.boosting && !app.shield) {
             val timeout = accessibility?.calculateRecommendedTimeoutMillis(3500L, containsText = true, containsIcons = true, containsControls = true) ?: 3500L
             delay(timeout); controls = false
         }
@@ -197,6 +203,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
         if (brightnessHud && !adjustingBrightness) { delay(1200); brightnessHud = false }
     }
     LaunchedEffect(playIntent, ended, error) { if (!playIntent || ended || error) showControls() }
+    LaunchedEffect(mini) { if (mini) brightness.pause() else brightness.resume() }
     DisposableEffect(player, lifecycle) {
         app.playback.attach(player,resource.vault,resource.kind == ResourceKind.VIDEO)
         val orientation = activity?.requestedOrientation
@@ -215,12 +222,12 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             previewWindow(view)?.let(brightness::attach)
             onDispose { brightness.detach() }
         }
-        DisposableEffect(view, landscape) {
+        DisposableEffect(view, landscape,mini) {
             val window = previewWindow(view)
             window?.volumeControlStream = android.media.AudioManager.STREAM_MUSIC
             val controller = window?.let { WindowCompat.getInsetsController(it, view) }
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (landscape) controller?.hide(WindowInsetsCompat.Type.systemBars()) else controller?.show(WindowInsetsCompat.Type.systemBars())
+            if (landscape && !mini) controller?.hide(WindowInsetsCompat.Type.systemBars()) else controller?.show(WindowInsetsCompat.Type.systemBars())
             onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
         }
         DisposableEffect(view, playIntent, ended, error) {
@@ -230,11 +237,13 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             }
             onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        MiniPlayerLayout(app,aspect,mini,playIntent && !ended,onPlayPause = { if (player.playWhenReady) player.pause() else player.play() },
+            onExpand = { app.previewMini = false; showControls() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val videoWidth = minOf(maxWidth, maxHeight * aspect)
             AndroidView(factory = { TextureView(it).apply { player.setVideoTextureView(this) } }, modifier = Modifier.size(videoWidth, videoWidth / aspect),
                 onRelease = { player.clearVideoTextureView(it) })
-            Box(Modifier.matchParentSize().semantics {
+            if (!mini) Box(Modifier.matchParentSize().semantics {
                 contentDescription = tr(R.string.ui_video_display); stateDescription = PreviewPlaybackRate.label(rate.actual)
                 onClick(tr(R.string.ui_show_playback_controls)) { showControls(); true }
             }.pointerInput(rate) {
@@ -298,7 +307,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                 }
             })
             if (resource.kind == ResourceKind.AUDIO) Icon(Icons.Rounded.VolumeUp, null, tint = Color.White, modifier = Modifier.size(D.touch))
-            if (error && !app.inPip) Column(horizontalAlignment = Alignment.CenterHorizontally,modifier = Modifier.padding(D.s6)) {
+            if (error && !app.inPip && !mini) Column(horizontalAlignment = Alignment.CenterHorizontally,modifier = Modifier.padding(D.s6)) {
                 val reason = generateSequence<Throwable>(player.playerError) { it.cause }.filterIsInstance<DownloadFailure>().firstOrNull()?.message
                     ?: when (player.playerError?.errorCode) {
                         3001,3002 -> tr(R.string.ui_could_not_load_media_the_address_or_format_may_be_invalid)
@@ -319,18 +328,33 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             AnimatedVisibility(brightnessHud, modifier = Modifier.align(Alignment.CenterStart).padding(start = D.s6), enter = fadeIn(), exit = fadeOut()) {
                 PlayerGestureFeedback(Icons.Rounded.Brightness6,tr(R.string.ui_brightness_feedback),brightness.percent)
             }
-            AnimatedVisibility(controls && !app.inPip, modifier = Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(controls && !app.inPip && !mini, modifier = Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
                 Row(Modifier.fillMaxWidth().then(if (S.current.eink) Modifier.background(Color.Black) else if (S.current.material.glass) Modifier.mediaSurface(shape = androidx.compose.ui.graphics.RectangleShape) else Modifier.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))))
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).height(D.touch).padding(horizontal = D.s2),
                     verticalAlignment = Alignment.CenterVertically) {
                     PlayerAction(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.ui_back), landscape, onClick = { close() })
                     Text(name, style = if (landscape) T.caption else T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = D.s2))
-                    if (resource.kind == ResourceKind.VIDEO && pipSupported && app.prefs.pipEnabled && !resource.vault) {
-                        PlayerAction(Icons.Rounded.PictureInPictureAlt,tr(R.string.ui_picture_in_picture),landscape,enabled = playIntent && readyOnce && !ended && !error && !app.prefs.autoClear,onClick = {
-                            speedMenu = false; volumeMenu = false; volumeHud = false; brightnessHud = false; rate.endBoost()
-                            if (app.enterPictureInPicture?.invoke() != true) app.browser.host?.toast(tr(R.string.ui_pip_unavailable))
+                    if (resource.kind == ResourceKind.VIDEO) Box {
+                        PlayerAction(Icons.Rounded.PictureInPictureAlt,tr(R.string.ui_picture_in_picture),landscape,onClick = {
+                            pipMenu = true; speedMenu = false; volumeMenu = false; showControls()
                         })
+                        DropdownMenu(expanded = pipMenu,onDismissRequest = { pipMenu = false; showControls() },containerColor = PlayerStyle.panel,
+                            shape = RoundedCornerShape(S.card),tonalElevation = 0.dp,shadowElevation = 0.dp,
+                            properties = PopupProperties(focusable = true,securePolicy = SecureFlagPolicy.SecureOn)) {
+                            BinaryWindow()
+                            DropdownMenuItem(text = { Text(tr(R.string.ui_in_app_pip),style = T.caption,color = Color.White) },onClick = {
+                                pipMenu = false; volumeHud = false; brightnessHud = false; rate.endBoost()
+                                app.previewMini = true
+                                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            })
+                            DropdownMenuItem(text = { Text(tr(R.string.ui_system_pip),style = T.caption,color = Color.White) },
+                                enabled = pipSupported && !resource.vault && !app.prefs.autoClear && playIntent && readyOnce && !ended && !error,
+                                onClick = {
+                                    pipMenu = false; volumeHud = false; brightnessHud = false; rate.endBoost()
+                                    if (app.enterPictureInPicture?.invoke() != true) app.browser.host?.toast(tr(R.string.ui_pip_unavailable))
+                                })
+                        }
                     }
                     Box {
                         PlayerAction(if (volume.level == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,tr(R.string.ui_volume),landscape,
@@ -352,7 +376,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                     }
                 }
             }
-            AnimatedVisibility(controls && !app.inPip, modifier = Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(controls && !app.inPip && !mini, modifier = Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
                 Column(Modifier.fillMaxWidth().then(if (S.current.eink) Modifier.background(Color.Black) else if (S.current.material.glass) Modifier.mediaSurface(shape = androidx.compose.ui.graphics.RectangleShape) else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))))
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = D.s2)) {
                     val fraction = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
@@ -396,11 +420,38 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                     }
                 }
             }
-            if (!controls && duration > 0 && !app.inPip) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlayerStyle.track)) {
+            if (!controls && duration > 0 && !app.inPip && !mini) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlayerStyle.track)) {
                 drawLine(inactiveTrack, Offset.Zero, Offset(size.width, 0f), size.height)
                 drawLine(accent, Offset.Zero, Offset(size.width * (position.toFloat() / duration).coerceIn(0f, 1f), 0f), size.height)
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerLayout(app: AppState,aspect: Float,mini: Boolean,playing: Boolean,onPlayPause: () -> Unit,onExpand: () -> Unit,content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (mini) Modifier.safeDrawingPadding() else Modifier)) {
+        val density = LocalDensity.current
+        val width = minOf(240.dp,maxWidth-D.s4*2)
+        val height = minOf(width/aspect.coerceIn(.6f,2.4f)+D.touch,maxHeight-D.bar*2)
+        val limitX = with(density) { (maxWidth-width-D.s4*2).toPx().coerceAtLeast(0f) }
+        val limitY = with(density) { (maxHeight-height-D.bar-D.s4*2).toPx().coerceAtLeast(0f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        if (mini) Column(Modifier.align(Alignment.BottomEnd).padding(end = D.s4,bottom = D.bar+D.s4)
+            .offset { IntOffset(offset.x.coerceIn(-limitX,0f).toInt(),offset.y.coerceIn(-limitY,0f).toInt()) }
+            .size(width,height).shadow(4.dp,RoundedCornerShape(S.card)).clip(RoundedCornerShape(S.card)).background(PlayerStyle.panel)
+            .semantics { contentDescription = tr(R.string.ui_in_app_pip) }) {
+            Row(Modifier.fillMaxWidth().height(D.touch).pointerInput(limitX,limitY) {
+                detectDragGestures { change,delta -> change.consume(); offset = Offset((offset.x+delta.x).coerceIn(-limitX,0f),(offset.y+delta.y).coerceIn(-limitY,0f)) }
+            },verticalAlignment = Alignment.CenterVertically) {
+                PlayerAction(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,tr(if (playing) R.string.ui_pause else R.string.ui_play),true,onClick = onPlayPause)
+                Spacer(Modifier.weight(1f))
+                PlayerAction(Icons.Rounded.OpenInFull,tr(R.string.ui_expand_player),true,onClick = onExpand)
+                PlayerAction(Icons.Rounded.Close,tr(R.string.ui_close),true,onClick = { app.closePreview() })
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        } else content()
     }
 }
 

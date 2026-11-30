@@ -37,4 +37,12 @@
     <string name="ui_auto_export_failed">"Automatic export failed"</string>
     <string name="ui_tab_swipe">"Swipe the address bar to switch tabs"</string>
     <string name="ui_bookmark_group">"Group (optional)"</string>
+    <string name="ui_default_browser">"Default browser"</string>
+    <string name="ui_default_browser_set">"Set as default"</string>
+    <string name="ui_default_browser_selected">"Selected"</string>
+    <string name="ui_in_app_pip">"In-app mini player"</string>
+    <string name="ui_system_pip">"System picture-in-picture"</string>
+    <string name="ui_system_pip_on_leave">"System PiP when leaving"</string>
+    <string name="ui_expand_player">"Expand player"</string>
+    <string name="ui_biometric_help">"Long-press the home search bar or the search icon in an empty address editor to unlock. Enable it again after changing the passphrase."</string>
 </resources>

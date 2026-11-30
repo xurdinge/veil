@@ -73,7 +73,10 @@ class AppState(context: Context) {
     var zoomOpen by mutableStateOf(false)
     var siteInfoOpen by mutableStateOf(false)
     var inPip by mutableStateOf(false)
+    var previewMini by mutableStateOf(false)
     var enterPictureInPicture: (() -> Boolean)? = null
+    var chooseDefaultBrowser: (() -> Unit)? = null
+    var choosingDefaultBrowser = false
     @Volatile private var privateAccessEpoch = 0L
     private var biometricBusy = false
     fun toggleReaderTts(tab: Tab) {
@@ -174,7 +177,7 @@ class AppState(context: Context) {
     var previewTask by mutableStateOf<DownloadTask?>(null)
     var previewResource by mutableStateOf<ResourcePreview?>(null)
     val previewing get() = previewTask != null || previewResource != null
-    fun closePreview() { previewTask = null; previewResource = null }
+    fun closePreview() { previewTask = null; previewResource = null; previewMini = false }
     var exportFiles: ((List<DownloadTask>, Boolean) -> Unit)? = null
     var cancelExports: (() -> Unit)? = null
 

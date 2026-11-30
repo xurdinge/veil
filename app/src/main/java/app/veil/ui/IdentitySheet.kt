@@ -50,8 +50,7 @@ fun IdentitySheet(app: AppState, tab: Tab? = null) {
             @Composable fun preset(id: String) {
                 val preset = BrowserIdentity.presets.first { it.id == id }
                 val active = choice.id == id
-                ListRow(preset.label,modifier = Modifier.styleSurface(if (active) c.accent.copy(alpha = 0.10f) else c.surface,
-                    RoundedCornerShape(S.card),selected = active,outline = false)
+                ListRow(preset.label,modifier = Modifier.background(if (active) c.accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
                     .semantics { selected = active },titleColor = selectionTextColor(active),
                     onClick = { apply(choice.copy(id = id,enhanced = id != "default" && choice.enhanced)) },trailing = {
                         if (active) Icon(Icons.Rounded.Check,null,tint = selectionTextColor(true),modifier = Modifier.size(D.icon))

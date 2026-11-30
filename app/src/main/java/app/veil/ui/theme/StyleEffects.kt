@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Dp
@@ -33,7 +32,8 @@ private data class StyleIndication(val ink: Boolean,val color: Color) : Indicati
             invalidateDraw()
         } } }
         override fun ContentDrawScope.draw() {
-            if (!ink && presses.isNotEmpty()) scale(0.96f) { this@draw.drawContent() } else drawContent()
+            drawContent()
+            if (!ink && presses.isNotEmpty()) drawRect(color.copy(alpha = .05f))
             if (ink && presses.isNotEmpty()) drawRect(color,style = Stroke(1.5.dp.toPx()))
         }
     }

@@ -200,18 +200,20 @@ fun HomePage(app: AppState) {
 }
 
 /** A plain pill under the mark; tapping it opens the address editor. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeSearchBox(app: AppState) {
     val c = C.c
+    val context = androidx.compose.ui.platform.LocalContext.current
     val control = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(D.touch)
         .semantics { contentDescription = tr(R.string.ui_search_or_enter_address) }
+        .combinedClickable(onClick = { app.editing = true },onLongClick = { app.openVaultBiometric(context) })
     if (S.current.material.glass) {
-        GlassSurface(control.clickable { app.editing = true },shape = RoundedCornerShape(100.dp)) {}
+        GlassSurface(control,shape = RoundedCornerShape(100.dp)) {}
         return
     }
     Box(
         control
             .styleSurface(c.pill,RoundedCornerShape(S.control),outline = S.current.eink)
-            .clickable { app.editing = true }
     )
 }
