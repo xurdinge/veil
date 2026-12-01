@@ -53,6 +53,9 @@
     <string name="reader_next">"Next page"</string>
     <string name="reader_close_image">"Close image"</string>
     <string name="reader_translate_first">"Translate the page before entering reading mode"</string>
+    <string name="reader_group_text">"Text"</string>
+    <string name="reader_group_layout">"Layout"</string>
+    <string name="reader_group_page">"Page"</string>
     <plurals name="reader_minutes">
         <item quantity="one">"About %1$d minute"</item>
         <item quantity="other">"About %1$d minutes"</item>

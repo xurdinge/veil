@@ -53,6 +53,9 @@
     <string name="reader_next">"다음 페이지"</string>
     <string name="reader_close_image">"이미지 닫기"</string>
     <string name="reader_translate_first">"페이지 전체를 번역한 후 읽기 모드를 여세요"</string>
+    <string name="reader_group_text">"글자"</string>
+    <string name="reader_group_layout">"레이아웃"</string>
+    <string name="reader_group_page">"페이지"</string>
     <plurals name="reader_minutes">
         <item quantity="other">"약 %1$d분"</item>
     </plurals>

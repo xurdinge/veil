@@ -53,6 +53,9 @@
     <string name="reader_next">"Следующая страница"</string>
     <string name="reader_close_image">"Закрыть изображение"</string>
     <string name="reader_translate_first">"Сначала переведите страницу, затем откройте режим чтения"</string>
+    <string name="reader_group_text">"Текст"</string>
+    <string name="reader_group_layout">"Макет"</string>
+    <string name="reader_group_page">"Страница"</string>
     <plurals name="reader_minutes">
         <item quantity="one">"Около %1$d минуты"</item>
         <item quantity="few">"Около %1$d минут"</item>

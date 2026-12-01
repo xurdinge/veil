@@ -24,12 +24,11 @@ import app.veil.ui.theme.*
         R.string.terms_limits_title to R.string.terms_limits_body,
         R.string.terms_changes_title to R.string.terms_changes_body,
     )
-    Text(tr(R.string.legal_updated,"2026-12-01"),style = T.caption,color = C.c.textDim,
-        modifier = Modifier.padding(horizontal = D.s6,vertical = D.s3))
-    sections.forEach { (heading,body) -> Group {
-        Column(Modifier.fillMaxWidth().padding(horizontal = D.s4,vertical = D.s3),verticalArrangement = Arrangement.spacedBy(D.s2)) {
-            Text(tr(heading),style = T.bodyStrong,color = C.c.text)
-            Text(tr(body),style = T.body,color = C.c.text)
+    Column(Modifier.fillMaxWidth().padding(horizontal = D.s6).padding(top = D.s2)) {
+        Text(tr(R.string.legal_updated,"2026-12-01"),style = T.caption,color = C.c.textDim)
+        sections.forEach { (heading,body) ->
+            Text(tr(heading),style = T.bodyStrong,color = C.c.text,modifier = Modifier.padding(top = D.s6,bottom = D.s2))
+            Text(tr(body),style = T.body.copy(lineHeight = T.body.fontSize * 1.6f),color = C.c.text)
         }
-    } }
+    }
 }

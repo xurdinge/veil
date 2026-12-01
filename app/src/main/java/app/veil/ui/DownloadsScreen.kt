@@ -80,7 +80,7 @@ fun DownloadsScreen(app: AppState) {
                     scope.launch { deleting.forEach { app.downloads.delete(it) } }
                 })
             } else {
-                IconBtn(Icons.Rounded.Settings, tr(R.string.ui_download_settings), onClick = { app.downloadSettingsOpen = true })
+                IconBtn(Icons.Rounded.Settings, tr(R.string.ui_download_settings), onClick = { app.openSettings(SettingsPage.DOWNLOAD) })
                 TextButton(onClick = { selecting = true }) { Text(tr(R.string.ui_select), style = T.bodyStrong) }
             }
         }

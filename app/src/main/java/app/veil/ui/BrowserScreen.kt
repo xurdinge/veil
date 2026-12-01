@@ -1,6 +1,10 @@
 package app.veil.ui
 
 import app.veil.R
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.core.MutableTransitionState
+import app.veil.NavEntry
+import app.veil.Screen
 import app.veil.core.tr
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -210,19 +214,8 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
 
         SniffFloatingButton(app,imeVisible)
         if (app.editing) AddressEditor(app)
-        if (app.tabsOpen) TabsSheet(app)
-        if (app.menuOpen) MenuSheet(app)
-        if (app.sniffOpen) SniffSheet(app)
+        NavScreens(app, tab)
         if (b.popup != null) UboPanel(app)
-        AnimatedVisibility(app.vaultOpen, enter = fadeIn(), exit = fadeOut()) { VaultScreen(app) }
-        if (app.vaultSetupOpen) VaultSetupSheet(app)
-        if (app.downloadsOpen) DownloadsScreen(app)
-        AnimatedVisibility(app.settingsOpen, enter = fadeIn(), exit = fadeOut()) { SettingsScreen(app) }
-        if (app.identitySettings || app.identityTab != null) IdentitySheet(app, app.identityTab)
-        if (app.menuEditorOpen) MenuEditorScreen(app)
-        if (app.readerSettingsOpen) ReaderSettings(app)
-        if (app.zoomOpen && tab != null) ZoomSheet(app, tab)
-        if (app.siteInfoOpen && tab != null && !tab.home) SiteInfoSheet(app, tab)
         app.translations.tab?.takeIf { it in b.tabs }?.let { TranslationPanel(app,it) }
         b.requests.firstOrNull()?.let { RequestDialog(app, it) }
         if (!app.shield && !app.editing && !app.settingsOpen && !app.menuOpen && !app.tabsOpen &&
@@ -230,12 +223,11 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             !app.menuEditorOpen && !app.sniffOpen && !app.downloadsOpen && !app.identitySettings && app.identityTab == null &&
             !app.readerSettingsOpen && app.translations.tab == null && b.popup == null && !b.fullscreen &&
             b.current?.vault != true && b.requests.isEmpty()) {
-            AutomaticUpdateDialog(app.updater) { app.settingsPage = SettingsPage.UPDATE; app.settingsOpen = true }
+            AutomaticUpdateDialog(app.updater) { app.openSettings(SettingsPage.UPDATE) }
         }
         if (app.unlocking) Box(Modifier.fillMaxSize().background(c.bg), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = c.textDim, strokeWidth = 2.dp, modifier = Modifier.size(D.icon))
         }
-        app.scan?.let { request -> androidx.compose.runtime.key(request) { ScannerScreen(app, request) } }
         app.previewTask?.let { task -> androidx.compose.runtime.key(task.id) { PreviewScreen(app, task) } }
         app.previewResource?.let { request -> androidx.compose.runtime.key(request.id) { ResourcePreviewScreen(app, request) } }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = D.bar))
@@ -254,28 +246,18 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
     }
     }
 
-    // Back: close overlays first, then page history, then the tab; on the empty home page,
-    // a second back within 2 s exits and wipes everything.
+    // Back: previews and panels first, then the screen stack (each screen returns to the one it
+    // was opened from), then page history, then the tab; on the empty home page, a second back
+    // within 2 s exits and wipes everything.
     var lastBack by remember { mutableLongStateOf(0L) }
     BackHandler(enabled = true) {
         when {
-            app.siteInfoOpen -> app.siteInfoOpen = false
-            app.zoomOpen -> app.zoomOpen = false
-            app.menuEditorOpen -> app.closeMenuEditor()
-            app.readerSettingsOpen -> app.readerSettingsOpen = false
             app.previewing && !app.previewMini -> app.closePreview()
-            app.settingsOpen && app.settingsPage != null -> app.backSettings()
-            app.downloadsOpen -> app.downloadsOpen = false
-            app.sniffOpen -> app.sniffOpen = false
-            app.scan != null -> app.closeScan()
-            app.vaultSetupOpen -> app.vaultSetupOpen = false
-            app.editing -> app.editing = false
-            app.menuOpen -> app.menuOpen = false
-            app.tabsOpen -> app.tabsOpen = false
             b.popup != null -> b.closePopup()
-            app.settingsOpen -> app.settingsOpen = false
-            app.vaultOpen -> app.vaultOpen = false
+            app.back() -> Unit
+            app.editing -> app.editing = false
             app.finding -> app.closeFind()
+            app.returnFromTab() -> Unit
             b.back() -> Unit
             else -> {
                 val now = System.currentTimeMillis()
@@ -446,4 +428,93 @@ private fun Shield(app: AppState) {
         VeilMark(Modifier.size(56.dp))
     }
     DisposableEffect(Unit) { onDispose { app.shieldImage = null } }
+}
+
+/**
+ * The screens of [AppState.nav], in the order they were opened. Screens in the main window stay
+ * composed while covered, so their scroll position and search survive the round trip; only the
+ * topmost one is reachable by touch, back and accessibility. A screen that closes keeps showing its
+ * own content while it fades, instead of switching to whatever its state has become.
+ */
+@Composable
+private fun NavScreens(app: AppState, tab: Tab?) {
+    val live = app.nav.entries.toList()
+    val top = live.lastOrNull()
+    val topMain = live.lastOrNull { !it.screen.window }
+    val fade = S.current.motion.duration(160)
+    val memory = remember { NavFadeMemory() }
+    val shown = memory.reconcile(live)
+    shown.forEachIndexed { index, entry ->
+        androidx.compose.runtime.key(entry.id) {
+            val alive = live.any { it.id == entry.id }
+            // Between two pages the switch is immediate: a cross-fade would show both pages' text at once.
+            val overPage = shown.subList(0, index).any { !it.screen.window }
+            if (entry.screen.window) {
+                if (entry === top) WindowScreen(app, entry.screen, tab)
+            } else if (!alive && (overPage || fade == 0)) {
+                memory.forget(entry.id)
+            } else {
+                val state = memory.state(entry.id, fade == 0 || overPage)
+                if (!alive) state.targetState = false
+                AnimatedVisibility(state, enter = fadeIn(androidx.compose.animation.core.tween(fade)),
+                    exit = fadeOut(androidx.compose.animation.core.tween(fade))) {
+                    val active = alive && entry === topMain
+                    val panel = entry.screen == Screen.ReaderSettings
+                    Box(Modifier.fillMaxSize()
+                        .then(if (active) Modifier else Modifier.clearAndSetSemantics {})
+                        // A full-screen page takes every touch, so nothing below it can be tapped through it.
+                        .then(if (panel) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })) {
+                        MainScreen(app, entry.screen, active)
+                    }
+                }
+                if (!alive && state.isIdle && !state.currentState) memory.forget(entry.id)
+            }
+        }
+    }
+}
+
+private class NavFadeMemory {
+    private val states = HashMap<Long, MutableTransitionState<Boolean>>()
+    private val leaving = LinkedHashMap<Long, Pair<Int, NavEntry>>()
+    private var last: List<NavEntry> = emptyList()
+
+    fun reconcile(live: List<NavEntry>): List<NavEntry> {
+        last.forEachIndexed { index, entry ->
+            if (!entry.screen.window && live.none { it.id == entry.id }) leaving.getOrPut(entry.id) { index to entry }
+        }
+        last = live
+        val merged = live.toMutableList()
+        leaving.values.sortedBy { it.first }.forEach { (index, entry) -> merged.add(index.coerceIn(0, merged.size), entry) }
+        return merged
+    }
+
+    fun state(id: Long, instant: Boolean) = states.getOrPut(id) { MutableTransitionState(instant).apply { targetState = true } }
+    fun forget(id: Long) { states.remove(id); leaving.remove(id) }
+}
+
+@Composable
+private fun WindowScreen(app: AppState, screen: Screen, tab: Tab?) {
+    when (screen) {
+        Screen.Menu -> MenuSheet(app)
+        Screen.Tabs -> TabsSheet(app)
+        Screen.Sniff -> SniffSheet(app)
+        Screen.SiteInfo -> if (tab != null && !tab.home) SiteInfoSheet(app, tab)
+        Screen.Zoom -> if (tab != null) ZoomSheet(app, tab)
+        Screen.Identity -> IdentitySheet(app, app.identityTab)
+        Screen.VaultSetup -> VaultSetupSheet(app)
+        Screen.Scan -> app.scan?.let { request -> androidx.compose.runtime.key(request) { ScannerScreen(app, request) } }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun MainScreen(app: AppState, screen: Screen, active: Boolean) {
+    when (screen) {
+        Screen.Downloads -> DownloadsScreen(app)
+        Screen.Vault -> VaultScreen(app)
+        Screen.MenuEditor -> MenuEditorScreen(app)
+        Screen.ReaderSettings -> ReaderSettings(app)
+        is Screen.Settings -> SettingsScreen(app, screen.page, active)
+        else -> Unit
+    }
 }

@@ -53,6 +53,9 @@
     <string name="reader_next">"下一页"</string>
     <string name="reader_close_image">"关闭图片"</string>
     <string name="reader_translate_first">"请先翻译整页，再进入阅读模式"</string>
+    <string name="reader_group_text">"文字"</string>
+    <string name="reader_group_layout">"版面"</string>
+    <string name="reader_group_page">"页面"</string>
     <plurals name="reader_minutes">
         <item quantity="other">"约 %1$d 分钟"</item>
     </plurals>

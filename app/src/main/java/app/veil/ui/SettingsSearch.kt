@@ -80,6 +80,9 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
 
 @Composable internal fun ColumnScope.SettingsSearchContent(app: AppState,onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
+    // A result opens above the search, which stays here with its query for when the user comes back.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val catalog = settingsSearchCatalog()
     val key = searchKey(query)
     val matches = if (key.isEmpty()) catalog.filter { !it.focus && it.page.parent == null }
@@ -96,7 +99,7 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
             if (matches.isEmpty()) Text(tr(R.string.settings_search_empty),style = T.body,color = C.c.textDim,
                 modifier = Modifier.padding(horizontal = D.s4,vertical = D.s6))
             matches.forEach { entry -> ListRow(entry.title,caption = entry.path,onClick = {
-                app.settingsPage = entry.page
+                hideKeyboard(view); focus.clearFocus()
                 val visibleTarget = when (entry.titleId) {
                     R.string.ui_delay -> if (app.prefs.autoClear) entry.titleId else R.string.ui_auto_clear_after_leaving
                     R.string.appearance_glass_tint -> if (app.prefs.eink) R.string.eink_mode else if (app.prefs.interfaceStyle == 1) entry.titleId else R.string.appearance_style
@@ -104,7 +107,7 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
                     else -> entry.titleId
                 }
                 app.settingsFocus = if (entry.focus) SettingsFocus(entry.page,visibleTarget) else null
-                onClose()
+                app.openSettings(entry.page)
             }) }
         }
     }

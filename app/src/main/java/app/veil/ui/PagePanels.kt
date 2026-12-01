@@ -46,8 +46,8 @@ internal fun SiteInfoSheet(app: AppState, tab: Tab) {
             Group {
                 SwitchRow(tr(R.string.ui_javascript), !tab.jsDisabled) { b.toggleTabJs(tab) }
                 SwitchRow(tr(R.string.ui_allow_audible_autoplay), tab.allowAudibleAutoplay) { b.toggleTabAutoplay(tab) }
-                ValueRow(tr(R.string.ui_user_agent), tab.identity.label) { app.siteInfoOpen = false; app.identityTab = tab }
-                ValueRow(tr(R.string.ui_page_zoom), "${tab.reader.zoomPercent}%") { app.siteInfoOpen = false; app.zoomOpen = true }
+                ValueRow(tr(R.string.ui_user_agent), tab.identity.label) { app.identityTab = tab }
+                ValueRow(tr(R.string.ui_page_zoom), "${tab.reader.zoomPercent}%") { app.zoomOpen = true }
                 ValueRow(tr(R.string.ui_ad_blocking), if (app.prefs.adblock) tr(R.string.ui_on) else tr(R.string.ui_off)) {
                     app.siteInfoOpen = false
                     if (!b.openUboPanel()) b.host?.toast(tr(R.string.ui_ad_blocker_is_still_loading))

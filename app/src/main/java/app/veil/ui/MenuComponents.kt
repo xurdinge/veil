@@ -72,15 +72,15 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
         }),
         "share" to MenuAction(Icons.Rounded.Share,tr(R.string.ui_share),onPage,run = done { tab?.let { b.host?.share(it.url) } }),
         "copy_link" to MenuAction(Icons.Rounded.ContentCopy,tr(R.string.ui_copy_link),onPage,run = done { tab?.let { copySensitive(context,it.url); b.host?.toast(tr(R.string.ui_copied)) } }),
-        "desktop" to MenuAction(Icons.Rounded.Language,tr(R.string.ui_user_agent),onPage,active = tab?.identity?.id?.let { it != "default" } == true,run = done { app.identityTab = tab }),
+        "desktop" to MenuAction(Icons.Rounded.Language,tr(R.string.ui_user_agent),onPage,active = tab?.identity?.id?.let { it != "default" } == true,run = { app.identityTab = tab }),
         "translate" to MenuAction(Icons.Rounded.Translate,tr(R.string.ui_translate),onPage,active = tab?.translation?.translated == true,run = done { app.translations.tab = tab }),
         "find" to MenuAction(Icons.Rounded.FindInPage,tr(R.string.ui_find_in_page),onPage,active = app.finding,run = done { app.startFind() }),
-        "zoom" to MenuAction(Icons.Rounded.ZoomIn,tr(R.string.ui_page_zoom),onPage,active = tab?.reader?.zoomPercent != 100,run = done { app.zoomOpen = true }),
+        "zoom" to MenuAction(Icons.Rounded.ZoomIn,tr(R.string.ui_page_zoom),onPage,active = tab?.reader?.zoomPercent != 100,run = { app.zoomOpen = true }),
         "reader" to MenuAction(Icons.AutoMirrored.Rounded.MenuBook,tr(R.string.reader_mode),onPage && tab?.reader?.available == true,active = tab?.reader?.active == true,run = done { tab?.reader?.toggle() }),
-        "downloads" to MenuAction(Icons.Rounded.Download,tr(R.string.ui_downloads),count = app.downloads.tasks.count { it.vault == (tab?.vault == true) && it.active },run = done { app.openDownloads(tab?.vault == true) }),
-        "sniff" to MenuAction(Icons.Rounded.Radar,tr(R.string.ui_sniffer),count = tab?.sniffer?.defaultCount ?: 0,run = done { app.openSniffer() }),
+        "downloads" to MenuAction(Icons.Rounded.Download,tr(R.string.ui_downloads),count = app.downloads.tasks.count { it.vault == (tab?.vault == true) && it.active },run = { app.openDownloads(tab?.vault == true) }),
+        "sniff" to MenuAction(Icons.Rounded.Radar,tr(R.string.ui_sniffer),count = tab?.sniffer?.defaultCount ?: 0,run = { app.openSniffer() }),
         "adblock" to MenuAction(Icons.Rounded.Shield,tr(R.string.ui_ad_blocking),onPage && app.prefs.adblock,run = done { if (!b.openUboPanel()) b.host?.toast(tr(R.string.ui_ad_blocker_is_still_loading)) }),
-        "scan" to MenuAction(VeilIcons.Scan,tr(R.string.ui_qr_scanner),run = done { app.startScan() }),
+        "scan" to MenuAction(VeilIcons.Scan,tr(R.string.ui_qr_scanner),run = { app.startScan() }),
         "theme" to MenuAction(if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,if (dark) tr(R.string.ui_light_mode) else tr(R.string.ui_dark_mode),active = dark,run = {
             val theme = if (dark) 1 else 2; app.prefs.theme = theme; app.applyAppearance()
         }),
@@ -96,7 +96,7 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
         "new_tab" to MenuAction(Icons.Rounded.Add,tr(R.string.ui_new_tab),run = done { b.newTab(vault = tab?.vault == true) }),
         "menu_edit" to MenuAction(Icons.Rounded.DashboardCustomize,tr(R.string.ui_customize_menu),run = { app.openMenuEditor(true) }),
         "collapse" to MenuAction(Icons.Rounded.KeyboardArrowDown,tr(R.string.ui_collapse),run = { app.menuOpen = false }),
-        "settings" to MenuAction(Icons.Rounded.Settings,tr(R.string.ui_settings),run = done { app.settingsPage = null; app.settingsOpen = true }),
+        "settings" to MenuAction(Icons.Rounded.Settings,tr(R.string.ui_settings),run = { app.openSettings() }),
         "exit" to MenuAction(Icons.Rounded.PowerSettingsNew,tr(R.string.ui_exit),run = done { b.host?.exitBrowser() }),
     )
 }

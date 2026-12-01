@@ -47,7 +47,26 @@ class AppState(context: Context) {
     val scope: CoroutineScope = MainScope()
     val updater = app.veil.update.AppUpdater(context,scope,prefs)
     val einkDevice = app.veil.core.EinkDevices.matches(android.os.Build.MANUFACTURER,android.os.Build.BRAND,android.os.Build.MODEL)
-    var readerSettingsOpen by mutableStateOf(false)
+    /** Every screen above the browser, in the order it was opened; back pops the last one. */
+    val nav = Navigator(::onLeave)
+    private fun onLeave(screen: Screen) {
+        when (screen) {
+            Screen.Scan -> scan = null
+            Screen.MenuEditor -> { menu.finish(); menuEditorFocus = null }
+            Screen.Identity -> identityTarget = null
+            Screen.Sniff -> sniffTab = null
+            is Screen.Settings -> {
+                if (screen.page == app.veil.ui.SettingsPage.UPDATE_MIRRORS) updater.cancelMirrorTest()
+                if (settingsFocus?.page == screen.page) settingsFocus = null
+            }
+            else -> Unit
+        }
+    }
+    private fun flag(screen: Screen, open: Boolean) { if (open) nav.open(screen) else nav.close(screen) }
+    /** Back, as the system gesture does it. */
+    fun back(): Boolean = nav.back()
+
+    var readerSettingsOpen: Boolean get() = nav.has(Screen.ReaderSettings); set(v) = flag(Screen.ReaderSettings, v)
     var einkFlash by androidx.compose.runtime.mutableIntStateOf(0)
         private set
     private var pageTurns = 0
@@ -70,8 +89,8 @@ class AppState(context: Context) {
     private val captureLock = kotlinx.coroutines.sync.Mutex()
 
     var editing by mutableStateOf(false)
-    var zoomOpen by mutableStateOf(false)
-    var siteInfoOpen by mutableStateOf(false)
+    var zoomOpen: Boolean get() = nav.has(Screen.Zoom); set(v) = flag(Screen.Zoom, v)
+    var siteInfoOpen: Boolean get() = nav.has(Screen.SiteInfo); set(v) = flag(Screen.SiteInfo, v)
     var inPip by mutableStateOf(false)
     var previewMini by mutableStateOf(false)
     var enterPictureInPicture: (() -> Boolean)? = null
@@ -134,40 +153,79 @@ class AppState(context: Context) {
             findTotal = res?.total ?: 0
         }
     }
-    var tabsOpen by mutableStateOf(false)
-    var menuOpen by mutableStateOf(false)
-    var menuEditorOpen by mutableStateOf(false)
+    var tabsOpen: Boolean get() = nav.has(Screen.Tabs); set(v) = flag(Screen.Tabs, v)
+    var menuOpen: Boolean get() = nav.has(Screen.Menu); set(v) = flag(Screen.Menu, v)
+    var menuEditorOpen: Boolean
+        get() = nav.has(Screen.MenuEditor)
+        set(v) { if (v) openMenuEditor() else closeMenuEditor() }
     var menuEditorFocus by mutableStateOf<MenuSlot?>(null)
-    private var menuEditorReturn = false
+    /** Opened above whatever is showing (the menu or settings), and back returns there. */
     fun openMenuEditor(fromMenu: Boolean = false, focus: MenuSlot? = null) {
-        menu.begin(); menuEditorReturn = fromMenu; menuEditorFocus = focus; menuOpen = false; menuEditorOpen = true
+        if (menuEditorOpen) return
+        menu.begin(); menuEditorFocus = focus; nav.open(Screen.MenuEditor)
     }
     fun closeMenuEditor(reopen: Boolean = true) {
-        menu.finish(); menuEditorOpen = false; menuEditorFocus = null
-        if (reopen && menuEditorReturn) menuOpen = true
-        menuEditorReturn = false
+        nav.close(Screen.MenuEditor)
+        if (!reopen) nav.close(Screen.Menu)
     }
-    var settingsOpen by mutableStateOf(false)
-    var settingsPage by mutableStateOf<app.veil.ui.SettingsPage?>(null)
-    var settingsFocus by mutableStateOf<app.veil.ui.SettingsFocus?>(null)
-    fun backSettings() {
-        settingsFocus = null
-        if (settingsPage == app.veil.ui.SettingsPage.DOWNLOAD && downloadsOpen) { downloadSettingsOpen = false; return }
-        if (settingsPage == app.veil.ui.SettingsPage.UPDATE_MIRRORS) updater.cancelMirrorTest()
-        if (settingsPage != null) settingsPage = settingsPage?.parent else settingsOpen = false
-    }
-    var vaultOpen by mutableStateOf(false)
-    var vaultSetupOpen by mutableStateOf(false)
-    var unlocking by mutableStateOf(false)
-    var sniffOpen by mutableStateOf(false)
-    var sniffTab by mutableStateOf<Tab?>(null)
-    var downloadsOpen by mutableStateOf(false)
-    var downloadsPrivate by mutableStateOf(false)
+    /** Setting it true opens the settings home page unless settings are already open. */
+    var settingsOpen: Boolean
+        get() = nav.any { it is Screen.Settings }
+        set(v) { if (!v) closeSettings() else if (!settingsOpen) openSettings() }
+    /**
+     * The settings page currently on top, or null for the settings home page. Setting a page opens
+     * it above the current one; setting null returns to the settings home page.
+     */
+    var settingsPage: app.veil.ui.SettingsPage?
+        get() = (nav.entries.lastOrNull { it.screen is Screen.Settings }?.screen as? Screen.Settings)?.page
+        set(v) {
+            if (v != null) { if (settingsPage != v || !settingsOpen) openSettings(v); return }
+            nav.closeIf { it is Screen.Settings && it.page != null }
+            if (!settingsOpen) openSettings()
+        }
     var downloadSettingsOpen: Boolean
-        get() = settingsOpen && settingsPage == app.veil.ui.SettingsPage.DOWNLOAD
-        set(value) { settingsPage = if (value) app.veil.ui.SettingsPage.DOWNLOAD else null; settingsOpen = value }
-    var identitySettings by mutableStateOf(false)
-    var identityTab by mutableStateOf<Tab?>(null)
+        get() = settingsPage == app.veil.ui.SettingsPage.DOWNLOAD
+        set(v) { if (v) openSettings(app.veil.ui.SettingsPage.DOWNLOAD) else nav.closeIf { it == Screen.Settings(app.veil.ui.SettingsPage.DOWNLOAD) } }
+    var settingsFocus by mutableStateOf<app.veil.ui.SettingsFocus?>(null)
+    fun openSettings(page: app.veil.ui.SettingsPage? = null) = nav.open(Screen.Settings(page))
+    fun closeSettings() = nav.closeIf { it is Screen.Settings }
+    fun backSettings() { back() }
+    var vaultOpen: Boolean get() = nav.has(Screen.Vault); set(v) = flag(Screen.Vault, v)
+    var vaultSetupOpen: Boolean get() = nav.has(Screen.VaultSetup); set(v) = flag(Screen.VaultSetup, v)
+    var unlocking by mutableStateOf(false)
+    var sniffOpen: Boolean get() = nav.has(Screen.Sniff); set(v) = flag(Screen.Sniff, v)
+    var sniffTab by mutableStateOf<Tab?>(null)
+    var downloadsOpen: Boolean get() = nav.has(Screen.Downloads); set(v) = flag(Screen.Downloads, v)
+    var downloadsPrivate by mutableStateOf(false)
+    private var identityTarget by mutableStateOf<Tab?>(null)
+    /** The browser-identity sheet for the global default... */
+    var identitySettings: Boolean
+        get() = nav.has(Screen.Identity) && identityTarget == null
+        set(v) { if (v) { identityTarget = null; nav.open(Screen.Identity) } else if (identityTarget == null) nav.close(Screen.Identity) }
+    /** ...or for one tab. */
+    var identityTab: Tab?
+        get() = identityTarget.takeIf { nav.has(Screen.Identity) }
+        set(v) { if (v != null) { identityTarget = v; nav.open(Screen.Identity) } else if (identityTarget != null) nav.close(Screen.Identity) }
+
+    /** A tab opened from a screen (uBO's dashboard from settings): leaving it returns to that screen. */
+    private var returnTab: Pair<Long, List<Screen>>? = null
+    fun openUboDashboard() {
+        val saved = nav.snapshot()
+        val tab = browser.openUboDashboard() ?: return
+        returnTab = tab.id to saved
+        nav.clear()
+    }
+    /** Back on that tab, when it has nothing left to go back to. */
+    fun returnFromTab(): Boolean {
+        val (id, screens) = returnTab ?: return false
+        val tab = browser.current
+        if (tab == null || tab.id != id) { if (browser.tabs.none { it.id == id }) returnTab = null; return false }
+        if (tab.canBack || tab.reader.active || browser.fullscreen) return false
+        returnTab = null
+        browser.close(tab)
+        nav.restore(screens)
+        return true
+    }
     var pickExportFolder: (suspend (Boolean) -> android.net.Uri?)? = null
     var pickingExportFolder by mutableStateOf(false)
     var pickingAppIcon by mutableStateOf(false)
@@ -248,6 +306,7 @@ class AppState(context: Context) {
     }
 
     fun openSniffer() {
+        if (sniffOpen) return
         sniffTab = browser.current
         sniffTab?.takeIf { !it.home && !it.sniffer.enabled }?.let { tab ->
             val url = tab.url
@@ -279,7 +338,7 @@ class AppState(context: Context) {
     }
     fun openDownloads(private: Boolean = false) {
         if (private && vault.opened == null) return
-        sniffOpen = false; downloadsPrivate = private; downloadsOpen = true
+        downloadsPrivate = private; nav.open(Screen.Downloads)
     }
     var scan by mutableStateOf<ScanRequest?>(null)
         private set
@@ -287,9 +346,10 @@ class AppState(context: Context) {
     fun startScan(tab: Tab? = browser.current, imageUrl: String? = null) {
         editing = false
         scan = ScanRequest(vaultOpen || tab?.vault == true, tab, imageUrl)
+        nav.open(Screen.Scan)
     }
 
-    fun closeScan() { scan = null }
+    fun closeScan() { nav.close(Screen.Scan); scan = null }
 
     fun openScanResult(request: ScanRequest, url: String) {
         if (scan !== request) return
@@ -310,7 +370,7 @@ class AppState(context: Context) {
         get() {
             val t = browser.current
             return t != null && !t.home && !editing && !tabsOpen && !menuOpen && !settingsOpen && !vaultOpen &&
-                !vaultSetupOpen && browser.popup == null && scan == null && !sniffOpen && !downloadsOpen && !downloadSettingsOpen && !previewing && !identitySettings && identityTab == null && !menuEditorOpen && !readerSettingsOpen
+                browser.popup == null && nav.isEmpty && !previewing
         }
 
     /**
@@ -408,9 +468,8 @@ class AppState(context: Context) {
         if (menuEditorOpen) closeMenuEditor(reopen = false)
         prefs.identitySites = "{}"
         Engine.updateBrowserIdentity(prefs)
-        identitySettings = false; identityTab = null
-        downloadSettingsOpen = false
-        sniffOpen = false; sniffTab = null; downloadsOpen = false; closePreview()
+        nav.clear(); returnTab = null
+        sniffTab = null; closePreview()
         cancelExports?.invoke()
         downloads.wipe()
         closeScan()
@@ -419,9 +478,6 @@ class AppState(context: Context) {
         zoomOpen = false
         siteInfoOpen = false
         editing = false
-        tabsOpen = false
-        menuOpen = false
-        settingsOpen = false
         lockVault()
         browser.closeAll()
         Engine.clearLeftovers(cookies = true)
@@ -435,17 +491,13 @@ class AppState(context: Context) {
         updater.cancel()
         translations.tab = null
         if (menuEditorOpen) closeMenuEditor(reopen = false)
-        identitySettings = false; identityTab = null
-        downloadSettingsOpen = false
-        sniffOpen = false; sniffTab = null; downloadsOpen = false; closePreview()
+        nav.clear(); returnTab = null
+        sniffTab = null; closePreview()
         cancelExports?.invoke()
         closeScan()
         if (prefs.clearSearchCookies) Engine.clearSearchCookies(prefs)
         if (!prefs.keepCookies) Engine.clearLeftovers(cookies = true)
         editing = false
-        tabsOpen = false
-        menuOpen = false
-        settingsOpen = false
         lockVault()
         browser.closeAll(keepHome = false)
     }

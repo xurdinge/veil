@@ -67,3 +67,5 @@ sys.stdin.reconfigure(encoding='utf-8'); sys.stdout.reconfigure(encoding='utf-8'
 n=re.search(r'<node [^>]*class=\"android.webkit.WebView\"[^>]*>',x)
 print(html.unescape(re.search(r'text=\"([^\"]*)\"',n.group(0)).group(1)) if n else 'no webview')"
 }
+# One line describing what is on screen: a few distinctive texts.
+where() { ui | grep -oE "^(TextView|View|Button) '[^']{1,30}'" | sed -E "s/^[A-Za-z]+ '//;s/'$//" | grep -v "^$" | head -${1:-8} | tr '\n' '|'; echo; }

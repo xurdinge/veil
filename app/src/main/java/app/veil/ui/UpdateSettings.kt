@@ -27,7 +27,7 @@ internal fun UpdateSettings(app: AppState) {
     Group { ValueRow(tr(R.string.update_mirrors),app.updater.mirrors?.let {
         if (it.selectedId == UpdateMirror.AUTO) tr(R.string.update_mirror_auto)
         else it.entries.firstOrNull { entry -> entry.id == it.selectedId }?.let(::mirrorLabel).orEmpty()
-    }.orEmpty()) { app.settingsPage = SettingsPage.UPDATE_MIRRORS } }
+    }.orEmpty()) { app.openSettings(SettingsPage.UPDATE_MIRRORS) } }
 }
 
 @Composable internal fun AutomaticUpdateDialog(model: AppUpdater,onView: () -> Unit) {

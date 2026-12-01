@@ -53,6 +53,9 @@
     <string name="reader_next">"次のページ"</string>
     <string name="reader_close_image">"画像を閉じる"</string>
     <string name="reader_translate_first">"ページ全体を翻訳してからリーディングモードを開いてください"</string>
+    <string name="reader_group_text">"文字"</string>
+    <string name="reader_group_layout">"レイアウト"</string>
+    <string name="reader_group_page">"ページ"</string>
     <plurals name="reader_minutes">
         <item quantity="other">"約 %1$d 分"</item>
     </plurals>

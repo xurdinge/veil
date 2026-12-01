@@ -336,9 +336,9 @@ class Browser(private val context: Context, val prefs: Prefs) {
         return true
     }
 
-    fun openUboDashboard() {
-        val url = Engine.ublock?.metaData?.optionsPageUrl ?: return
-        newTab(url)
+    fun openUboDashboard(): Tab? {
+        val url = Engine.ublock?.metaData?.optionsPageUrl ?: return null
+        return newTab(url)
     }
 
     fun closePopup() {
