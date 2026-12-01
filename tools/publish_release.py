@@ -43,7 +43,8 @@ def main():
     if identity is None or identity.groups() != ('app.veil',str(code),version) or "native-code: 'arm64-v8a'" not in badging:
         raise SystemExit('APK package, version or ABI differs from the release configuration.')
     # Clients compare update.json with the APK they download, so both must state the APK's real minSdk.
-    if re.search(r"sdkVersion:'(\d+)'",badging) is None or int(re.search(r"sdkVersion:'(\d+)'",badging)[1]) != min_sdk:
+    apk_min_sdk = re.search(r"(?m)^(?:minSdkVersion|sdkVersion):'(\d+)'",badging)
+    if apk_min_sdk is None or int(apk_min_sdk[1]) != min_sdk:
         raise SystemExit('APK minSdk differs from app/build.gradle.kts.')
     subprocess.run([str(build_tools/('apksigner.bat' if os.name == 'nt' else 'apksigner')),'verify',str(args.apk)],check=True)
     if subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip():
