@@ -38,10 +38,12 @@ internal class Permissions(private val b: Browser, private val tab: Tab) : Permi
 
             PermissionDelegate.PERMISSION_GEOLOCATION -> {
                 val r = GeckoResult<Int>()
-                b.requests += UiRequest.Message(
+                b.ask(tab, UiRequest.Message(
                     b.nextId(), tr(R.string.ui_location), tr(R.string.ui_wants_your_location_permission_will_not_be_saved ,(tab.host).toString()),
                     confirm = tr(R.string.ui_allow), cancel = tr(R.string.ui_deny),
-                ) { ok -> r.complete(if (ok) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY) }
+                ) { ok -> r.complete(if (ok) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY) }) {
+                    r.complete(ContentPermission.VALUE_DENY)
+                }
                 r
             }
 
@@ -63,11 +65,11 @@ internal class Permissions(private val b: Browser, private val tab: Tab) : Permi
             callback.reject()
             return
         }
-        b.requests += UiRequest.Message(
+        b.ask(tab, UiRequest.Message(
             b.nextId(), tr(R.string.ui_use ,(what).toString()), tr(R.string.ui_wants_to_use_your_permission_will_not_be_saved ,(tab.host).toString(), (what).toString()),
             confirm = tr(R.string.ui_allow), cancel = tr(R.string.ui_deny),
         ) { ok ->
             if (ok) callback.grant(video?.firstOrNull(), audio?.firstOrNull()) else callback.reject()
-        }
+        }) { callback.reject() }
     }
 }

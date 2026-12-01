@@ -137,7 +137,7 @@ fun HomePage(app: AppState) {
                                     .width(HOME_CELL)
                                     .clip(RoundedCornerShape(S.card))
                                     .combinedClickable(
-                                        onClick = { app.browser.open(bm.url) },
+                                        onClick = { app.browser.open(bm.url, vault = app.browser.current?.vault == true) },
                                         onLongClick = { editing = bm },
                                     )
                                     .padding(vertical = D.s2),

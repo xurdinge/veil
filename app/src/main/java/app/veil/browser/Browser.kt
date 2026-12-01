@@ -139,6 +139,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
         if (!vault && !prefs.keepCookies) Engine.seedPrivateCookies()
         val at = parent?.let { tabs.indexOf(it) + 1 }?.takeIf { it > 0 } ?: tabs.size
         tabs.add(at, tab)
+        syncVaultTabs()
         if (url != null) {
             tab.home = false
             tab.covering = true
@@ -179,11 +180,37 @@ class Browser(private val context: Context, val prefs: Prefs) {
         show(tab)
     }
 
+    /** Dialogs raised by a page: request id -> (tab id, how to answer it when the tab goes away). */
+    private val owned = HashMap<Long, Pair<Long, () -> Unit>>()
+
+    /**
+     * Shows [request] for [tab]. When the tab closes first (including when the private space locks),
+     * the request is removed and answered with [cancel], so a private site's question never stays
+     * on screen after its tab is gone.
+     */
+    private var vaultTabsOpen = false
+    /** Keeps the helper's private-cookie copy off while any private-space tab exists. */
+    private fun syncVaultTabs() {
+        val open = tabs.any { it.vault }
+        if (open != vaultTabsOpen) { vaultTabsOpen = open; Engine.setPrivateSync(!open) }
+    }
+
+    fun ask(tab: Tab, request: UiRequest, cancel: () -> Unit) {
+        owned[request.id] = tab.id to cancel
+        requests += request
+    }
+
+    /** Called when a request leaves the queue for any reason. */
+    fun answered(id: Long) { owned.remove(id) }
+
     fun close(tab: Tab, keepHome: Boolean = true) {
         val idx = tabs.indexOf(tab)
         if (idx < 0) return
         tabs.removeAt(idx)
         requests.removeAll { it is UiRequest.Context && it.tab === tab }
+        owned.entries.filter { it.value.first == tab.id }.map { it.key to it.value.second }.forEach { (id, cancel) ->
+            owned.remove(id); requests.removeAll { it.id == id }; runCatching { cancel() }
+        }
         if (currentId == tab.id) {
             if (fullscreen) fullscreen = false
             videoOrientation = null
@@ -196,6 +223,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
         tab.sniffer.close()
         tab.identityBridge.close()
         tab.reader.close()
+        syncVaultTabs()
         if (keepHome) ensureTab()
     }
 
@@ -271,9 +299,13 @@ class Browser(private val context: Context, val prefs: Prefs) {
 
     private fun navigate(tab: Tab,url: String) {
         val generation = ++tab.navigationGeneration
-        Engine.preparePageTheme(url,prefs.theme) {
-            if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
+        val load = {
+            Engine.preparePageTheme(url,prefs.theme) {
+                if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
+            }
         }
+        // Right after a fresh install uBO may not be installed yet; the page waits for it briefly.
+        if (prefs.adblock) Engine.afterUblock(5000) { load() } else load()
     }
 
     /** Back press. Returns false when there is nothing left to go back to. */
@@ -478,7 +510,11 @@ class Browser(private val context: Context, val prefs: Prefs) {
             // Ad landing pages some sites push the whole tab to (see the helper extension).
             if (prefs.adblock && AD_REDIRECT.containsMatchIn(request.uri)) return GeckoResult.deny()
             val scheme = request.uri.substringBefore(':', "").lowercase()
-            if (scheme in WEB_SCHEMES) { applyIdentity(tab, request.uri); return null }
+            if (scheme in WEB_SCHEMES) {
+                // A link that opens a new window loads in the new tab; this tab keeps its page and identity.
+                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) applyIdentity(tab, request.uri)
+                return null
+            }
             // Another app. Never without a tap: click-jacking redirects to app stores are common.
             if (request.hasUserGesture || request.isDirectNavigation) askExternal(tab, request.uri)
             return GeckoResult.deny()
@@ -493,6 +529,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
             val child = newTab(vault = tab.vault, parent = tab, open = false)
             child.home = false
             child.covering = true
+            applyIdentity(child, uri)
             return GeckoResult.fromValue(child.session)
         }
 
@@ -595,7 +632,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
         val fallback = intent.getStringExtra("browser_fallback_url")
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         val target = intent.`package` ?: intent.scheme ?: tr(R.string.ui_external_app)
-        requests += UiRequest.Message(
+        ask(tab, UiRequest.Message(
             id = nextId(),
             title = tr(R.string.ui_open_an_external_app),
             message = tr(R.string.ui_wants_to_open ,(tab.host).toString(), (target).toString()),
@@ -608,12 +645,12 @@ class Browser(private val context: Context, val prefs: Prefs) {
                     if (fallback != null) tab.session.loadUri(fallback) else host?.toast(tr(R.string.ui_no_app_can_open_this))
                 }
             }
-        }
+        }) { }
     }
 
     private fun askDownload(tab: Tab, response: WebResponse) {
         val name = Downloads.fileName(response)
-        requests += UiRequest.Message(
+        ask(tab, UiRequest.Message(
             id = nextId(),
             title = tr(R.string.ui_download_file),
             message = name,
@@ -626,7 +663,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
             }
             val receive = onDownload
             if (receive != null) receive(tab, response) else runCatching { response.body?.close() }
-        }
+        }) { runCatching { response.body?.close() } }
     }
 
     companion object {

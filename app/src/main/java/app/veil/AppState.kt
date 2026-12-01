@@ -229,6 +229,8 @@ class AppState(context: Context) {
     var pickExportFolder: (suspend (Boolean) -> android.net.Uri?)? = null
     var pickingExportFolder by mutableStateOf(false)
     var pickingAppIcon by mutableStateOf(false)
+    /** A page's file input has the system picker open; Veil is still in use. */
+    var pickingFiles by mutableStateOf(false)
     var previewTask by mutableStateOf<DownloadTask?>(null)
     var previewResource by mutableStateOf<ResourcePreview?>(null)
     val previewing get() = previewTask != null || previewResource != null
@@ -256,13 +258,13 @@ class AppState(context: Context) {
                         downloads.appendCapture(task,track,mime,android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP))
                         reply(org.json.JSONObject().put("type","captureAck").put("seq",message.optInt("seq")))
                     }
-                    "captureEnd","captureAbort" -> captures.remove(tab.id)?.let { downloads.finishCapture(it,
-                        (message.optDouble("duration",1.0)*1_000_000).toLong(),message.optString("type") == "captureAbort") }
+                    "captureEnd" -> captures.remove(tab.id)?.let { downloads.finishCapture(it,(message.optDouble("duration",1.0)*1_000_000).toLong()) }
+                    "captureAbort" -> captures.remove(tab.id)?.let { downloads.finishInterruptedCapture(it) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) {
                 tab.sniffer.recordingError = tr(R.string.ui_recording_failed_reload_the_page)
-                captures.remove(tab.id)?.let { downloads.finishCapture(it,0,true) }
+                captures.remove(tab.id)?.let { downloads.finishInterruptedCapture(it) }
                 tab.sniffer.requestRecording(false)
                 reply(org.json.JSONObject().put("type","captureAck").put("seq",message.optInt("seq")).put("error",true))
             } finally { captureLock.unlock() }
@@ -400,7 +402,7 @@ class AppState(context: Context) {
             }
             val url = Search.resolve(text,prefs) ?: return@launch
             browser.markGo(t0)
-            browser.open(url)
+            browser.open(url, vault = browser.current?.vault == true)
         }
     }
 

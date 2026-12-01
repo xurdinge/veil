@@ -198,7 +198,7 @@ class ExtendedPlaybackTest {
             assertSame(player,app.playback.nativePlayer)
             assertTrue(withContext(Dispatchers.Main) { player.playWhenReady })
         }
-        withContext(Dispatchers.Main) { app.settingsPage = SettingsPage.APPEARANCE; app.settingsOpen = true }
+        withContext(Dispatchers.Main) { app.openSettings(); app.openSettings(SettingsPage.APPEARANCE) }
         delay(400)
         back("settings category") { app.settingsOpen && app.settingsPage == null }
         back("settings home") { !app.settingsOpen }

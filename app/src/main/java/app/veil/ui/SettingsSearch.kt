@@ -83,7 +83,11 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
     // A result opens above the search, which stays here with its query for when the user comes back.
     val view = androidx.compose.ui.platform.LocalView.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    val catalog = settingsSearchCatalog()
+    // Only settings this device shows can be found; a result must lead to a visible row.
+    val catalog = settingsSearchCatalog().filter { item ->
+        (item.titleId != R.string.eink_two_colors || BinaryDisplay.supported) &&
+            (item.titleId != R.string.update_auto_check || app.updater.hasAutomaticSettings)
+    }
     val key = searchKey(query)
     val matches = if (key.isEmpty()) catalog.filter { !it.focus && it.page.parent == null }
         else catalog.filter { item -> key.split(Regex("\\s+")).all { searchKey(item.title+" "+item.path).contains(it) } }

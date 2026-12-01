@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Veil helper",
-  "version": "2.22",
+  "version": "2.23",
   "description": "Cookie housekeeping and extra ad rules for Veil. Talks only to the Veil app.",
   "browser_specific_settings": {
     "gecko": {

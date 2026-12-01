@@ -154,6 +154,7 @@ def main() -> int:
 
     patches = {
         "js/background.js": ("selfieDelayInSeconds: 53,", "selfieDelayInSeconds: 3,"),
+        "js/start.js": ('    if ( lastVersionInt === 0 ) {\n        vAPI.net.unsuspend({ all: true, discard: true });\n        return;\n    }', "    // Veil: uBO is built in, so its first installation is the browser's first launch. Keep\n    // network requests suspended until the filter lists are loaded, as on any later launch.\n    if ( lastVersionInt === 0 ) { return; }"),
         "js/storage.js": (
             "    const create = async function() {\n        vAPI.alarms.clear('createSelfie');",
             "    const create = async function() {\n"

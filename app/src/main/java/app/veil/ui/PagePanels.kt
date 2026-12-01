@@ -1,6 +1,7 @@
 package app.veil.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -113,7 +114,8 @@ internal fun FindBar(app: AppState) {
         Modifier.fillMaxWidth().heightIn(min = D.bar).padding(horizontal = D.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f).background(c.pill,RoundedCornerShape(8.dp))) {
+        Box(Modifier.weight(1f).background(c.pill,RoundedCornerShape(8.dp))
+            .then(if (S.current.eink) Modifier.border(S.stroke,c.text,RoundedCornerShape(8.dp)) else Modifier)) {
             PrivateField(
                 app.findQuery,
                 { app.updateFind(it) },

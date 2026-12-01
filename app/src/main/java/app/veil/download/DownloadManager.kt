@@ -1,6 +1,7 @@
 package app.veil.download
 
 import app.veil.R
+import app.veil.BuildConfig
 import app.veil.core.tr
 import android.content.Context
 import android.os.StatFs
@@ -66,6 +67,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
             try {
                 val loaded = withContext(Dispatchers.IO) { store.initialize() }
                 if (generation == loadedGeneration) tasks.addAll(loaded) else loaded.forEach { it.key.fill(0) }
+                if (generation == loadedGeneration) loaded.filter { it.capture && it.state != DownloadState.COMPLETE }.forEach { finishInterruptedCapture(it) }
             }
             catch (_: Exception) { if (generation == loadedGeneration) loadError = tr(R.string.ui_could_not_read_downloads) }
             finally { if (generation == loadedGeneration) loading = false; initialReady.complete(Unit) }
@@ -100,7 +102,9 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
             withContext(Dispatchers.IO) { store.removeForTask(task) }
             throw CancellationException(tr(R.string.ui_recording_stopped))
         }
-        val updated = SavedTrack(track,mime,segments = listOf(SavedSegment("capture:$track",parts+extent)))
+        // Wall-clock length so far, kept with the track so an interrupted recording still has a duration.
+        val elapsedUs = (System.currentTimeMillis() - task.added).coerceAtLeast(0) * 1000
+        val updated = SavedTrack(track,mime,segments = listOf(SavedSegment("capture:$track",parts+extent,durationUs = elapsedUs)))
         task.tracks = (task.tracks.filterNot { it.id == track }+updated).sortedBy { if (it.id == "a") 1 else 0 }
         task.received += extent.length; changed()
     }
@@ -110,6 +114,15 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         task.tracks = task.tracks.map { track -> track.copy(segments = track.segments.map { it.copy(durationUs = durationUs.coerceAtLeast(1_000_000)) }) }
         task.total = task.received; task.state = DownloadState.COMPLETE; task.headers = emptyMap(); persist(); changed()
         automaticExports.enqueue(task)
+    }
+
+    /**
+     * A recording that ended without its player saying so (the page stalled or went away, Veil
+     * quit, or the app was killed): keep what was recorded, or drop it if nothing was.
+     */
+    suspend fun finishInterruptedCapture(task: DownloadTask) {
+        if (!task.capture || task.state == DownloadState.COMPLETE) return
+        finishCapture(task, task.tracks.maxOfOrNull { t -> t.segments.maxOfOrNull { it.durationUs } ?: 0 } ?: 0)
     }
 
     suspend fun enqueue(resource: Resource, selection: String = "", incoming: InputStream? = null, filename: String? = null): DownloadTask {
@@ -140,6 +153,8 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
 
     fun resume(task: DownloadTask) {
         if (!task.authorized || task.state == DownloadState.COMPLETE || jobs[task.id]?.isActive == true) return
+        // Fetching a recording's URL would download the page itself; finish it with what it has.
+        if (task.capture) { scope.launch { finishInterruptedCapture(task) }; return }
         if (jobs[task.id]?.isCompleted == false) { task.resumeRequested = true; task.state = DownloadState.QUEUED; changed(); return }
         task.error = ""; task.state = DownloadState.QUEUED; schedule(task)
     }
@@ -196,7 +211,14 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
             } catch (_: CancellationException) {
                 if (task.authorized && task.state != DownloadState.COMPLETE) task.state = DownloadState.PAUSED
             } catch (e: Exception) {
-                if (task.authorized) { task.state = DownloadState.FAILED; task.error = e.message ?: tr(R.string.ui_download_failed); task.speed = 0; persist() }
+                if (task.authorized) {
+                    // Our own failures carry a translated message; anything else would show a raw
+                    // exception text such as "Failed requirement.".
+                    if (BuildConfig.DEBUG) android.util.Log.w("VeilDownload", "download failed", e)
+                    task.state = DownloadState.FAILED; task.speed = 0
+                    task.error = (e as? DownloadFailure)?.message?.takeIf { it.isNotBlank() } ?: tr(R.string.ui_download_failed)
+                    persist()
+                }
             } finally {
                 runCatching { incoming?.close() }
                 speedUpdates?.cancel(); task.speed = 0
@@ -432,6 +454,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                 if (vault.opened != null && session == privateSession) {
                     loaded.forEach { task -> if (tasks.none { it.id == task.id }) tasks.add(task) else task.key.fill(0) }
                     privateLoaded = true
+                    loaded.filter { it.capture && it.state != DownloadState.COMPLETE && it in tasks }.forEach { finishInterruptedCapture(it) }
                     if (store.hasMaster()) persist() else vault.saveDownloads("[]")
                 } else loaded.forEach { it.key.fill(0) }
             } catch (_: Exception) {
@@ -498,6 +521,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     suspend fun stopForExit(clear: Boolean) {
         automaticExports.cancel()
         ready.await()
+        if (!clear) tasks.filter { it.capture && it.state != DownloadState.COMPLETE }.toList().forEach { finishInterruptedCapture(it) }
         val active = tasks.filter { it.active }.toList()
         val stopping = active.mapNotNull { jobs[it.id] }
         active.forEach { pause(it) }
@@ -526,6 +550,8 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     }
 
     private suspend fun persist() = persistence.withLock {
+        // No download key yet (fresh install, or right after clearing): there is nothing to save.
+        if (!store.hasMaster()) return@withLock
         val snapshot = tasks.toList()
         val storeEpoch = store.currentEpoch()
         val version = privateVersion.takeIf { privateLoaded }

@@ -19,7 +19,7 @@ internal class Prompts(private val b: Browser, private val tab: Tab) : PromptDel
         val finish: (PromptResponse) -> Unit = { r ->
             if (!done) {
                 done = true
-                b.requests.removeAll { it.id == id }
+                b.requests.removeAll { it.id == id }; b.answered(id)
                 result.complete(r)
             }
         }
@@ -27,11 +27,11 @@ internal class Prompts(private val b: Browser, private val tab: Tab) : PromptDel
             override fun onPromptDismiss(p: BasePrompt) {
                 b.post {
                     done = true
-                    b.requests.removeAll { it.id == id }
+                    b.requests.removeAll { it.id == id }; b.answered(id)
                 }
             }
         })
-        b.requests += build(id, finish)
+        b.ask(tab, build(id, finish)) { finish(prompt.dismiss()) }
         return result
     }
 

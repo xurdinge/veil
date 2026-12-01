@@ -48,7 +48,10 @@ class DownloadSettingsNavigationTest {
                 assertFalse("Returning from the download shortcut must close settings",app.settingsOpen)
                 assertTrue(app.downloadsOpen)
             }
-            withContext(Dispatchers.Main) { app.downloadsOpen = false; app.settingsOpen = true; app.settingsPage = SettingsPage.DOWNLOAD }
+            withContext(Dispatchers.Main) { app.downloadsOpen = false; app.closeSettings(); app.openSettings() }
+            instrument.waitForIdleSync()
+            tap(SettingsPage.DOWNLOAD.title)
+            assertEquals(SettingsPage.DOWNLOAD,app.settingsPage)
             tap(tr(R.string.ui_back))
             assertTrue("Settings opened normally must return to its root",app.settingsOpen); assertNull(app.settingsPage)
         } finally {

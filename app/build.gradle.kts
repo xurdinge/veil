@@ -14,8 +14,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "app.veil.VeilTestRunner"
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.2.4"
+        versionCode = 17
+        versionName = "1.2.5"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"xurdinge/veil\"")
         // Only arm64 is shipped: GeckoView carries ~60 MB of native code per ABI.
         ndk { abiFilters += "arm64-v8a" }
@@ -77,7 +77,9 @@ val generateUpdateFixtures by tasks.registering(Exec::class) {
     commandLine("python",rootProject.file("tools/generate_update_fixtures.py"),"--sdk",androidComponents.sdkComponents.sdkDirectory.get().asFile,
         "--keystore",signer,"--output",updateFixtures.get().asFile)
 }
-tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach { dependsOn(generateUpdateFixtures) }
+// Every task that reads the androidTest assets needs the fixtures first, lint included.
+tasks.matching { it.name == "mergeDebugAndroidTestAssets" || (it.name.contains("DebugAndroidTest") && it.name.contains("lint", ignoreCase = true)) }
+    .configureEach { dependsOn(generateUpdateFixtures) }
 
 dependencies {
     implementation("org.mozilla.geckoview:geckoview:160.0.20261116130455")

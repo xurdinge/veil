@@ -121,10 +121,12 @@ class BrowserActivity : ComponentActivity(), Host {
 
     private var filesCallback: ((Array<Uri>?) -> Unit)? = null
     private val openOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        app.pickingFiles = false
         filesCallback?.invoke(uri?.let { arrayOf(it) })
         filesCallback = null
     }
     private val openMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        app.pickingFiles = false
         filesCallback?.invoke(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
         filesCallback = null
     }
@@ -307,9 +309,10 @@ class BrowserActivity : ComponentActivity(), Host {
         VaultBiometric.cancel()
         if (!app.inPip && !app.playback.canContinueAudio) app.playback.stopBackground()
         if (!app.inPip && !app.playback.canContinueAudio) app.browser.current?.session?.setActive(false)
-        // Leaving the app locks the private space and closes its tabs.
-        app.lockVault()
-        if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
+        // Leaving the app locks the private space and closes its tabs. Picking a file for a page's
+        // upload field is not leaving: the private tab that asked must still be there to receive it.
+        if (!app.pickingFiles || isFinishing) app.lockVault()
+        if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
             handler.postDelayed(autoClear, app.prefs.autoClearDelay.coerceIn(0,60) * 1000L)
         }
     }
@@ -474,8 +477,10 @@ class BrowserActivity : ComponentActivity(), Host {
         filesCallback = done
         val types = mimeTypes.map { if (it.startsWith(".")) "*/*" else it }.distinct().toTypedArray()
         try {
+            app.pickingFiles = true
             if (multiple) openMany.launch(types) else openOne.launch(types)
         } catch (e: ActivityNotFoundException) {
+            app.pickingFiles = false
             filesCallback = null
             done(null)
         }

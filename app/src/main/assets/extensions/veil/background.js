@@ -142,9 +142,14 @@ handlers.sniffDepth = async ({ depth, enabled }) => {
   globalThis.veilSniffPolicy.setSettings(depth, enabled);
 };
 
+// Private-space tabs share the private cookie store with ordinary private tabs and cannot be told
+// apart here, so Veil turns the copy below off while any private-space tab is open.
+let privateSync = true;
+handlers.privateSync = async ({ on }) => { privateSync = !!on; };
+
 // Settings changed while browsing privately are saved, so they survive the session.
 browser.cookies.onChanged.addListener(({ removed, cookie }) => {
-  if (removed || cookie.storeId !== PRIVATE_STORE || !keptBy(cookie)) return;
+  if (removed || !privateSync || cookie.storeId !== PRIVATE_STORE || !keptBy(cookie)) return;
   copyTo(cookie, DEFAULT_STORE).catch(() => {});
 });
 

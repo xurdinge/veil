@@ -31,11 +31,11 @@ object BrowserIdentity {
     val presets get() = listOf(
         AgentPreset("default", tr(R.string.ui_default_firefox_android), false, null, "Linux armv8l"),
         AgentPreset("chrome_android", tr(R.string.ui_chrome_android), false, "Mozilla/5.0 (Linux; Android 10; K) $CHROME Mobile Safari/537.36", "Linux armv8l", "Google Inc."),
-        AgentPreset("safari_iphone", "Safari iPhone", false, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPhone", "Apple Computer, Inc."),
-        AgentPreset("safari_ipad", "Safari iPad", true, "Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPad", "Apple Computer, Inc."),
-        AgentPreset("chrome_windows", "Chrome Windows", true, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) $CHROME Safari/537.36", "Win32", "Google Inc."),
-        AgentPreset("firefox_windows", "Firefox Windows", true, "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0", "Win32"),
-        AgentPreset("safari_macos", "Safari macOS", true, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15", "MacIntel", "Apple Computer, Inc."),
+        AgentPreset("safari_iphone", tr(R.string.ui_safari_iphone), false, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPhone", "Apple Computer, Inc."),
+        AgentPreset("safari_ipad", tr(R.string.ui_safari_ipad), true, "Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPad", "Apple Computer, Inc."),
+        AgentPreset("chrome_windows", tr(R.string.ui_chrome_windows), true, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) $CHROME Safari/537.36", "Win32", "Google Inc."),
+        AgentPreset("firefox_windows", tr(R.string.ui_firefox_windows), true, "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0", "Win32"),
+        AgentPreset("safari_macos", tr(R.string.ui_safari_macos), true, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15", "MacIntel", "Apple Computer, Inc."),
     )
     fun host(url: String): String = runCatching {
         val uri = URI(url)

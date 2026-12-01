@@ -130,7 +130,7 @@ class LanguageSupportTest {
             withContext(Dispatchers.Main) { app.settingsOpen = false; app.menuOpen = true }
             node(tr(R.string.ui_settings))
             capture("${option.tag}-menu")
-            withContext(Dispatchers.Main) { app.menuOpen = false; app.settingsOpen = true }
+            withContext(Dispatchers.Main) { app.menuOpen = false; app.openSettings(); app.openSettings(SettingsPage.APPEARANCE) }
             val placeholders = Regex("%([0-9]+)"+Regex.escape("$")+"s")
             for (field in R.string::class.java.fields.filter { it.name.startsWith("ui_") }) {
                 val id = field.getInt(null)

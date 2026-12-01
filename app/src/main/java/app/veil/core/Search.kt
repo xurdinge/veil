@@ -54,9 +54,9 @@ object Search {
         val fixed = YANDEX_DOMAINS + setOf(
             "bing.com", "baidu.com", "sogou.com", "duckduckgo.com", "google.com", "startpage.com", "brave.com",
         )
+        // The real site (google.co.jp), not the last two labels (co.jp, which is every Japanese site).
         val custom = custom(prefs).mapNotNull { e ->
-            runCatching { android.net.Uri.parse(e.template.replace("%s", "x")).host }.getOrNull()
-                ?.split('.')?.takeLast(2)?.joinToString(".")
+            runCatching { java.net.URI(e.template.replace("%s", "x")).host }.getOrNull()?.let(PublicSuffix::site)
         }
         return fixed + custom
     }

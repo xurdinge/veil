@@ -37,6 +37,8 @@ import androidx.compose.ui.window.DialogProperties
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     BasicAlertDialog(onDismissRequest,properties = DialogProperties(usePlatformDefaultWidth = !wide)) {
+    // A dialog is its own window: the backdrop recorded in the main window does not line up with it.
+    CompositionLocalProvider(LocalVeilBackdrop provides null,LocalNativeSheet provides true) {
         StyleDialogWindow()
         Box(Modifier.widthIn(max = 560.dp).fillMaxWidth().imePadding()) {
         GlassSurface(Modifier.fillMaxWidth().padding(horizontal = if (wide && width >= 384.dp) D.s4 else 0.dp).heightIn(max = height-48.dp),
@@ -58,4 +60,5 @@ import androidx.compose.ui.window.DialogProperties
         }
         }
     }
-}
+    }
+    }

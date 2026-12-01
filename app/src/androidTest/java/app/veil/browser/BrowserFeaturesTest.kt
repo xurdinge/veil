@@ -316,7 +316,7 @@ class BrowserFeaturesTest {
         val oldEnabled = app.prefs.sniffEnabled
         try {
             withContext(Dispatchers.Main) { app.setSniffEnabled(true); app.settingsOpen = true; app.settingsPage = null }
-            tap("下载"); tap("嗅探"); node("标准"); capture("sniff-depth-standard")
+            tap("嗅探与下载"); tap("嗅探"); node("标准"); capture("sniff-depth-standard")
             tap("默认开启嗅探"); await { !app.prefs.sniffEnabled }
             tap("默认开启嗅探"); await { app.prefs.sniffEnabled }
             tap("基础"); await { app.prefs.sniffDepth == 0 }

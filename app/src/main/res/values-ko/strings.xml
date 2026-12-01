@@ -14,6 +14,11 @@
     <string name="ui_custom">"사용자 지정"</string>
     <string name="ui_default_firefox_android">"기본값(Firefox Android)"</string>
     <string name="ui_chrome_android">"Chrome Android"</string>
+    <string name="ui_safari_iphone">"iPhone용 Safari"</string>
+    <string name="ui_safari_ipad">"iPad용 Safari"</string>
+    <string name="ui_chrome_windows">"Windows용 Chrome"</string>
+    <string name="ui_firefox_windows">"Windows용 Firefox"</string>
+    <string name="ui_safari_macos">"macOS용 Safari"</string>
     <string name="ui_site_not_found">"사이트를 찾을 수 없음"</string>
     <string name="ui_check_the_address_or_try_again_later">"주소를 확인하거나 나중에 다시 시도하세요."</string>
     <string name="ui_connection_refused">"연결이 거부됨"</string>

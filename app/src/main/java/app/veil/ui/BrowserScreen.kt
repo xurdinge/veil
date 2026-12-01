@@ -443,6 +443,8 @@ private fun NavScreens(app: AppState, tab: Tab?) {
     val topMain = live.lastOrNull { !it.screen.window }
     val fade = S.current.motion.duration(160)
     val memory = remember { NavFadeMemory() }
+    // Shrinking a preview to the mini player means going back to the page: sheets close.
+    LaunchedEffect(app.previewing && app.previewMini) { if (app.previewing && app.previewMini) app.nav.closeIf { it.window } }
     val shown = memory.reconcile(live)
     shown.forEachIndexed { index, entry ->
         androidx.compose.runtime.key(entry.id) {
@@ -450,7 +452,8 @@ private fun NavScreens(app: AppState, tab: Tab?) {
             // Between two pages the switch is immediate: a cross-fade would show both pages' text at once.
             val overPage = shown.subList(0, index).any { !it.screen.window }
             if (entry.screen.window) {
-                if (entry === top) WindowScreen(app, entry.screen, tab)
+                // Sheets are separate windows and would float above a video drawn in this window.
+                if (entry === top && !(app.previewing && !app.previewMini)) WindowScreen(app, entry.screen, tab)
             } else if (!alive && (overPage || fade == 0)) {
                 memory.forget(entry.id)
             } else {

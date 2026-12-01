@@ -52,7 +52,7 @@ fun RequestDialog(app: AppState, req: UiRequest) {
         // Each request leaves the queue when answered. Requests that answer themselves
         // (prompts) also remove themselves; the others are removed here.
         val b = app.browser
-        val finish: () -> Unit = { b.requests.removeAll { it.id == req.id } }
+        val finish: () -> Unit = { b.requests.removeAll { it.id == req.id }; b.answered(req.id) }
         when (req) {
             is UiRequest.Message -> MessageDialog(req, finish)
             is UiRequest.TextInput -> TextDialog(req, finish)

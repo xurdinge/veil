@@ -120,10 +120,9 @@ const onVersionReady = async lastVersion => {
     });
 
     // Special case: first installation
-    if ( lastVersionInt === 0 ) {
-        vAPI.net.unsuspend({ all: true, discard: true });
-        return;
-    }
+    // Veil: uBO is built in, so its first installation is the browser's first launch. Keep
+    // network requests suspended until the filter lists are loaded, as on any later launch.
+    if ( lastVersionInt === 0 ) { return; }
 
     // Since built-in resources may have changed since last version, we
     // force a reload of all resources.

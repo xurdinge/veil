@@ -50,6 +50,7 @@ object Engine {
     fun init(context: Context, prefs: Prefs) {
         if (isReady) return
         appContext = context.applicationContext
+        Thread { PublicSuffix.load(appContext) }.start()
         val settings = GeckoRuntimeSettings.Builder()
             .contentBlocking(contentBlocking(prefs))
             .preferredColorScheme(colorScheme(prefs.theme))
@@ -318,12 +319,38 @@ object Engine {
                     ublock = ext
                     uboListeners.forEach { it(ext) }
                 }
-            }, { e -> Log.e(TAG, "uBO install failed", e) })
+                settleUblock()
+            }, { e -> Log.e(TAG, "uBO install failed", e); settleUblock() })
+    }
+
+    private var ublockSettled = false
+    private val afterUblock = mutableListOf<() -> Unit>()
+    private fun settleUblock() {
+        ublockSettled = true
+        afterUblock.toList().forEach { it() }; afterUblock.clear()
+    }
+
+    /**
+     * Runs [block] once uBO is installed (or failed to install), but after [timeoutMs] at most.
+     * A page that starts loading before uBO registers its listeners would load unfiltered.
+     */
+    fun afterUblock(timeoutMs: Long, block: () -> Unit) {
+        if (ublockSettled) return block()
+        var done = false
+        val run = { if (!done) { done = true; block() } }
+        afterUblock += run
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ afterUblock.remove(run); run() }, timeoutMs)
     }
 
     fun onUblock(listener: (WebExtension) -> Unit) {
         ublock?.let(listener)
         uboListeners += listener
+    }
+
+    /** False while a private-space tab is open: its settings cookies must not reach the saved store. */
+    fun setPrivateSync(on: Boolean) {
+        if (!isReady) return
+        toHelper(JSONObject().put("cmd", "privateSync").put("on", on)) { }
     }
 
     fun setAdblock(enabled: Boolean) {

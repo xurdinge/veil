@@ -26,6 +26,10 @@ def main():
     config = (ROOT/'app/build.gradle.kts').read_text(encoding='utf-8')
     version = re.search(r'versionName = "([0-9.]+)"',config)[1]
     code = int(re.search(r'versionCode = (\d+)',config)[1])
+    min_sdk = int(re.search(r'minSdk = (\d+)',config)[1])
+    notes = args.notes_file.read_text(encoding='utf-8')
+    if notes.splitlines()[:1] != ['Veil '+version]:
+        raise SystemExit(f'{args.notes_file} must start with "Veil {version}"; update the release notes first.')
     repository = re.search(r'UPDATE_REPOSITORY", "\\"([^"\\]+)',config)[1]
     tag = 'v'+version
     sdk = args.sdk
@@ -38,6 +42,9 @@ def main():
     identity = re.search(r"package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'",badging)
     if identity is None or identity.groups() != ('app.veil',str(code),version) or "native-code: 'arm64-v8a'" not in badging:
         raise SystemExit('APK package, version or ABI differs from the release configuration.')
+    # Clients compare update.json with the APK they download, so both must state the APK's real minSdk.
+    if re.search(r"sdkVersion:'(\d+)'",badging) is None or int(re.search(r"sdkVersion:'(\d+)'",badging)[1]) != min_sdk:
+        raise SystemExit('APK minSdk differs from app/build.gradle.kts.')
     subprocess.run([str(build_tools/('apksigner.bat' if os.name == 'nt' else 'apksigner')),'verify',str(args.apk)],check=True)
     if subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip():
         raise SystemExit('Commit the working tree before publishing a release.')
@@ -47,7 +54,7 @@ def main():
         path = pathlib.Path(folder)
         apk = path/'veil-arm64-v8a.apk'; shutil.copy2(args.apk,apk)
         with apk.open('rb') as stream: digest = hashlib.file_digest(stream,'sha256').hexdigest()
-        manifest = dict(schema=1,packageName='app.veil',versionCode=code,versionName=version,minSdk=26,
+        manifest = dict(schema=1,packageName='app.veil',versionCode=code,versionName=version,minSdk=min_sdk,
             url=f'https://github.com/{repository}/releases/download/{tag}/{apk.name}',size=apk.stat().st_size,sha256=digest)
         (path/'update.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         (path/'SHA256SUMS').write_text(digest+'  '+apk.name+'\n',encoding='utf-8')

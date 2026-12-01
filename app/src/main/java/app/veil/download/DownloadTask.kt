@@ -35,6 +35,8 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     var resumeRequested = false
     val transfer = TransferRate()
     val active get() = state == DownloadState.RUNNING || state == DownloadState.RECORDING || state == DownloadState.QUEUED
+    /** Recorded from a page's player rather than fetched from a URL; it can never be resumed. */
+    val capture get() = resource.url.contains("#veil-capture-")
     val media get() = tracks.isNotEmpty()
     val pdf get() = resource.mime.equals("application/pdf", true) || name.endsWith(".pdf", true)
     val progress get() = if (total > 0) (received.toFloat() / total).coerceIn(0f, 1f) else 0f

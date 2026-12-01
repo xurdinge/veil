@@ -244,7 +244,11 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             }
             onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        MiniPlayerLayout(app,aspect,mini,playIntent && readyOnce && !ended && !error,onPlayPause = { if (player.playWhenReady) player.pause() else player.play() },
+        MiniPlayerLayout(app,aspect,mini,playIntent && readyOnce && !ended && !error,onPlayPause = {
+            // Same as the full-screen button: at the end it starts over, after an error it retries.
+            if (player.playWhenReady && !ended && !error) player.pause()
+            else { if (error) player.prepare(); if (ended) player.seekTo(0); player.play() }
+        },
             onExpand = { app.previewMini = false; showControls() }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val videoWidth = minOf(maxWidth, maxHeight * aspect)
@@ -496,7 +500,7 @@ private fun MiniPlayerLayout(app: AppState,aspect: Float,mini: Boolean,playing: 
                 var beganAt = Offset.Zero
                 var initialOffset = Offset.Zero
                 detectDragGestures(onDragStart = {
-                    beganAt = origin+it; initialOffset = offset; dragging = true; reveal()
+                    beganAt = origin+it; initialOffset = Offset(offset.x.coerceIn(-limitX,0f),offset.y.coerceIn(-limitY,0f)); dragging = true; reveal()
                 },onDragEnd = { dragging = false; reveal() },onDragCancel = { dragging = false }) { change,_ ->
                     // Local deltas change as the window moves. Keep the gesture in screen coordinates.
                     val delta = origin+change.position-beganAt

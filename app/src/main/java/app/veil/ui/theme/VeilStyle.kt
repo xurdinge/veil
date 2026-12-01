@@ -20,6 +20,7 @@ object GlassStyle {
     const val minimumTint = 10
     const val minimumWebTint = .96f
     const val minimumFallbackTint = .76f
+    val thumbOutline = Color(0xFF8E8E93)
 }
 @Immutable data class VeilMotion(val reduced: Boolean = false,val pressScale: Float = 1f) {
     fun duration(ms: Int) = if (reduced) 0 else ms

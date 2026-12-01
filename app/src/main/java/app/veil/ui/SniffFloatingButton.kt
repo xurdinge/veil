@@ -49,7 +49,7 @@ import app.veil.ui.theme.*
             .pointerInput(limitX,limitY) {
                 var beganAt = Offset.Zero
                 var initialOffset = Offset.Zero
-                detectDragGestures(onDragStart = { beganAt = origin+it; initialOffset = offset ?: Offset(limitX,limitY*.6f) }) { change,_ ->
+                detectDragGestures(onDragStart = { beganAt = origin+it; initialOffset = (offset ?: Offset(limitX,limitY*.6f)).let { Offset(it.x.coerceIn(0f,limitX),it.y.coerceIn(0f,limitY)) } }) { change,_ ->
                     change.consume()
                     val delta = origin+change.position-beganAt
                     offset = Offset((initialOffset.x+delta.x).coerceIn(0f,limitX),(initialOffset.y+delta.y).coerceIn(0f,limitY))

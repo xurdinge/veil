@@ -110,7 +110,7 @@ fun AddressEditor(app: AppState) {
                         leading = { LetterTile(bm.title, size = 40.dp) },
                         onClick = {
                             app.editing = false
-                            app.browser.open(bm.url)
+                            app.browser.open(bm.url, vault = app.browser.current?.vault == true)
                         },
                     )
                 }

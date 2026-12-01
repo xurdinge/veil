@@ -14,6 +14,11 @@
     <string name="ui_custom">"自定義"</string>
     <string name="ui_default_firefox_android">"預設（Firefox 安卓）"</string>
     <string name="ui_chrome_android">"Chrome 安卓"</string>
+    <string name="ui_safari_iphone">"Safari iPhone 版"</string>
+    <string name="ui_safari_ipad">"Safari iPad 版"</string>
+    <string name="ui_chrome_windows">"Chrome Windows 版"</string>
+    <string name="ui_firefox_windows">"Firefox Windows 版"</string>
+    <string name="ui_safari_macos">"Safari macOS 版"</string>
     <string name="ui_site_not_found">"找不到這個網站"</string>
     <string name="ui_check_the_address_or_try_again_later">"請檢查網址是否正確，或者稍後再試。"</string>
     <string name="ui_connection_refused">"網站拒絕了連線"</string>

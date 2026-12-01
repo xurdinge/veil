@@ -8,7 +8,7 @@ import android.annotation.SuppressLint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.mozilla.geckoview.GeckoWebExecutor
 import org.mozilla.geckoview.WebRequest
 import org.mozilla.geckoview.WebResponse
@@ -40,7 +40,8 @@ class Fetcher(private val prefs: Prefs) {
             val uri = URI(current)
             require(uri.scheme.equals("http", true) || uri.scheme.equals("https", true))
             if (prefs.httpsStrict && uri.scheme.equals("http", true)) current = "https" + current.substring(4)
-            val reply = withTimeout(30_000) { withContext(Dispatchers.Main) {
+            // A timeout is a failed attempt, not a cancellation: the caller retries and then reports it.
+            val reply = withTimeoutOrNull(30_000) { withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine<WebResponse> { continuation ->
                     val request = WebRequest.Builder(current).cacheMode(WebRequest.CACHE_MODE_NO_STORE)
                     // Gecko overwrites a raw Referer header. Use its dedicated channel property.
@@ -57,7 +58,7 @@ class Fetcher(private val prefs: Prefs) {
                         else runCatching { response?.body?.close() }
                     }, { error -> if (continuation.isActive) continuation.resumeWithException(error ?: DownloadFailure(tr(R.string.ui_connection_failed))) })
                 }
-            } }
+            } } ?: throw DownloadFailure(tr(R.string.ui_connection_timed_out))
             val response = Response(reply, reply.body ?: java.io.ByteArrayInputStream(byteArrayOf()))
             if (app.veil.BuildConfig.DEBUG) android.util.Log.d("VeilMedia", "response=${response.status} range=${start != null} origin=${uri.scheme}://${uri.host}")
             if (response.status in listOf(301, 302, 303, 307, 308)) {

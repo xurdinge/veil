@@ -35,8 +35,8 @@ class FeaturePanelsTest {
             return visit(instrument.uiAutomation.rootInActiveWindow)
         }
         suspend fun visible(label: String) {
-            withTimeout(5000) { while (node(label) == null) delay(50) }
-            val bounds = Rect().also(node(label)!!::getBoundsInScreen)
+            val found = withTimeout(5000) { var n = node(label); while (n == null) { delay(50); n = node(label) }; n }
+            val bounds = Rect().also(found::getBoundsInScreen)
             assertTrue("Text outside window: $label $bounds",bounds.left >= 0 && bounds.right <= activity.resources.displayMetrics.widthPixels)
         }
         suspend fun capture(name: String) {

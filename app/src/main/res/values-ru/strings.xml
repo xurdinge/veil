@@ -14,6 +14,11 @@
     <string name="ui_custom">"Свой вариант"</string>
     <string name="ui_default_firefox_android">"По умолчанию (Firefox Android)"</string>
     <string name="ui_chrome_android">"Chrome Android"</string>
+    <string name="ui_safari_iphone">"Safari для iPhone"</string>
+    <string name="ui_safari_ipad">"Safari для iPad"</string>
+    <string name="ui_chrome_windows">"Chrome для Windows"</string>
+    <string name="ui_firefox_windows">"Firefox для Windows"</string>
+    <string name="ui_safari_macos">"Safari для macOS"</string>
     <string name="ui_site_not_found">"Сайт не найден"</string>
     <string name="ui_check_the_address_or_try_again_later">"Проверьте адрес или повторите попытку позже."</string>
     <string name="ui_connection_refused">"Соединение отклонено"</string>

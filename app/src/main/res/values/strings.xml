@@ -21,6 +21,11 @@
     <string name="ui_custom">"Custom"</string>
     <string name="ui_default_firefox_android">"Default (Firefox Android)"</string>
     <string name="ui_chrome_android">"Chrome Android"</string>
+    <string name="ui_safari_iphone">"Safari on iPhone"</string>
+    <string name="ui_safari_ipad">"Safari on iPad"</string>
+    <string name="ui_chrome_windows">"Chrome on Windows"</string>
+    <string name="ui_firefox_windows">"Firefox on Windows"</string>
+    <string name="ui_safari_macos">"Safari on macOS"</string>
     <string name="ui_site_not_found">"Site not found"</string>
     <string name="ui_check_the_address_or_try_again_later">"Check the address or try again later."</string>
     <string name="ui_connection_refused">"Connection refused"</string>
