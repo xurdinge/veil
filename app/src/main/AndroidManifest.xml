@@ -37,6 +37,8 @@
         android:theme="@style/Theme.Veil"
         tools:targetApi="36">
         <service android:name=".download.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <provider android:name=".download.DownloadProvider" android:authorities="${applicationId}.downloads"
+            android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".browser.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates"
             android:exported="false" android:grantUriPermissions="true">

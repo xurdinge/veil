@@ -45,6 +45,7 @@ import app.veil.ui.theme.resolveStyle
 import app.veil.vault.VaultCrypto
 import app.veil.vault.VaultBiometric
 import app.veil.download.DownloadTask
+import app.veil.download.OpenDownloads
 import app.veil.download.DownloadService
 import app.veil.download.Exporter
 import app.veil.download.OriginalExportRequired
@@ -120,6 +121,9 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     private var filesCallback: ((Array<Uri>?) -> Unit)? = null
+    private val openDownloaded = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        app.openingDownload = false; app.downloads.openings.clear()
+    }
     private val openOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         app.pickingFiles = false
         filesCallback?.invoke(uri?.let { arrayOf(it) })
@@ -184,6 +188,15 @@ class BrowserActivity : ComponentActivity(), Host {
             else if (exportTickets.size == 1) launchSaveExport() else if (exportTickets.isNotEmpty()) exportFolder.launch(defaultFolder)
         }
         app.cancelExports = { exportJob?.cancel(); releaseExports() }
+        app.openDownloadedFile = { task ->
+            try {
+                val uri = app.downloads.openings.grant(task)
+                app.openingDownload = true
+                openDownloaded.launch(OpenDownloads.intent(uri,OpenDownloads.mime(task)))
+            } catch (_: Exception) {
+                app.openingDownload = false; app.downloads.openings.clear(); toast(tr(R.string.ui_no_app_can_open_this))
+            }
+        }
 
         readMotionScale()
         contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,motionObserver)
@@ -312,7 +325,7 @@ class BrowserActivity : ComponentActivity(), Host {
         // Leaving the app locks the private space and closes its tabs. Picking a file for a page's
         // upload field is not leaving: the private tab that asked must still be there to receive it.
         if (!app.pickingFiles || isFinishing) app.lockVault()
-        if (!isFinishing && app.prefs.autoClear && app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
+        if (!isFinishing && app.prefs.autoClear && !app.openingDownload && app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
             handler.postDelayed(autoClear, app.prefs.autoClearDelay.coerceIn(0,60) * 1000L)
         }
     }
@@ -328,6 +341,7 @@ class BrowserActivity : ComponentActivity(), Host {
                 app.enterPictureInPicture = null
                 app.chooseDefaultBrowser = null
                 app.exportFiles = null; app.cancelExports = null
+                app.openDownloadedFile = null; app.openingDownload = false; app.downloads.openings.clear()
                 app.pickExportFolder = null
             }
             folderResult?.complete(null); folderResult = null

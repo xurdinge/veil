@@ -11,6 +11,21 @@
   const blocked = new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH","FORM","INPUT","BUTTON","TEXTAREA","SELECT","VIDEO","AUDIO","SOURCE","NOSCRIPT","TEMPLATE"]);
   const allowed = new Set(["P","H1","H2","H3","H4","H5","H6","UL","OL","LI","BLOCKQUOTE","PRE","CODE","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","FIGURE","FIGCAPTION","A","STRONG","B","EM","I","U","S","DEL","BR","HR","DIV","SPAN","SUB","SUP","DL","DT","DD","ABBR","MARK"]);
   const bounded = (value,max,fallback = 0) => Number.isInteger(value) ? Math.max(0,Math.min(max,value)) : fallback;
+  // Readability intentionally removes site navigation. Keep explicit adjacent-document links.
+  function adjacentLinks() {
+    const links = new Map();
+    for (const node of document.querySelectorAll("a[href],link[rel~='next'],link[rel~='prev']")) {
+      const href = safeURL(node.getAttribute("href"));
+      if (!href || new URL(href).origin !== location.origin || href.split('#')[0] === location.href.split('#')[0]) continue;
+      const text = (node.textContent || node.getAttribute("aria-label") || "").trim().replace(/\s+/g," ");
+      const normalized = text.replace(/[\s‹›«»<>《》【】\[\]←→]/g,"").toLowerCase();
+      const rel = node.relList;
+      const direction = rel?.contains("next") || /^(下一[页頁章节節]|下[页頁章]|next(?:page|chapter)?|続き|次[のへ頁章ページ]*|다음(?:페이지|장)?|следующая(?:страница|глава)?)$/i.test(normalized) ? "next"
+        : rel?.contains("prev") || /^(上一[页頁章节節]|上[页頁章]|prev(?:ious)?(?:page|chapter)?|前[のへ頁章ページ]*|이전(?:페이지|장)?|предыдущая(?:страница|глава)?)$/i.test(normalized) ? "previous" : null;
+      if (direction && (!links.has(direction) || text && !links.get(direction).text)) links.set(direction,{href,text});
+    }
+    return links;
+  }
   function sanitize(root,images,target) {
     let count = 0;
     function walk(source,parent,depth) {
@@ -153,6 +168,7 @@
     view.article.style.textJustify = "inter-character";
     view.host.toggleAttribute("hide-images",config.images === false);
     view.navigation.hidden = !config.paging;
+    for (const link of view.chapters.children) if (!link.textContent) link.textContent = config.labels?.[link.dataset.direction] || "";
     view.previous.setAttribute("aria-label",config.labels?.previous || "");
     view.next.setAttribute("aria-label",config.labels?.next || "");
     view.time.textContent = config.labels?.minutes || "";
@@ -168,7 +184,8 @@
     .site,.meta{color:var(--muted);font-size:14px;font-family:system-ui,sans-serif}.site{letter-spacing:.04em}h1{font-size:1.7em;line-height:1.3;margin:.6em 0}h2,h3{line-height:1.4}p{margin:1em 0}a{color:inherit;text-decoration:underline;text-underline-offset:3px}
     blockquote{margin:1em 0;padding-inline-start:1em;border-inline-start:3px solid currentColor}pre{white-space:pre-wrap;border:1px solid currentColor;padding:12px}code{font-family:monospace}table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}td,th{border:1px solid currentColor;padding:8px}
     canvas.reader-image{display:block;max-width:100%;height:auto;margin:24px auto;cursor:zoom-in}:host([hide-images]) .reader-image{display:none}button{font:inherit;color:inherit;cursor:pointer;background:var(--bg);border:1.5px solid currentColor;min-width:48px;min-height:48px;border-radius:24px}button:focus-visible,canvas:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-    nav{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;pointer-events:none}nav[hidden]{display:none}nav button{pointer-events:auto}
+    .paging{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;pointer-events:none}.paging[hidden]{display:none}.paging button{pointer-events:auto}
+    .chapters{display:flex;justify-content:space-between;gap:16px;margin-top:32px}.chapters:empty{display:none}.chapters a{display:flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;padding:8px 16px;border:1px solid currentColor;border-radius:12px;text-decoration:none}.chapters a:last-child{margin-inline-start:auto}
     :host([glass]) button{background:color-mix(in srgb,var(--bg) 84%,transparent);border-color:color-mix(in srgb,var(--fg) 16%,transparent);box-shadow:0 2px 8px #0002;backdrop-filter:blur(12px)}
     .viewer{position:absolute;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}.viewer canvas{max-width:100%;max-height:100%;object-fit:contain}.image-close{position:absolute;top:12px;right:12px;font-size:28px}
   `.replace(/(\d+(?:\.\d+)?)px/g,(_,value) => `calc(${value}px * var(--unit,1))`);
@@ -180,6 +197,7 @@
         for (const value of [image.currentSrc,image.src]) { const key = safeURL(value); if (key) images.set(key,image); }
         if (images.size >= 500) break;
       }
+      const adjacent = adjacentLinks();
       const article = new Readability(document.cloneNode(true),{maxElemsToParse:25000,charThreshold:300}).parse();
       if (!article || !article.textContent || article.textContent.trim().length < 200) throw new Error("unreadable");
       const inert = document.implementation.createHTMLDocument("");
@@ -196,15 +214,24 @@
       const byline = document.createElement("span"); byline.textContent = article.byline || "";
       const time = document.createElement("div"); meta.append(byline,time);
       const content = document.createElement("article"); content.appendChild(fragment);
-      main.append(site,title,meta,content); pane.appendChild(main);
-      const navigation = document.createElement("nav"); const previous = document.createElement("button"),next = document.createElement("button");
+      const chapters = document.createElement("nav"); chapters.className = "chapters";
+      for (const direction of ["previous","next"]) {
+        const adjacentLink = adjacent.get(direction); if (!adjacentLink) continue;
+        const link = document.createElement("a"); link.href = adjacentLink.href; link.textContent = adjacentLink.text; link.dataset.direction = direction;
+        link.addEventListener("click",event => {
+          if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) send({type:"follow",url:adjacentLink.href});
+        });
+        chapters.appendChild(link);
+      }
+      main.append(site,title,meta,content,chapters); pane.appendChild(main);
+      const navigation = document.createElement("nav"); navigation.className = "paging"; const previous = document.createElement("button"),next = document.createElement("button");
       previous.textContent = "‹"; next.textContent = "›"; previous.onclick = () => turn(-1); next.onclick = () => turn(1); navigation.append(previous,next);
       const originals = [document.body,document.documentElement].map(element => ({element,value:element.style.getPropertyValue("overflow"),priority:element.style.getPropertyPriority("overflow")}));
       const saved = {x:window.scrollX,y:window.scrollY,inert:document.body.inert,focus:document.activeElement};
       for (const media of document.querySelectorAll("video,audio")) media.pause();
       for (const item of originals) item.element.style.setProperty("overflow","hidden","important");
       document.body.inert = true;
-      view = {host,root,pane,article:content,navigation,previous,next,time,originals,saved,viewer:null,
+      view = {host,root,pane,article:content,navigation,chapters,previous,next,time,originals,saved,viewer:null,
         unit:Math.max(.25,Math.min(8,1/(window.visualViewport?.scale || 1)))};
       root.append(pane,navigation); apply(); document.documentElement.appendChild(host);
       view.imageObserver = new IntersectionObserver(entries => {

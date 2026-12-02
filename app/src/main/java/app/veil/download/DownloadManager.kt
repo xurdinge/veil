@@ -26,6 +26,7 @@ import javax.crypto.spec.SecretKeySpec
 
 class DownloadManager(private val context: Context, val prefs: Prefs, private val vault: Vault) {
     val store = DownloadStore(context, vault)
+    val openings = OpenDownloads(context,store)
     val fetcher = Fetcher(prefs)
     val planner = MediaPlanner(fetcher)
     val exports = ExportOperations(context, store)
@@ -427,6 +428,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     }
 
     suspend fun delete(task: DownloadTask) {
+        openings.revokeTask(task.id)
         task.authorized = false
         jobs[task.id]?.cancel()
         withContext(Dispatchers.IO) { fetcher.cancel(task.id) }
@@ -532,6 +534,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     }
 
     fun wipe() {
+        openings.clear()
         automaticExports.cancel()
         generation++
         privateSession++

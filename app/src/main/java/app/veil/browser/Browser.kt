@@ -544,7 +544,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
             if (initialBlank) return
             onDocumentChange?.invoke(tab)
             tab.mediaControls = null; tab.mediaPlaying = false
-            tab.reader.reset()
+            tab.reader.reset(url)
             tab.translation.reset(url)
             perf("pageStart $url")
             tab.loading = true

@@ -238,7 +238,7 @@ class MenuCustomizationTest {
         tap("撤销"); await { app.menu.layout[MenuSlot(0,1)] == "copy_link" }
         assertNull(find { it.text?.toString() in listOf("已移除","已移动","已撤销") })
         assertNull(find { it.contentDescription?.toString() == "移除设置" })
-        tap("返回"); await { !app.menuEditorOpen && app.menuOpen }
+        tap("返回"); await { !app.menuEditorOpen && !app.menuOpen }
         assertEquals(MenuCatalog.VERSION,app.prefs.menuSeenVersion)
     }
 

@@ -25,6 +25,8 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
     private var textCallback: ((List<String>,String) -> Unit)? = null
     private var textRequest = 0L
     private var port: WebExtension.Port? = null
+    private var followUrl: String? = null
+    private var followPort: WebExtension.Port? = null
     private var minutes = 1
 
     fun attach(session: GeckoSession,extension: WebExtension) {
@@ -37,7 +39,16 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
                         if (source !== port) return
                         val msg = message as? JSONObject ?: return
                         when (msg.optString("type")) {
-                            "available" -> available = msg.optBoolean("value")
+                            "available" -> {
+                                available = msg.optBoolean("value")
+                                if (available && followUrl != null && source !== followPort) { followUrl = null; followPort = null; send("enter") }
+                            }
+                            "follow" -> {
+                                val url = msg.optString("url")
+                                if (active && runCatching { android.net.Uri.parse(url).scheme in listOf("http","https") }.getOrDefault(false)) {
+                                    followUrl = url.substringBefore('#'); followPort = source
+                                }
+                            }
                             "reader" -> {
                                 active = msg.optBoolean("active"); imageOpen = false; progress = 0f
                                 site = msg.optString("site").take(200)
@@ -71,10 +82,13 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
         },"veilPageTools")
     }
     private fun readerExited() { textCallback = null; textRequest++; onExitReader?.invoke() }
-    fun reset() { available = false; active = false; imageOpen = false; progress = 0f; collapsed = false; scrollY = 0f; readerExited() }
+    fun reset(url: String? = null) {
+        if (url != null && url.substringBefore('#') != followUrl) { followUrl = null; followPort = null }
+        available = false; active = false; imageOpen = false; progress = 0f; collapsed = false; scrollY = 0f; readerExited()
+    }
     fun requestText(cb: (List<String>,String) -> Unit) { if (!active) return; textCallback = cb; send("extractText",JSONObject().put("request",++textRequest)) }
     fun toggle() { if (active) exit() else if (available) send("enter") else onError?.invoke() }
-    fun exit() { readerExited(); if (active) send("exit") }
+    fun exit() { followUrl = null; followPort = null; readerExited(); if (active) send("exit") }
     fun back() { if (imageOpen) send("closeImage") else exit() }
     fun expandChrome() { collapsed = false }
     fun setZoom(percent: Int) { zoomPercent = percent.coerceIn(50,200); configure() }
@@ -93,5 +107,5 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
             .put("zoom",zoomPercent)
             .put("labels",labels))
     }
-    fun close() { val old = port; port = null; runCatching { old?.disconnect() }; reset() }
+    fun close() { followUrl = null; followPort = null; val old = port; port = null; runCatching { old?.disconnect() }; reset() }
 }

@@ -125,7 +125,7 @@ fun DownloadsScreen(app: AppState) {
                 Row(Modifier.padding(horizontal = D.s4, vertical = D.s1).fillMaxWidth().styleSurface(c.surface,elevation = 2.dp).combinedClickable(onClick = {
                         if (selecting) toggle(task)
                         else if (task.resource.kind != ResourceKind.OTHER || (task.pdf && Build.VERSION.SDK_INT >= 30)) app.previewTask = task
-                        else export = listOf(task)
+                        else app.openDownloadedFile?.invoke(task)
                     }, onLongClick = { menu = task }).padding(D.s4), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(D.s4)) {
                     DownloadThumbnail(app, task)
@@ -142,6 +142,7 @@ fun DownloadsScreen(app: AppState) {
     }
     }
     menu?.let { task -> VeilSheet({ menu = null }) {
+        if (task.state == DownloadState.COMPLETE && !task.media) ListRow(tr(R.string.ui_open),onClick = { menu = null; app.openDownloadedFile?.invoke(task) })
         if (task.state == DownloadState.COMPLETE) ListRow(tr(R.string.ui_export), onClick = { menu = null; export = listOf(task) })
         ListRow(tr(R.string.ui_rename), onClick = { menu = null; rename = task })
         ListRow(tr(R.string.ui_copy_source_url), onClick = { menu = null; copySensitive(context, task.resource.page.ifBlank { task.resource.url }); app.browser.host?.toast(tr(R.string.ui_copied)) })

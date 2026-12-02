@@ -5,7 +5,7 @@ import app.veil.ui.SettingsPage
 
 /**
  * A screen that takes part in back navigation. Back (the system gesture, a top-bar arrow, or
- * dismissing a sheet) always returns to the screen that was showing when this one was opened.
+ * dismissing a sheet) returns to the previous screen. The menu is consumed as an entry point.
  *
  * [window] screens are drawn in their own dialog window. A dialog window always floats above the
  * main window, so such a screen is drawn only while it is the topmost entry; anything opened above
@@ -43,6 +43,7 @@ class Navigator(private val onLeave: (Screen) -> Unit) {
      * further down is returned to instead, which drops whatever was opened above it.
      */
     fun open(screen: Screen) {
+        if (screen != Screen.Menu) close(Screen.Menu)
         if (screen !is Screen.Settings) {
             val index = entries.indexOfFirst { it.screen == screen }
             if (index >= 0) { while (entries.lastIndex > index) removeAt(entries.lastIndex); return }

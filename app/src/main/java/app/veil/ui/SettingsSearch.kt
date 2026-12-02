@@ -102,7 +102,7 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = D.s4)) {
             if (matches.isEmpty()) Text(tr(R.string.settings_search_empty),style = T.body,color = C.c.textDim,
                 modifier = Modifier.padding(horizontal = D.s4,vertical = D.s6))
-            matches.forEach { entry -> ListRow(entry.title,caption = entry.path,onClick = {
+            matches.forEach { entry -> ListRow(entry.title,caption = entry.path.takeUnless { key.isEmpty() || it == entry.title },onClick = {
                 hideKeyboard(view); focus.clearFocus()
                 val visibleTarget = when (entry.titleId) {
                     R.string.ui_delay -> if (app.prefs.autoClear) entry.titleId else R.string.ui_auto_clear_after_leaving

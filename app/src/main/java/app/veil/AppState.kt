@@ -231,6 +231,8 @@ class AppState(context: Context) {
     var pickingAppIcon by mutableStateOf(false)
     /** A page's file input has the system picker open; Veil is still in use. */
     var pickingFiles by mutableStateOf(false)
+    var openingDownload by mutableStateOf(false)
+    var openDownloadedFile: ((DownloadTask) -> Unit)? = null
     var previewTask by mutableStateOf<DownloadTask?>(null)
     var previewResource by mutableStateOf<ResourcePreview?>(null)
     val previewing get() = previewTask != null || previewResource != null
