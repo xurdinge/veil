@@ -35,7 +35,6 @@ import java.io.ByteArrayOutputStream
     var outgoing by remember { mutableStateOf<ByteArray?>(null) }
     var document by remember { mutableStateOf<BackupDocument?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var waitingForSpace by remember { mutableStateOf(false) }
     val isActive by rememberUpdatedState(active)
     var alive by remember { mutableStateOf(true) }
 
@@ -43,7 +42,6 @@ import java.io.ByteArrayOutputStream
         secret.clear(); confirm.clear()
         file?.fill(0); file = null; outgoing?.fill(0); outgoing = null
         document?.close(); document = null
-        app.backupVaultReady = null; waitingForSpace = false
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -58,7 +56,6 @@ import java.io.ByteArrayOutputStream
     }
     LaunchedEffect(active,app.vaultSetupOpen) {
         if (!active && !app.vaultSetupOpen) { job?.cancel(); clear() }
-        if (waitingForSpace && !app.vaultSetupOpen) { waitingForSpace = false; app.backupVaultReady = null }
     }
 
     fun reportFailure(id: Int) { error = id; message = null }
@@ -97,15 +94,7 @@ import java.io.ByteArrayOutputStream
 
     fun restore(doc: BackupDocument,merge: Boolean) {
         if (doc.privateBookmarks != null && app.vault.opened == null) {
-            if (app.vault.exists()) { reportFailure(R.string.backup_unlock_private); return }
-            waitingForSpace = true
-            app.backupVaultReady = {
-                scope.launch {
-                    withFrameNanos { }
-                    if (alive && document === doc) restore(doc,merge)
-                }
-            }
-            app.vaultSetupOpen = true
+            reportFailure(R.string.backup_restore_failed)
             return
         }
         busy = true; error = null
@@ -133,7 +122,7 @@ import java.io.ByteArrayOutputStream
             ValueRow(tr(R.string.backup_menu),tr(R.string.ui_on),chevron = false) {}
             ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
             }
-            doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
+            if (app.vault.opened != null) doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
         }
         Column(Modifier.padding(horizontal = D.s4),verticalArrangement = Arrangement.spacedBy(D.s2)) {
             Text(tr(R.string.backup_merge_hint),style = T.caption,color = C.c.textDim)
@@ -145,8 +134,7 @@ import java.io.ByteArrayOutputStream
         if (file == null && !restricted) {
             Group {
                 SwitchRow(tr(R.string.backup_identity_sites),options.identitySites,caption = tr(R.string.backup_identity_hint),enabled = !busy) { options = options.copy(identitySites = it) }
-                SwitchRow(tr(R.string.backup_private),options.privateBookmarks && app.vault.opened != null,
-                    caption = if (app.vault.opened == null) tr(R.string.backup_unlock_private) else null,enabled = !busy && app.vault.opened != null) { options = options.copy(privateBookmarks = it) }
+                if (app.vault.opened != null) SwitchRow(tr(R.string.backup_private),options.privateBookmarks,enabled = !busy) { options = options.copy(privateBookmarks = it) }
                 SwitchRow(tr(R.string.backup_credentials),options.credentials,caption = tr(R.string.backup_credentials_hint),enabled = !busy) { options = options.copy(credentials = it) }
             }
         }
@@ -172,7 +160,12 @@ import java.io.ByteArrayOutputStream
                                     try { createFile.launch("Veil-${java.time.LocalDate.now()}.veilbackup") }
                                     catch (e: Exception) { app.pickingFiles = false; outgoing?.fill(0); outgoing = null; throw e }
                                 } else {
-                                    document = manager.read(selected,password)
+                                    val loaded = manager.read(selected,password)
+                                    if (app.vault.opened == null) {
+                                        if (loaded.privateOnly) { loaded.close(); error("Unsupported backup scope") }
+                                        loaded.omitPrivate()
+                                    }
+                                    document = loaded
                                     selected.fill(0); file = null
                                 }
                             } catch (e: CancellationException) { throw e }

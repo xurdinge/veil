@@ -30,21 +30,22 @@ class CookiePolicyTest {
         server.addPage("page/storage","""<!doctype html><title>Cookie fixture</title>Storage fixture<script>
             (async()=>{const p=new URL(location.href).searchParams;if(!p.has('command'))return;
                 let stage='start';const value=p.get('value');const disk=p.get('disk')==='true';const prefix='COOKIE_FIXTURE_'+p.get('id')+':';
+                const progress=value=>{stage=value;document.title=prefix+'stage:'+value};
                 try {
                     if(p.get('command')==='eraseCookies') {
                         for(const c of document.cookie.split(';'))document.cookie=c.split('=')[0].trim()+'=; Max-Age=0; Path=/';
                         document.title=prefix+JSON.stringify({ok:true});return;
                     }
                     if(p.get('command')==='seed') {
-                        stage='localStorage';localStorage.setItem('veil_test',value);sessionStorage.setItem('veil_test',value);
+                        progress('localStorage');localStorage.setItem('veil_test',value);sessionStorage.setItem('veil_test',value);
                         document.cookie='veil_test='+value+'; Path=/; Max-Age=3600';
                         if(disk) {
-                            stage='cache';const cache=await caches.open('veil_test');await cache.put('/page/cached',new Response(value));
-                            stage='indexedDB';await new Promise((resolve,reject)=>{const r=indexedDB.open('veil_test',1);
+                            progress('cache');const cache=await caches.open('veil_test');await cache.put('/page/cached',new Response(value));
+                            progress('indexedDB');await new Promise((resolve,reject)=>{const r=indexedDB.open('veil_test',1);
                                 r.onupgradeneeded=()=>r.result.createObjectStore('values');r.onerror=()=>reject(r.error);
                                 r.onsuccess=()=>{const db=r.result;const tx=db.transaction('values','readwrite');tx.objectStore('values').put(value,'id');
                                     tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)};});
-                            stage='worker';await navigator.serviceWorker.register('/page/sw.js');await navigator.serviceWorker.ready;
+                            progress('worker');await navigator.serviceWorker.register('/page/sw.js');await navigator.serviceWorker.ready;
                         }
                         document.title=prefix+JSON.stringify({ok:true});
                     } else {
@@ -91,13 +92,16 @@ class CookiePolicyTest {
         // Attaching an inactive Gecko session may briefly report about:blank. The fixture URL
         // is stable and must not be reconstructed from that transient browser presentation state.
         val target=fixturePages.getValue(tab.id)+"?command=$command&value=$value&disk=${!tab.vault}&id=$id"
-        withContext(Dispatchers.Main){
-            app.browser.select(tab)
-            tab.session.loadUri(target)
-        }
+        loadActive(tab,target)
         try { ready("page $command"){tab.title.startsWith(prefix+"{")} }
         catch(e:AssertionError){throw AssertionError("Fixture command=$command, private=${tab.vault}, loading=${tab.loading}, title=${tab.title}",e)}
         return JSONObject(withContext(Dispatchers.Main){tab.title.removePrefix(prefix)})
+    }
+    private suspend fun loadActive(tab: Tab,url: String) {
+        withContext(Dispatchers.Main) { app.browser.select(tab) }
+        // Let GeckoView finish attaching before the fixture starts its script / worker work.
+        instrument.waitForIdleSync()
+        withContext(Dispatchers.Main) { tab.session.loadUri(url) }
     }
     private suspend fun clear(force:Boolean=false) = withContext(Dispatchers.Main) {
         Engine.clearLeftovers(true,preserveLogin=!force); Engine.awaitSiteClearing()
@@ -336,15 +340,15 @@ class CookiePolicyTest {
         // A memory-only cookie must not contribute to the disk count.
         val before=withContext(Dispatchers.Main){Engine.siteData().diskCookies["127.0.0.1"] ?: 0}
         server.addPage("page/session","""<script>document.cookie='session_only=memory; Path=/';document.title='session-ready'</script>""")
-        withContext(Dispatchers.Main){normal.session.loadUri(server.base+"/page/session")}
-        ready{normal.title=="session-ready"}
+        loadActive(normal,server.base+"/page/session")
+        ready("session cookie fixture"){normal.title=="session-ready"}
         assertEquals(before,withContext(Dispatchers.Main){Engine.siteData().diskCookies["127.0.0.1"] ?: 0})
         val inventory=withContext(Dispatchers.Main){Engine.storedSites()}
         assertTrue(inventory.toString(),inventory.any{it.site=="127.0.0.1" && it.cookies>0 && it.bytes>0})
         assertTrue(inventory.any{it.site=="localhost" && it.bytes>0})
         assertFalse(inventory.any{it.site.contains("moz-extension")})
-        withContext(Dispatchers.Main){normal.session.loadUri(server.base+"/page/storage")}
-        ready{normal.title=="Cookie fixture" && !normal.loading}
+        loadActive(normal,server.base+"/page/storage")
+        ready("storage fixture after inventory"){normal.title=="Cookie fixture" && !normal.loading}
         withContext(Dispatchers.Main){Engine.clearStoredSites(listOf("127.0.0.1"))}
         assertTrue(command(normal,"report").isNull("local"))
         assertFalse(command(normal,"report").getString("cookies").contains("veil_test="))

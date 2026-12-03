@@ -185,7 +185,7 @@ class BackupUiTest {
         }
     }
 
-    @Test fun restoringPrivateBookmarksIntoANewSpaceUsesTheHiddenSetupSheet() = runBlocking<Unit> {
+    @Test fun ordinaryRestoreDoesNotRevealOrCreatePrivateSpace() = runBlocking<Unit> {
         assertFalse(app.vault.exists())
         val password = "private portable backup 123"
         val manager = BackupManager(app)
@@ -205,13 +205,11 @@ class BackupUiTest {
             try { tap(tr(R.string.backup_choose_file)); node(tr(R.string.backup_restore)) }
             finally { instrument.removeMonitor(monitor) }
             type(tr(R.string.backup_password),password)
-            tap(tr(R.string.backup_preview)); tap(tr(R.string.backup_merge))
-            type(tr(R.string.ui_new_passphrase_at_least_characters,Vault.MIN_LEN.toString()),"new private code 123")
-            type(tr(R.string.ui_enter_new_passphrase_again),"new private code 123")
-            tap(tr(R.string.ui_save)); node(tr(R.string.backup_restored))
+            tap(tr(R.string.backup_preview))
+            assertNull(find(tr(R.string.backup_private))); assertNull(find(tr(R.string.backup_unlock_private)))
+            tap(tr(R.string.backup_merge)); node(tr(R.string.backup_restored))
             withContext(Dispatchers.Main) {
-                assertTrue(app.vault.exists()); assertFalse(app.vaultSetupOpen)
-                assertEquals("https://example.com/private-import",app.vault.opened!!.items.single().url)
+                assertFalse(app.vault.exists()); assertFalse(app.vaultSetupOpen); assertNull(app.vault.opened)
             }
         } finally {
             bytes.fill(0); android.provider.DocumentsContract.deleteDocument(instrument.context.contentResolver,uri)

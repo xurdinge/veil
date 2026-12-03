@@ -94,6 +94,7 @@ class Prefs(context: Context) {
     var loginSites by string("login_sites", "[]")
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
     var autoClear by bool("auto_clear", false)
+    var clearUnretainedOnLeave by bool("clear_unretained_on_leave",false)
     /** Wipe search engines' cookies at every start and exit, so searches can't be tied together. */
     var clearSearchCookies by bool("clear_search_cookies", true)
     /** Show labels under the menu icons. */
@@ -123,12 +124,13 @@ class Prefs(context: Context) {
         put("cookie_mode",cookieMode.ordinal)
         DOWNLOAD_RULE_KEYS.forEach { put(it,slots.getValue(it).read()) }
         SUBTITLE_KEYS.forEach { put(it,slots.getValue(it).read()) }
+        SITE_CLEAR_KEYS.forEach { put(it,slots.getValue(it).read()) }
         if (includeSites) put("identity_sites",identitySites)
     }
 
     fun validateBackup(settings: org.json.JSONObject) {
         settings.keys().forEach { key ->
-            require(key in BACKUP_KEYS || key in DOWNLOAD_RULE_KEYS || key in SUBTITLE_KEYS || key == "identity_sites" || key == "cookie_mode")
+            require(key in BACKUP_KEYS || key in DOWNLOAD_RULE_KEYS || key in SUBTITLE_KEYS || key in SITE_CLEAR_KEYS || key == "identity_sites" || key == "cookie_mode")
             val current = slots.getValue(key).read(); val value = settings.get(key)
             require(when (current) { is Int -> value is Int; is Boolean -> value is Boolean; is String -> value is String && value.length <= 2*1024*1024; else -> false })
         }
@@ -158,6 +160,7 @@ class Prefs(context: Context) {
         // Optional v1 backup fields, so backups made before download rules remain readable.
         val DOWNLOAD_RULE_KEYS = setOf("download_wifi_only","download_simultaneous","download_connections","download_megabytes")
         val SUBTITLE_KEYS = setOf("subtitle_size","subtitle_background")
+        val SITE_CLEAR_KEYS = setOf("clear_unretained_on_leave")
         val BACKUP_KEYS = setOf("theme","interface_style","glass_tint","eink","eink_binary","eink_contrast",
             "eink_reduced_motion","eink_paging","eink_refresh","reader_font_size","reader_line_height","reader_width",
             "reader_font","reader_justify","reader_palette","reader_images","reader_paging","page_zoom","tab_swipe",

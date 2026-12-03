@@ -45,7 +45,7 @@ internal data class SettingsSearchEntry(val titleId: Int,val page: SettingsPage,
     val path get() = generateSequence(page) { it.parent }.toList().asReversed().joinToString(" › ") { it.title }
 }
 
-internal fun settingsSearchCatalog(): List<SettingsSearchEntry> {
+internal fun settingsSearchCatalog(privateUnlocked: Boolean = false): List<SettingsSearchEntry> {
     fun entries(page: SettingsPage,vararg titles: Int) = titles.map { SettingsSearchEntry(it,page) }
     val categories = SettingsPage.entries.map { SettingsSearchEntry(it.titleId,it,false) }
     return (categories+
@@ -64,7 +64,9 @@ internal fun settingsSearchCatalog(): List<SettingsSearchEntry> {
             R.string.ubo_custom_rules,R.string.ubo_trusted_sites,R.string.ubo_automatic_updates,R.string.ubo_advanced)+
         entries(SettingsPage.DATA,R.string.ui_keep_cookies,R.string.ui_clear_search_engine_cookies,R.string.ui_auto_clear_after_leaving,
             R.string.ui_delay,R.string.ui_clear_on_screen_off,R.string.ui_clear_all,R.string.backup_title,R.string.site_data_title)+
-        entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_private,R.string.backup_credentials)+
+        entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_credentials)+
+        (if (privateUnlocked) entries(SettingsPage.BACKUP,R.string.backup_private) else emptyList())+
+        entries(SettingsPage.SITE_DATA,R.string.site_data_clear_on_leave)+
         listOf(SettingsSearchEntry(R.string.cookies_stay_signed_in,SettingsPage.SITE_DATA,false))+
         entries(SettingsPage.SNIFF,R.string.ui_enable_sniffing_by_default,R.string.sniff_floating_button,R.string.ui_sniffing_depth)+
         entries(SettingsPage.DOWNLOAD_RULES,R.string.download_wifi_only,R.string.download_simultaneous,R.string.download_connections,R.string.download_speed_limit)+
@@ -88,7 +90,7 @@ private fun searchKey(text: String) = Normalizer.normalize(text,Normalizer.Form.
     val view = androidx.compose.ui.platform.LocalView.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     // Only settings this device shows can be found; a result must lead to a visible row.
-    val catalog = settingsSearchCatalog().filter { item ->
+    val catalog = settingsSearchCatalog(app.vault.opened != null).filter { item ->
         (item.titleId != R.string.eink_two_colors || BinaryDisplay.supported) &&
             (item.titleId != R.string.update_auto_check || app.updater.hasAutomaticSettings)
     }

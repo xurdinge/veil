@@ -54,12 +54,13 @@
 
         <activity
             android:name=".BrowserActivity"
+            android:icon="@mipmap/ic_launcher"
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
+            <intent-filter android:icon="@mipmap/ic_launcher" android:label="@string/app_name">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -108,7 +109,7 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
-        <activity android:name=".entry.TextEntryActivity" android:exported="true"
+        <activity android:name=".entry.TextEntryActivity" android:exported="true" android:icon="@mipmap/ic_launcher"
             android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
@@ -118,7 +119,7 @@
             </intent-filter>
         </activity>
         <activity-alias android:name=".ProcessText" android:targetActivity=".entry.TextEntryActivity"
-            android:exported="true" android:label="@string/system_search_with_veil">
+            android:exported="true" android:icon="@mipmap/ic_launcher" android:label="@string/system_search_with_veil">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -555,7 +555,7 @@ class AppState(context: Context) {
         lockVault()
         browser.closeAll(keepHome = false)
         if (prefs.clearSearchCookies) Engine.clearSearchCookies(prefs)
-        Engine.clearLeftovers(cookies = prefs.cookieMode != app.veil.core.CookieMode.ALL)
+        Engine.clearLeftovers(cookies = prefs.cookieMode != app.veil.core.CookieMode.ALL || prefs.clearUnretainedOnLeave)
         try { Engine.awaitSiteClearing() }
         catch (_: Exception) { android.util.Log.e("VeilEngine","Exit data clearing failed") }
     }
@@ -590,5 +590,10 @@ class AppState(context: Context) {
         cancelExports?.invoke()
         downloads.openings.revokePrivate()
         lockVault(keepSetup)
+    }
+
+    fun clearUnretainedAfterLeaving() {
+        if (!prefs.clearUnretainedOnLeave || !Engine.isReady) return
+        Engine.clearUnretainedSites()
     }
 }

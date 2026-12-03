@@ -17,6 +17,7 @@ class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : Aut
     val credentialSites: List<String> get() = if (privateOnly) emptyList() else strings(root.getJSONArray("credentialSites"))
     val language: String get() = if (privateOnly) "" else root.getString("language")
     val customIcon: ByteArray? get() = if (root.isNull("icon")) null else java.util.Base64.getDecoder().decode(root.getString("icon"))
+    fun omitPrivate() { require(!privateOnly); privateBookmarks = null }
     override fun close() { privateBookmarks = null; root.keys().asSequence().toList().forEach(root::remove) }
 
     companion object {

@@ -86,7 +86,7 @@ object Engine {
         applyHardeningPrefs()
         applyAppearance(prefs)
         if (prefs.translationMode > 0) enableTranslationDetection()
-        clearLeftovers(cookies = prefs.cookieMode != CookieMode.ALL)
+        clearLeftovers(cookies = prefs.cookieMode != CookieMode.ALL || prefs.clearUnretainedOnLeave)
         installHelper()
         updateSniffDepth(prefs)
         if (!prefs.adblock) toHelper(JSONObject().put("cmd", "adblock").put("on", false)) { }
@@ -190,13 +190,18 @@ object Engine {
         // The helper clears website storage by ordinary principal, preserving extension storage.
         runtime.storageController.clearData(flags)
         // Cookies go through the helper so search settings cookies survive.
-        if (cookies) {
-            val result = GeckoResult<Void>(); siteClearing = result
-            toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin),reply = { reply ->
-                if (reply.optBoolean("ok")) result.complete(null)
-                else result.completeExceptionally(IllegalStateException("Site clearing failed"))
-            },fallback = { result.completeExceptionally(IllegalStateException("Site helper unavailable")) })
-        }
+        if (cookies) clearSiteData(preserveLogin)
+    }
+
+    /** Ordinary website data only; retained sites, search preferences and extensions survive. */
+    fun clearUnretainedSites() = clearSiteData(true)
+
+    private fun clearSiteData(preserveLogin: Boolean) {
+        val result = GeckoResult<Void>(); siteClearing = result
+        toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin),reply = { reply ->
+            if (reply.optBoolean("ok")) result.complete(null)
+            else result.completeExceptionally(IllegalStateException("Site clearing failed"))
+        },fallback = { result.completeExceptionally(IllegalStateException("Site helper unavailable")) })
     }
 
     /** A new request cannot re-create data while a startup/panic cleanup is still running. */

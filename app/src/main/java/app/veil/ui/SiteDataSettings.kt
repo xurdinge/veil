@@ -34,10 +34,18 @@ import kotlinx.coroutines.launch
     var error by remember { mutableStateOf<Int?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) refresh++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(active,refresh) {
         if (active) {
             loading = true; error = null
-            try { sites = Engine.storedSites() }
+            try { Engine.awaitSiteClearing(); sites = Engine.storedSites() }
             catch (e: CancellationException) { throw e }
             catch (_: SiteStorage.Incompatible) { error = R.string.site_storage_incompatible; sites = emptyList() }
             catch (_: Exception) { error = R.string.site_data_load_failed }
@@ -64,6 +72,7 @@ import kotlinx.coroutines.launch
     LazyColumn(Modifier.weight(1f),contentPadding = PaddingValues(bottom = D.s2)) {
         item {
             Group {
+                SwitchRow(tr(R.string.site_data_clear_on_leave),app.prefs.clearUnretainedOnLeave) { app.prefs.clearUnretainedOnLeave = it }
                 Box(Modifier.padding(D.s4)) { FieldBox {
                     PrivateField(query,{ query = it },Modifier.fillMaxWidth().heightIn(min = D.touch),hint = tr(R.string.site_data_search))
                 } }

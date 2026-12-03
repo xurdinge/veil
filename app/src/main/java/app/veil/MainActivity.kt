@@ -316,6 +316,7 @@ class BrowserActivity : ComponentActivity(), Host {
         // Leaving the app locks the private space and closes its tabs. Picking a file for a page's
         // upload field is not leaving: the private tab that asked must still be there to receive it.
         if (!app.pickingFiles || isFinishing) app.lockVault()
+        clearUnretainedIfLeaving()
         if (!isFinishing && app.prefs.autoClear && !app.openingDownload && app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser && exportTickets.isEmpty()) {
             handler.postDelayed(autoClear, app.prefs.autoClearDelay.coerceIn(0,60) * 1000L)
         }
@@ -339,6 +340,12 @@ class BrowserActivity : ComponentActivity(), Host {
             exportJob?.cancel(); releaseExports()
         }
         super.onDestroy()
+    }
+
+    private fun clearUnretainedIfLeaving() {
+        if (!isFinishing && !app.inPip && !app.playback.canContinueAudio && !app.openingDownload &&
+            app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon &&
+            !app.choosingDefaultBrowser && exportTickets.isEmpty()) app.clearUnretainedAfterLeaving()
     }
 
     private var exiting = false
@@ -381,6 +388,7 @@ class BrowserActivity : ComponentActivity(), Host {
             if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !app.playback.canContinueAudio) {
                 app.playback.stopBackground()
                 app.browser.current?.session?.setActive(false)
+                clearUnretainedIfLeaving()
             }
         }
     }
