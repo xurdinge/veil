@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"QR-код"</string>
+    <string name="qr_generate">"Создать QR-код"</string>
+    <string name="qr_save_image">"Сохранить изображение"</string>
+    <string name="qr_error">"Не удалось создать QR-код"</string>
+    <string name="qr_save_failed">"Не удалось сохранить изображение"</string>
+    <string name="share_other_apps">"Другие приложения"</string>
+</resources>

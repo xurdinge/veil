@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"QR コード"</string>
+    <string name="qr_generate">"QR コードを作成"</string>
+    <string name="qr_save_image">"画像を保存"</string>
+    <string name="qr_error">"QR コードを作成できません"</string>
+    <string name="qr_save_failed">"画像を保存できません"</string>
+    <string name="share_other_apps">"他のアプリ"</string>
+</resources>

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.QrCode
 import app.veil.ui.theme.VeilAlertDialog as AlertDialog
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -239,7 +240,10 @@ private fun ContextSheet(app: AppState, r: UiRequest.Context, finish: () -> Unit
                 finish(); copySensitive(context, link); b.host?.toast(tr(R.string.ui_copied))
             })
             ListRow(tr(R.string.ui_share_link), leading = { Icon(Icons.Rounded.Share, null, tint = c.text) }, onClick = {
-                finish(); b.host?.share(link)
+                finish(); app.showShare(link,r.tab.vault)
+            })
+            ListRow(tr(R.string.qr_generate), leading = { Icon(Icons.Rounded.QrCode, null, tint = c.text) }, onClick = {
+                finish(); app.showQr(link,r.tab.vault)
             })
         }
         r.image?.let { img ->

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"QR 碼"</string>
+    <string name="qr_generate">"產生 QR 碼"</string>
+    <string name="qr_save_image">"儲存圖片"</string>
+    <string name="qr_error">"無法產生 QR 碼"</string>
+    <string name="qr_save_failed">"無法儲存圖片"</string>
+    <string name="share_other_apps">"其他應用程式"</string>
+</resources>

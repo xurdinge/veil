@@ -52,6 +52,8 @@ class AppState(context: Context) {
     private fun onLeave(screen: Screen) {
         when (screen) {
             Screen.Scan -> scan = null
+            Screen.Qr -> qr = null
+            Screen.Share -> share = null
             Screen.MenuEditor -> { menu.finish(); menuEditorFocus = null }
             Screen.Identity -> identityTarget = null
             Screen.Sniff -> sniffTab = null
@@ -383,6 +385,19 @@ class AppState(context: Context) {
 
     fun closeScan() { nav.close(Screen.Scan); scan = null }
 
+    var qr by mutableStateOf<app.veil.qr.UrlPanel?>(null)
+        private set
+    var share by mutableStateOf<app.veil.qr.UrlPanel?>(null)
+        private set
+    fun showQr(url: String, private: Boolean = browser.current?.vault == true) {
+        if (url.isBlank() || private && vault.opened == null) return
+        editing = false; qr = app.veil.qr.UrlPanel(url,private); nav.open(Screen.Qr)
+    }
+    fun showShare(url: String, private: Boolean = browser.current?.vault == true) {
+        if (url.isBlank() || private && vault.opened == null) return
+        share = app.veil.qr.UrlPanel(url,private); nav.open(Screen.Share)
+    }
+
     fun openScanResult(request: ScanRequest, url: String) {
         if (scan !== request) return
         closeScan()
@@ -475,6 +490,8 @@ class AppState(context: Context) {
 
     fun lockVault() {
         privateAccessEpoch++; app.veil.vault.VaultBiometric.cancel()
+        if (qr?.vault == true) nav.close(Screen.Qr)
+        if (share?.vault == true) nav.close(Screen.Share)
         tts.owner?.let { id -> if (browser.tabs.any { it.id == id && it.vault }) tts.stop() }
         if (browser.current?.vault == true) readerSettingsOpen = false
         if (translations.tab?.vault == true) translations.tab = null

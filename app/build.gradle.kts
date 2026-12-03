@@ -124,6 +124,8 @@ dependencies {
 
     // Offline QR recognition; no model downloads, services or telemetry.
     implementation("io.github.zxing-cpp:android:3.1.1")
+    // Encoding only; R8 removes the Java decoders and unused barcode formats.
+    implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")

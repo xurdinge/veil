@@ -70,7 +70,8 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
                 b.host?.toast(if (app.vault.add(t.label,t.url)) tr(R.string.ui_added) else tr(R.string.ui_already_in_the_list))
             } else b.host?.toast(if (app.bookmarks.toggle(t.label,t.url)) tr(R.string.ui_bookmarked_on_home_page) else tr(R.string.ui_bookmark_removed)) }
         }),
-        "share" to MenuAction(Icons.Rounded.Share,tr(R.string.ui_share),onPage,run = done { tab?.let { b.host?.share(it.url) } }),
+        "share" to MenuAction(Icons.Rounded.Share,tr(R.string.ui_share),onPage,run = done { tab?.let { app.showShare(it.url,it.vault) } }),
+        "qrcode" to MenuAction(Icons.Rounded.QrCode,tr(R.string.qr_code),onPage,run = { tab?.let { app.showQr(it.url,it.vault) } }),
         "copy_link" to MenuAction(Icons.Rounded.ContentCopy,tr(R.string.ui_copy_link),onPage,run = done { tab?.let { copySensitive(context,it.url); b.host?.toast(tr(R.string.ui_copied)) } }),
         "desktop" to MenuAction(Icons.Rounded.Language,tr(R.string.ui_user_agent),onPage,active = tab?.identity?.id?.let { it != "default" } == true,run = { app.identityTab = tab }),
         "translate" to MenuAction(Icons.Rounded.Translate,tr(R.string.ui_translate),onPage,active = tab?.translation?.translated == true,run = done { app.translations.tab = tab }),

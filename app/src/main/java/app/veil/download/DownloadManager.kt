@@ -97,6 +97,52 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
 
     fun find(resource: Resource): DownloadTask? = tasks.firstOrNull { it.resource.url == resource.url && it.vault == resource.vault }
 
+    /** Generated PNGs never enter the network queue or a plaintext staging directory. */
+    suspend fun saveGeneratedImage(bytes: ByteArray,private: Boolean): DownloadTask {
+        require(bytes.size in 8..(8*1024*1024))
+        val epoch = store.currentEpoch(); val requestedGeneration = generation; val session = privateSession
+        val opened = vault.opened
+        ready.await()
+        if (loadError.isNotEmpty()) throw DownloadFailure(loadError)
+        if (private) privateReady.await()
+        fun checkAccess() {
+            check(requestedGeneration == generation && epoch == store.currentEpoch())
+            if (private) check(opened != null && vault.opened === opened && session == privateSession && privateLoaded)
+        }
+        checkAccess()
+        withContext(Dispatchers.IO) { store.ensureMaster(epoch) }
+        checkAccess()
+        val id = UUID.randomUUID().toString()
+        val resource = Resource("veil-generated:qr/$id","image/png",bytes.size.toLong(),app.veil.browser.ResourceKind.IMAGE,
+            emptyMap(),"",tr(R.string.qr_code),private)
+        val task = DownloadTask(id,private,CryptoFile.key(),System.currentTimeMillis(),resource)
+        task.name = "QR-$id.png"
+        var pending: DownloadStore.Pending? = null
+        try {
+            val extent = withContext(Dispatchers.IO) {
+                checkSpace(bytes.size.toLong())
+                val write = store.begin(task).also { pending = it }
+                try { write.writer.write(bytes); store.commit(write,0) } finally { write.writer.close() }
+            }
+            task.parts = listOf(extent)
+            currentCoroutineContext().ensureActive(); checkAccess()
+            task.received = extent.length; task.total = extent.length; task.state = DownloadState.COMPLETE
+            tasks.add(0,task); persist(); checkAccess(); changed()
+            return task
+        } catch (e: Throwable) {
+            withContext(NonCancellable) {
+                tasks.remove(task); task.authorized = false
+                withContext(Dispatchers.IO) {
+                    pending?.let { runCatching { it.writer.close() }; store.blob(it.id).delete() }
+                    store.removeForTask(task); store.destroyKey(task)
+                }
+                // Remove any record written immediately before a cancellation or lock.
+                if (epoch == store.currentEpoch()) persist()
+            }
+            throw e
+        }
+    }
+
     /** MSE bytes enter the same authenticated encrypted store; no cleartext staging file. */
     suspend fun beginCapture(resource: Resource): DownloadTask {
         val epoch = store.currentEpoch(); val session = privateSession; ready.await()

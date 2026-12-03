@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"QR code"</string>
+    <string name="qr_generate">"Generate QR code"</string>
+    <string name="qr_save_image">"Save image"</string>
+    <string name="qr_error">"Couldn\'t generate QR code"</string>
+    <string name="qr_save_failed">"Couldn\'t save image"</string>
+    <string name="share_other_apps">"Other apps"</string>
+</resources>

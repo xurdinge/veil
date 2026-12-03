@@ -20,6 +20,8 @@ sealed class Screen(val window: Boolean) {
     data object Identity : Screen(true)
     data object VaultSetup : Screen(true)
     data object Scan : Screen(true)
+    data object Qr : Screen(true)
+    data object Share : Screen(true)
     data object ReaderSettings : Screen(false)
     data object Downloads : Screen(false)
     data object Vault : Screen(false)

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"二维码"</string>
+    <string name="qr_generate">"生成二维码"</string>
+    <string name="qr_save_image">"保存图片"</string>
+    <string name="qr_error">"无法生成二维码"</string>
+    <string name="qr_save_failed">"无法保存图片"</string>
+    <string name="share_other_apps">"其他应用"</string>
+</resources>

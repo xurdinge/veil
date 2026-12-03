@@ -506,6 +506,8 @@ private fun WindowScreen(app: AppState, screen: Screen, tab: Tab?) {
         Screen.Identity -> IdentitySheet(app, app.identityTab)
         Screen.VaultSetup -> VaultSetupSheet(app)
         Screen.Scan -> app.scan?.let { request -> androidx.compose.runtime.key(request) { ScannerScreen(app, request) } }
+        Screen.Qr -> app.qr?.let { QrSheet(app,it) }
+        Screen.Share -> app.share?.let { ShareSheet(app,it) }
         else -> Unit
     }
 }

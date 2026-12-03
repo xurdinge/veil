@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="qr_code">"QR 코드"</string>
+    <string name="qr_generate">"QR 코드 생성"</string>
+    <string name="qr_save_image">"이미지 저장"</string>
+    <string name="qr_error">"QR 코드를 생성할 수 없습니다"</string>
+    <string name="qr_save_failed">"이미지를 저장할 수 없습니다"</string>
+    <string name="share_other_apps">"다른 앱"</string>
+</resources>
