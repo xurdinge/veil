@@ -215,7 +215,7 @@ python tools/publish_release.py --notes-file release-notes.md --draft
 
 `CookieStartupTest` 的准备和核验需在两次独立的 instrumentation 进程中执行：分别指定 `cookie_startup_phase=prepare` 与 `cookie_startup_phase=verify`，对应 `prepareStartupData` 和 `verifyColdStartupCleanup`，两次之间停止应用进程。普通测试运行会跳过这两个分阶段用例，核验阶段负责恢复原设置。
 
-**更新 uBlock Origin**：源代码已包含组装好的资源，首次构建不必重拉。需要升级时运行：
+**更新 uBlock Origin**：源代码已包含组装好的资源，首次构建不必重拉。设置中的原生广告拦截页通过内置 uBO 后台桥接操作上游 dashboard 接口。`preBuild` 会检查接口及已审阅模块摘要；升级后若约定变化会立即失败，需审阅构建脚本并运行桥接及模拟器回归。生成方式、许可和数据边界见[原生广告拦截设置](ADBLOCK.md)。需要升级时运行：
 
 ```bash
 python -I tools/build_ublock.py --version 1.76.4

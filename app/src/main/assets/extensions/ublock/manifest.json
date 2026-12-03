@@ -124,10 +124,12 @@
     "webNavigation",
     "webRequest",
     "webRequestBlocking",
-    "<all_urls>"
+    "<all_urls>",
+    "geckoViewAddons",
+    "nativeMessaging"
   ],
   "short_name": "uBlock₀",
-  "version": "1.76.4.1",
+  "version": "1.76.4.2",
   "web_accessible_resources": [
     "/web_accessible_resources/*"
   ]

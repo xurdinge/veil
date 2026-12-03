@@ -82,7 +82,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
             IconBtn(Icons.Rounded.Search,tr(R.string.settings_search),onClick = { searchOpen = true })
         }
         key(page) {
-            Column(Modifier.weight(1f).then(if (page == SettingsPage.SITE_DATA) Modifier else Modifier.verticalScroll(scroll))) {
+            Column(Modifier.weight(1f).then(if (page in listOf(SettingsPage.SITE_DATA,SettingsPage.ADBLOCK)) Modifier else Modifier.verticalScroll(scroll))) {
                 if (glass) Text(title,style = T.large,color = c.text,modifier = Modifier.padding(horizontal = D.s6,vertical = D.s2).onSizeChanged { titleHeight = it.height })
                 if (page == null) {
                     val groups = listOf(
@@ -126,10 +126,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     SettingsPage.PLAYER_GESTURES -> PlayerGestureSettings(app)
                     SettingsPage.TERMS -> LegalDocument(false)
                     SettingsPage.PRIVACY_POLICY -> LegalDocument(true)
-                    SettingsPage.ADBLOCK -> Group {
-                        SwitchRow(tr(R.string.ui_block_ads_and_trackers),p.adblock) { p.adblock = it; Engine.setAdblock(it) }
-                        ValueRow(tr(R.string.ui_filters_and_advanced_settings),"") { app.openUboDashboard() }
-                    }
+                    SettingsPage.ADBLOCK -> AdblockSettings(app,active)
                     SettingsPage.PRIVACY -> PrivacySettings(app) { picker = "doh" }
                     SettingsPage.SNIFF -> SniffSettings(app)
                     SettingsPage.ICONS -> AppIconSettings(app)

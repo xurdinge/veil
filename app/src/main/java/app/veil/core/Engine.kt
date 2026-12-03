@@ -392,6 +392,7 @@ object Engine {
             }
             .accept({ ext ->
                 if (ext != null) {
+                    app.veil.adblock.UboBridge.attach(ext)
                     ublock = ext
                     uboListeners.forEach { it(ext) }
                 }
@@ -435,7 +436,7 @@ object Engine {
         val c = runtime.webExtensionController
         val r = if (enabled) c.enable(ext, WebExtensionController.EnableSource.USER)
         else c.disable(ext, WebExtensionController.EnableSource.USER)
-        r.accept { updated -> if (updated != null) ublock = updated }
+        r.accept { updated -> if (updated != null) { app.veil.adblock.UboBridge.attach(updated); ublock = updated } }
     }
 
     fun colorScheme(theme: Int) = when (theme) {

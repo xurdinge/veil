@@ -87,7 +87,10 @@ val verifySiteStorageContract by tasks.registering(Exec::class) {
     commandLine("python",rootProject.file("tools/check_site_storage_contract.py"))
     onlyIf { !storageProbe }
 }
-tasks.named("preBuild") { dependsOn(verifySiteStorageContract) }
+val verifyUboNativeBridge by tasks.registering(Exec::class) {
+    commandLine("python",rootProject.file("tools/build_ublock.py"),"--check")
+}
+tasks.named("preBuild") { dependsOn(verifySiteStorageContract,verifyUboNativeBridge) }
 // The escape hatch exists solely to build the debug APK used by the emulator probe.
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst { check(!storageProbe) { "Release builds require a verified Gecko storage contract." } }

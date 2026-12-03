@@ -10,6 +10,7 @@ Output: app/src/main/assets/extensions/ublock/
 import argparse
 import concurrent.futures as cf
 import json
+import hashlib
 import os
 import re
 import shutil
@@ -19,7 +20,299 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "src", "main", "assets", "extensions", "ublock")
 JSD = "https://cdn.jsdelivr.net/gh"
-KEEP_LOCALES = {"en", "zh_CN", "zh_TW"}
+KEEP_LOCALES = {"en", "zh_CN", "zh_TW", "ja", "ru", "ko"}
+
+# Reviewed uBO 1.76.4 interfaces (including Veil's existing startup patches).
+# A source change requires reviewing the bridge and rerunning its real-extension tests,
+# even when the upstream method names happen to stay the same.
+NATIVE_INTERFACE_HASHES = {
+    'js/messaging.js': 'b59599553e0e5ff8d397bd9cff71c4e6eea0a4754f897265196e3879e9d8e6d4',
+    'js/vapi-background.js': 'c0059ef23ccd76e54b336c817fd5988df122520c8c7125b641bd624eef0bb3d3',
+    'js/assets.js': 'dca451cfa586c2b7784afa14446d7a0cdd1b1648be08f3bff6b9051b952d6ffb',
+    'js/background.js': '5789898dac0d43635f4c6deeb2c99ccd3a14ebf2d99709d322a01d3637b4962f',
+    'js/start.js': 'e3131ad6023c7e6fd2ef34f5938a63c4b48b224c270c68340e33bd67cb1bce34',
+    'js/static-filtering-parser.js': '416bc7edaa97d920ca18c862d6082bdbac2566d9f3c9bcfc7f4f7b66549dd296',
+    'js/static-net-filtering.js': 'd9bec1596ab3c507755aa4a96be41d380accd2ce836d2d94f2d220d822c8e0d2',
+    'js/trusted-sites.js': '2b7c1622c63e4909e79dbf25ac7c327ba87fc8288879838329f2dd25c19f9314',
+    'js/trusted-tokens.js': 'b1ee17da79e9829bbdb65711c84f659496c0b9100db03371be512540fa5319c7',
+    'js/storage.js': '09516af77b7337ffb7bcb636f304a6badba2531449e2c7985bed1cc5f67caea5',
+}
+
+# Veil additions remain here so the GPLv3 derivative can be reproduced from upstream.
+# No content-script permission or arbitrary message forwarding is exposed by this bridge.
+NATIVE_BRIDGE = r'''/*
+ * Veil native settings bridge for uBlock Origin.
+ * Copyright (C) 2026 Veil contributors. GPL-3.0-or-later, like uBlock Origin.
+ */
+import './messaging.js';
+import './storage.js';
+import io from './assets.js';
+import * as sfp from './static-filtering-parser.js';
+import { getTrustedTokens } from './trusted-tokens.js';
+import { TrustedSiteParser } from './trusted-sites.js';
+import staticNetFilteringEngine from './static-net-filtering.js';
+import µb from './background.js';
+
+let port;
+let queue = Promise.resolve();
+let updating = false;
+let updateKeys = new Set();
+let completed = new Set();
+let failed = new Set();
+const MAX_TEXT = 2 * 1024 * 1024;
+const failure = code => Object.assign(new Error(code), { code });
+const send = message => { try { port?.postMessage(message); } catch (_) {} };
+const progress = () => ({ updating, done: completed.size, total: Math.max(updateKeys.size,completed.size), failed: failed.size });
+
+// Invoke exactly the dashboard's listener, with its normal privileged default fallback.
+function dashboard(request) {
+    return new Promise((resolve,reject) => {
+        const sender = { privileged:true, frameURL:vAPI.getURL('/dashboard.html') };
+        try {
+            let result = vAPI.messaging.listeners.get('dashboard').fn(request,sender,resolve);
+            if (result === vAPI.messaging.UNHANDLED) result = vAPI.messaging.defaultHandler(request,sender,resolve);
+            if (result === vAPI.messaging.UNHANDLED) reject(failure('interface'));
+            if (result instanceof Promise) result.catch(reject);
+        } catch (error) { reject(error); }
+    });
+}
+async function ready() { await µb.isReadyPromise; }
+async function revision(content) {
+    const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));
+    return [...new Uint8Array(hash)].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+function parserFor(trusted) {
+    return new sfp.AstFilterParser({ interactive:true, trustedSource:trusted,
+        trustedTokens:getTrustedTokens(), maxTokenLength:staticNetFilteringEngine.MAX_TOKEN_LENGTH,
+        nativeCssHas:vAPI.webextFlavor.env.includes('native_css_has'), canFilterResponseBody:µb.canFilterResponseData });
+}
+function inspectRules(content,trusted) {
+    if (typeof content !== 'string' || content.length > MAX_TEXT) throw failure('size');
+    const parser = parserFor(trusted), errors = [], elements = [];
+    const lines = content.split('\n');
+    for (let index = 0; index < lines.length; index++) {
+        const first = index;
+        let line = lines[index].replace(/\r$/,'');
+        while (line.endsWith(' \\') && lines[index+1]?.startsWith('    ')) line = line.slice(0,-2).trim()+lines[++index].trim();
+        parser.parse(line);
+        if (parser.hasError() && errors.length < 100) errors.push(first+1);
+        if (parser.isCosmeticFilter() && !parser.hasError()) elements.push({ line:first,rule:line });
+    }
+    parser.finish();
+    return { errors,elements };
+}
+async function rules() {
+    const value = await dashboard({ what:'readUserFilters' });
+    return { ...value, revision:await revision(value.content), ...inspectRules(value.content,value.trusted) };
+}
+async function checkedRules(expected) {
+    const value = await dashboard({ what:'readUserFilters' });
+    if (await revision(value.content) !== expected) throw failure('conflict');
+    return value;
+}
+async function snapshot() {
+    const [lists,user,whitelist,hidden] = await Promise.all([
+        dashboard({ what:'getLists' }),rules(),dashboard({ what:'getWhitelist' }),dashboard({ what:'readHiddenSettings' }),
+    ]);
+    const rows = Object.entries(lists.available).filter(([,v]) => v.content === 'filters').map(([key,v]) => ({
+        key,title:v.title || key,group:v.group2 || v.group || 'unknown',parent:v.parent || '',
+        enabled:!v.off,count:v.entryCount ?? lists.current[key]?.entryCount ?? -1,
+        updated:lists.cache[key]?.writeTime || v.writeTime || 0,
+        custom:µb.userSettings.importedLists.includes(key),
+    }));
+    return { lists:rows,user,whitelist:whitelist.whitelist,whitelistDefault:whitelist.whitelistDefault,
+        blocked:µb.requestStats.blockedCount,autoUpdate:lists.autoUpdate,
+        interval: hidden.current.autoUpdatePeriod, intervalLocked:Object.hasOwn(hidden.admin,'autoUpdatePeriod'),
+        lastUpdate:Math.max(0,...rows.filter(r => r.enabled).map(r => r.updated)),
+        progress:{ ...progress(),updating:updating || lists.isUpdating } };
+}
+function listURL(raw) {
+    if (typeof raw !== 'string' || raw.length > 8192) throw failure('url');
+    let url;
+    try { url = new URL(raw); } catch (_) { throw failure('url'); }
+    if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.hash) throw failure('url');
+    return url.href;
+}
+const operations = {
+    snapshot,
+    async stats() { return { blocked:µb.requestStats.blockedCount,progress:progress() }; },
+    async select({ key,enabled }) {
+        const lists = await dashboard({ what:'getLists' });
+        if (!Object.hasOwn(lists.available,key) || typeof enabled !== 'boolean') throw failure('request');
+        const selected = Object.keys(lists.available).filter(k => !lists.available[k].off && k !== key);
+        if (enabled) selected.push(key);
+        await dashboard({ what:'applyFilterListSelection',toSelect:selected });
+        await dashboard({ what:'reloadAllFilters' });
+        return snapshot();
+    },
+    async importList({ url }) {
+        await dashboard({ what:'applyFilterListSelection',toImport:listURL(url),merge:true });
+        await dashboard({ what:'reloadAllFilters' });
+        return snapshot();
+    },
+    async removeList({ key }) {
+        if (!µb.userSettings.importedLists.includes(key)) throw failure('request');
+        await dashboard({ what:'applyFilterListSelection',toRemove:[key] });
+        await dashboard({ what:'reloadAllFilters' });
+        return snapshot();
+    },
+    async saveRules({ content,expected }) {
+        const current = await checkedRules(expected);
+        const validation = inspectRules(content,current.trusted);
+        if (validation.errors.length) return { validation:validation.errors };
+        await dashboard({ what:'writeUserFilters',content,enabled:current.enabled,trusted:current.trusted });
+        await dashboard({ what:'reloadAllFilters' });
+        return snapshot();
+    },
+    async removeElement({ line,rule,expected }) {
+        const current = await checkedRules(expected), lines = current.content.split('\n');
+        if (!Number.isInteger(line) || lines[line]?.replace(/\r$/,'') !== rule || !inspectRules(rule,current.trusted).elements.length) throw failure('conflict');
+        lines.splice(line,1);
+        await dashboard({ what:'writeUserFilters',content:lines.join('\n'),enabled:current.enabled,trusted:current.trusted });
+        await dashboard({ what:'reloadAllFilters' });
+        return snapshot();
+    },
+    async trust({ site,remove }) {
+        if (typeof site !== 'string' || site.length > 8192) throw failure('site');
+        const current = await dashboard({ what:'getWhitelist' });
+        let lines = current.whitelist;
+        if (remove === true) {
+            if (current.whitelistDefault.includes(site)) throw failure('request');
+            lines = lines.filter(line => line !== site);
+        } else {
+            let host;
+            try { host = new URL(site.includes('://') ? site : `https://${site}`).hostname; } catch (_) { throw failure('site'); }
+            const parsed = TrustedSiteParser.fromLine(host);
+            if (!parsed || parsed.key === '#' || !host) throw failure('site');
+            if (!lines.includes(host)) lines = [...lines,host];
+        }
+        await dashboard({ what:'setWhitelist',whitelist:lines.join('\n') });
+        return snapshot();
+    },
+    async automatic({ enabled }) {
+        if (typeof enabled !== 'boolean') throw failure('request');
+        await dashboard({ what:'userSettings',name:'autoUpdate',value:enabled });
+        return snapshot();
+    },
+    async interval({ hours }) {
+        if (![1,6,12,24,72,168].includes(hours)) throw failure('request');
+        const settings = await dashboard({ what:'readHiddenSettings' });
+        if (Object.hasOwn(settings.admin,'autoUpdatePeriod')) throw failure('managed');
+        const content = Object.entries({ ...settings.current,autoUpdatePeriod:hours }).map(([k,v]) => `${k} ${v}`).join('\n');
+        await dashboard({ what:'writeHiddenSettings',content });
+        await µb.scheduleAssetUpdater();
+        return snapshot();
+    },
+    async update() {
+        const lists = await dashboard({ what:'getLists' });
+        if (updating || lists.isUpdating) return snapshot();
+        updateKeys = new Set(Object.keys(lists.available).filter(key => !lists.available[key].off && key !== lists.userFiltersPath));
+        completed.clear(); failed.clear(); updating = true;
+        send({ event:'progress',...progress() });
+        if (updateKeys.size) await dashboard({ what:'listsUpdateNow',assetKeys:[...updateKeys] });
+        else { updating = false; send({ event:'progress',...progress() }); }
+        return snapshot();
+    },
+};
+io.addObserver((topic,details) => {
+    if (topic === 'before-asset-updated' && !updating) {
+        updating = true; completed.clear(); failed.clear();
+        updateKeys = new Set(µb.selectedFilterLists.filter(key => key !== µb.userFiltersPath));
+        send({ event:'progress',...progress() });
+    }
+    if (topic === 'after-asset-updated' || topic === 'asset-update-failed') {
+        if (updateKeys.has(details.assetKey)) { completed.add(details.assetKey); if (topic === 'asset-update-failed') failed.add(details.assetKey); }
+        send({ event:'progress',...progress() });
+    }
+    if (topic === 'after-assets-updated') { updating = false; send({ event:'progress',...progress() }); send({ event:'changed' }); }
+    // Never return a value: before-asset-updated decisions belong to uBO's own observer.
+});
+
+function connect() {
+    try {
+        const connected = browser.runtime.connectNative('veil_ubo'); port = connected;
+        connected.onMessage.addListener(message => {
+            if (!message || !Number.isSafeInteger(message.id) || !Object.hasOwn(operations,message.command)) return;
+            queue = queue.then(async () => {
+                try { await ready(); send({ id:message.id,ok:true,data:await operations[message.command](message) }); }
+                catch (error) { send({ id:message.id,ok:false,code:error.code || 'operation' }); }
+            });
+        });
+        connected.onDisconnect.addListener(() => { void browser.runtime.lastError; if (port === connected) port = undefined; setTimeout(connect,1000); });
+        send({ event:'connected',...progress() });
+    } catch (_) { setTimeout(connect,1000); }
+}
+connect();
+'''
+
+
+def check_native_interfaces(directory):
+    def read(name):
+        with open(os.path.join(directory, name), encoding='utf-8') as handle:
+            return handle.read()
+    messaging = read('js/messaging.js')
+    dashboard = messaging[messaging.index('//      dashboard'):]
+    dashboard = dashboard[:dashboard.index('// <<<<< end of local scope')]
+    default = messaging[:messaging.index('//      popupPanel')]
+    required = {
+        'dashboard': (dashboard, ['getLists','readUserFilters','writeUserFilters','listsUpdateNow','readHiddenSettings','writeHiddenSettings']),
+        'default': (default, ['applyFilterListSelection','reloadAllFilters','getWhitelist','setWhitelist','userSettings']),
+    }
+    for channel, (source, operations) in required.items():
+        for operation in operations:
+            if len(re.findall(r"case '"+operation+r"':", source)) != 1:
+                raise RuntimeError(f'uBO native bridge interface changed: {channel}/{operation}')
+    contracts = {
+        'js/vapi-background.js': ['listeners: new Map()', 'defaultHandler: null', 'fn: details.listener', "UNHANDLED: 'vAPI.messaging.notHandled'"],
+        'js/messaging.js': ['const getLists = async function(callback)', "name: 'dashboard'", 'vAPI.messaging.setup(onMessage)', 'writeUserFilters', 'request.trusted', 'request.enabled'],
+        'js/assets.js': ['assets.addObserver = function(observer)', 'assets.isUpdating = function()', "fireNotification('after-assets-updated'", "fireNotification('after-asset-updated'", "fireNotification('asset-update-failed'"],
+        'js/background.js': ['autoUpdatePeriod:', 'requestStats:', 'blockedCount:'],
+        'js/start.js': ['µb.isReadyPromise ='],
+        'js/static-filtering-parser.js': ['export class AstFilterParser', 'hasError()', 'isCosmeticFilter()', 'finish()'],
+        'js/static-net-filtering.js': ['MAX_TOKEN_LENGTH'],
+        'js/trusted-sites.js': ['export class TrustedSiteParser', 'static fromLine(line)'],
+        'js/trusted-tokens.js': ['export function getTrustedTokens'],
+        'js/storage.js': ['µb.scheduleAssetUpdater = async function', 'µb.applyFilterListSelection = function(details)', 'entry.entryCount ='],
+    }
+    for name, tokens in contracts.items():
+        source = read(name)
+        for token in tokens:
+            if token not in source:
+                raise RuntimeError(f'uBO native bridge interface changed: {name}: {token}')
+    for name, expected in NATIVE_INTERFACE_HASHES.items():
+        if hashlib.sha256(read(name).encode('utf-8')).hexdigest() != expected:
+            raise RuntimeError(f'uBO native bridge source changed; review the interface before upgrading: {name}')
+
+
+def install_native_bridge(directory, check=False):
+    check_native_interfaces(directory)
+    manifest_path = os.path.join(directory,'manifest.json')
+    html_path = os.path.join(directory,'background.html')
+    bridge_path = os.path.join(directory,'js','veil-native.js')
+    with open(manifest_path,encoding='utf-8') as handle:
+        manifest = json.load(handle)
+    with open(html_path,encoding='utf-8') as handle:
+        html = handle.read()
+    tag = '<script src="js/veil-native.js" type="module"></script>'
+    permissions = ['geckoViewAddons','nativeMessaging']
+    if check:
+        with open(bridge_path,encoding='utf-8') as handle:
+            if handle.read() != NATIVE_BRIDGE:
+                raise RuntimeError('Regenerate the uBO native bridge with --bridge-only')
+        if tag not in html or any(p not in manifest['permissions'] for p in permissions):
+            raise RuntimeError('uBO native bridge manifest/background hook missing')
+        print('uBO native bridge interfaces verified')
+        return
+    for permission in permissions:
+        if permission not in manifest['permissions']:
+            manifest['permissions'].append(permission)
+    base = '.'.join(manifest['version'].split('.')[:3])
+    manifest['version'] = base+'.2'
+    if tag not in html:
+        html = html.replace('</body>',tag+'\n</body>')
+    for path, content in [(bridge_path,NATIVE_BRIDGE),(html_path,html),(manifest_path,json.dumps(manifest,indent=2,sort_keys=True,ensure_ascii=False)+'\n')]:
+        with open(path,'w',encoding='utf-8',newline='\n') as handle:
+            handle.write(content)
 
 # Extra lists bundled offline and enabled by default (asset key -> source URL).
 EXTRA_LISTS = {
@@ -81,7 +374,12 @@ def wanted_ubo(path: str) -> str | None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default="1.76.4")
+    ap.add_argument("--bridge-only",action="store_true",help="Apply the native bridge to the bundled uBO without downloading")
+    ap.add_argument("--check",action="store_true",help="Verify the packaged native bridge and upstream interfaces without modifying files")
     args = ap.parse_args()
+    if args.bridge_only or args.check:
+        install_native_bridge(OUT,check=args.check)
+        return 0
     ver = args.version
 
     jobs: list[tuple[str, str]] = []  # (url, dest relative path)
@@ -176,6 +474,7 @@ def main() -> int:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content.replace(before, after))
 
+    install_native_bridge(OUT)
     print("uBO", ver, "->", OUT)
     return 0
 

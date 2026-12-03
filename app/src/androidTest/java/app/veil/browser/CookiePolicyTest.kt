@@ -21,6 +21,7 @@ class CookiePolicyTest {
     private var seen = false
     private var language = ""
     private var serial=0
+    private val fixturePages = mutableMapOf<Long,String>()
     @Before fun setup() = runBlocking<Unit> {
         assertTrue(android.os.Build.MODEL.contains("sdk",true))
         language=AppLanguage.tag
@@ -77,6 +78,7 @@ class CookiePolicyTest {
     private suspend fun open(host:String="127.0.0.1",private:Boolean=false):Tab {
         val address=server.base.replace("127.0.0.1",host)+"/page/storage"
         val tab=withContext(Dispatchers.Main){app.browser.newTab(address,vault=private)}
+        fixturePages[tab.id] = address
         // Initial about:blank can finish before the requested page: wait for the fixture itself.
         ready("load $host (private=$private)"){tab.url==address && tab.title=="Cookie fixture" && !tab.loading && !tab.covering}; return tab
     }
@@ -86,9 +88,12 @@ class CookiePolicyTest {
     }
     private suspend fun command(tab:Tab,command:String,value:String=""):JSONObject {
         val id=++serial;val prefix="COOKIE_FIXTURE_$id:"
+        // Attaching an inactive Gecko session may briefly report about:blank. The fixture URL
+        // is stable and must not be reconstructed from that transient browser presentation state.
+        val target=fixturePages.getValue(tab.id)+"?command=$command&value=$value&disk=${!tab.vault}&id=$id"
         withContext(Dispatchers.Main){
             app.browser.select(tab)
-            tab.session.loadUri(tab.url.substringBefore('?')+"?command=$command&value=$value&disk=${!tab.vault}&id=$id")
+            tab.session.loadUri(target)
         }
         try { ready("page $command"){tab.title.startsWith(prefix+"{")} }
         catch(e:AssertionError){throw AssertionError("Fixture command=$command, private=${tab.vault}, loading=${tab.loading}, title=${tab.title}",e)}

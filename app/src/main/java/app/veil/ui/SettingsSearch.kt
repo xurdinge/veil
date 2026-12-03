@@ -60,7 +60,8 @@ internal fun settingsSearchCatalog(): List<SettingsSearchEntry> {
         entries(SettingsPage.PLAYER_GESTURES,R.string.player_gestures_enabled,R.string.player_swipe_seek,R.string.player_hold_speed,
             R.string.player_swipe_volume,R.string.player_swipe_brightness)+
         entries(SettingsPage.PRIVACY,R.string.ui_https_only,R.string.ui_safe_browsing,R.string.ui_encrypted_dns,R.string.ui_block_screenshots,R.string.ui_usage_guide)+
-        entries(SettingsPage.ADBLOCK,R.string.ui_block_ads_and_trackers,R.string.ui_filters_and_advanced_settings)+
+        entries(SettingsPage.ADBLOCK,R.string.ui_block_ads_and_trackers,R.string.ubo_overview,R.string.ubo_filter_lists,
+            R.string.ubo_custom_rules,R.string.ubo_trusted_sites,R.string.ubo_automatic_updates,R.string.ubo_advanced)+
         entries(SettingsPage.DATA,R.string.ui_keep_cookies,R.string.ui_clear_search_engine_cookies,R.string.ui_auto_clear_after_leaving,
             R.string.ui_delay,R.string.ui_clear_on_screen_off,R.string.ui_clear_all,R.string.backup_title,R.string.site_data_title)+
         entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_private,R.string.backup_credentials)+
