@@ -33,6 +33,7 @@ class ExportOperations(private val context: Context, private val store: Download
         val resolver = context.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         var result: Uri? = null
+        val sidecars = mutableListOf<Uri>()
         try {
             result = DocumentsContract.createDocument(resolver, parent, exporter.mime(task), exporter.filename(task)) ?: error("create")
             try { export(task, result) }
@@ -42,9 +43,28 @@ class ExportOperations(private val context: Context, private val store: Download
                 result = DocumentsContract.createDocument(resolver, parent, exporter.mime(task, true), exporter.filename(task, true)) ?: error("create")
                 export(task, result, true)
             }
+            if (task.audioExport == null && task.subtitles.isNotEmpty()) {
+                val actual = resolver.query(result,arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),null,null,null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: exporter.filename(task)
+                val base = actual.substringBeforeLast('.')
+                task.subtitles.forEachIndexed { index,subtitle ->
+                    val language = subtitle.language.filter { it.isLetterOrDigit() || it == '-' }.take(24)
+                    val name = base+(if (index == 0) "" else ".${language.ifBlank { "sub" }}-${index+1}")+".srt"
+                    val bytes = DecryptedInput(store,task,subtitle.parts).use { input ->
+                        val buffer = input.readBytes(); try { app.veil.subtitle.SubtitleText.srt(app.veil.subtitle.SubtitleText.parse(app.veil.subtitle.SubtitleText.decode(buffer))).toByteArray() }
+                        finally { buffer.fill(0) }
+                    }
+                    try {
+                        val uri = DocumentsContract.createDocument(resolver,parent,"application/x-subrip",name) ?: error("create subtitle")
+                        sidecars += uri
+                        resolver.openOutputStream(uri,"wt")!!.use { it.write(bytes) }
+                    } finally { bytes.fill(0) }
+                }
+            }
             result
         } catch (e: Throwable) {
-            withContext(NonCancellable) { result?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } } }
+            withContext(NonCancellable) { (sidecars+listOfNotNull(result)).forEach { runCatching { DocumentsContract.deleteDocument(resolver,it) } } }
             throw e
         }
     }

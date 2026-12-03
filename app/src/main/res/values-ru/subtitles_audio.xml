@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="subtitle_title">"Субтитры"</string>
+    <string name="subtitle_off">"Выключены"</string>
+    <string name="subtitle_bind_title">"Выберите видео"</string>
+    <string name="subtitle_bound">"Субтитры привязаны"</string>
+    <string name="subtitle_language_unknown">"Язык не указан"</string>
+    <string name="subtitle_font_size">"Размер субтитров"</string>
+    <string name="subtitle_background">"Фон субтитров"</string>
+    <string name="subtitle_background_none">"Без фона"</string>
+    <string name="subtitle_background_shadow">"Тень"</string>
+    <string name="subtitle_background_box">"Чёрный фон"</string>
+    <string name="subtitle_download_failed">"Не удалось загрузить субтитры"</string>
+    <string name="subtitle_invalid">"Не удалось прочитать субтитры"</string>
+    <string name="audio_export">"Экспорт аудио"</string>
+    <string name="audio_only">"Только аудио"</string>
+    <string name="audio_unavailable">"Аудиодорожка отсутствует"</string>
+    <string name="audio_webm_notice">"Opus и Vorbis экспортируются в WebM; преобразование в M4A недоступно."</string>
+</resources>

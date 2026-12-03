@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Veil helper",
-  "version": "2.26",
+  "version": "2.27",
   "experiment_apis": {
     "veilSiteData": {
       "schema": "site-data/schema.json",

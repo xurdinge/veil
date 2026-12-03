@@ -25,6 +25,7 @@ enum class DownloadCategory(@param:androidx.annotation.StringRes private val lab
             ResourceKind.VIDEO -> VIDEO
             ResourceKind.AUDIO -> AUDIO
             ResourceKind.IMAGE -> IMAGE
+            ResourceKind.SUBTITLE -> DOCUMENT
             ResourceKind.OTHER -> {
                 val type = mime.substringBefore(';').trim().lowercase(Locale.ROOT)
                 val extension = name.substringAfterLast('.',"").trim().lowercase(Locale.ROOT)

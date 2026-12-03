@@ -117,6 +117,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             prepare(); playWhenReady = true
         }
     }
+    val subtitleMenu = remember { mutableStateOf(false) }
     val rate = remember(player) { PreviewPlaybackRate(player) }
     val volume = remember(player) { PreviewVolume(player,app.prefs) }
     val brightness = remember(player) { PreviewBrightness(context) }
@@ -254,6 +255,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
             val videoWidth = minOf(maxWidth, maxHeight * aspect)
             AndroidView(factory = { TextureView(it).apply { player.setVideoTextureView(this) } }, modifier = Modifier.size(videoWidth, videoWidth / aspect),
                 onRelease = { player.clearVideoTextureView(it) })
+            PlayerSubtitles(app,player,task,request,session,subtitleMenu,Modifier.align(Alignment.BottomCenter).padding(bottom = if (controls && !mini) 100.dp else D.s4))
             if (!mini) Box(Modifier.matchParentSize().semantics {
                 contentDescription = tr(R.string.ui_video_display); stateDescription = PreviewPlaybackRate.label(rate.actual)
                 onClick(tr(R.string.ui_show_playback_controls)) { showControls(); true }
@@ -372,6 +374,7 @@ internal fun MediaPreview(app: AppState, name: String, task: DownloadTask? = nul
                     PlayerAction(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.ui_back), landscape, onClick = { close() })
                     Text(name, style = if (landscape) T.caption else T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = D.s2))
+                    PlayerAction(Icons.Rounded.ClosedCaption,tr(R.string.subtitle_title),landscape,onClick = { subtitleMenu.value = true; showControls() })
                     if (resource.kind == ResourceKind.VIDEO) Box {
                         PlayerAction(Icons.Rounded.PictureInPictureAlt,tr(R.string.ui_picture_in_picture),landscape,onClick = {
                             pipMenu = true; speedMenu = false; volumeMenu = false; showControls()

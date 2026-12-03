@@ -12,7 +12,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import java.net.URI
 
-enum class ResourceKind(@param:androidx.annotation.StringRes private val labelId: Int) { VIDEO(R.string.ui_video), AUDIO(R.string.ui_audio), IMAGE(R.string.ui_images), OTHER(R.string.ui_other) ;
+enum class ResourceKind(@param:androidx.annotation.StringRes private val labelId: Int) { VIDEO(R.string.ui_video), AUDIO(R.string.ui_audio), IMAGE(R.string.ui_images), SUBTITLE(R.string.subtitle_title), OTHER(R.string.ui_other) ;
     val label: String get() = tr(labelId)
 }
 
@@ -20,7 +20,7 @@ data class Resource(
     val url: String, val mime: String, val size: Long, val kind: ResourceKind,
     val headers: Map<String, String>, val page: String, val title: String, val vault: Boolean,
     val score: Int = 1, val originHeaders: Map<String,Map<String,String>> = emptyMap(), val audioUrl: String = "",
-    val inlineManifest: String = "",
+    val inlineManifest: String = "", val subtitles: List<app.veil.subtitle.SubtitleTrack> = emptyList(),
 ) {
     val defaultVisible get() = kind != ResourceKind.IMAGE || score > 0
     val playlist get() = mime.contains("mpegurl") || mime.contains("dash+xml") ||
@@ -155,7 +155,10 @@ class Sniffer(private val vault: Boolean) {
                                     val kind = runCatching { ResourceKind.valueOf(o.getString("kind")) }.getOrNull() ?: continue
                                     val resource = Resource(url, o.optString("mime"), o.optLong("size", -1), kind,
                                         headers, o.optString("page"), o.optString("title"), vault,o.optInt("score",1),byOrigin,inlineManifest = o.optString("manifest").takeUnless { it == "null" }.orEmpty())
-                                    if (existing < 0) resources += resource else resources[existing] = resource
+                                    val subtitles = o.optJSONArray("subtitles")?.let { a -> (0 until a.length()).map { app.veil.subtitle.SubtitleTrack.read(a.getJSONObject(it)) } }.orEmpty()+
+                                        if (kind == ResourceKind.SUBTITLE) listOf(app.veil.subtitle.SubtitleTrack(url,o.optString("language"),o.optString("label"),o.optString("mime"))) else emptyList()
+                                    val enriched = resource.copy(subtitles = (subtitles+if (existing >= 0) resources[existing].subtitles else emptyList()).distinctBy { it.id })
+                                    if (existing < 0) resources += enriched else resources[existing] = enriched
                                 }
                             }
                         }
@@ -169,6 +172,10 @@ class Sniffer(private val vault: Boolean) {
         }, "veilSniff")
     }
 
+    fun attachSubtitle(url: String,subtitle: app.veil.subtitle.SubtitleTrack) {
+        val index = resources.indexOfFirst { it.url == url }
+        if (index >= 0) resources[index] = resources[index].copy(subtitles = (resources[index].subtitles+subtitle).distinctBy { it.id })
+    }
     fun reject(url: String) { rejected += url; resources.removeAll { it.url == url } }
     fun clear() { resources.clear(); rejected.clear(); generation++ }
     fun close() { startReady = null; manualPage = null; recording = false; onCapture?.invoke(JSONObject().put("type","captureEnd")) { }; clear(); ports.toList().forEach { runCatching { it.disconnect() } }; ports.clear() }

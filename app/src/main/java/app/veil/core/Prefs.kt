@@ -48,6 +48,8 @@ class Prefs(context: Context) {
     var pipEnabled by bool("pip_enabled",true)
     var backgroundAudio by bool("background_audio",false)
     var playerGestures by bool("player_gestures",true)
+    var subtitleSize by int("subtitle_size",18)
+    var subtitleBackground by int("subtitle_background",1)
     var playerSwipeSeek by bool("player_swipe_seek",true)
     var playerHoldSpeed by bool("player_hold_speed",true)
     var playerSwipeVolume by bool("player_swipe_volume",true)
@@ -120,12 +122,13 @@ class Prefs(context: Context) {
         put("keep_cookies",cookieMode == CookieMode.ALL)
         put("cookie_mode",cookieMode.ordinal)
         DOWNLOAD_RULE_KEYS.forEach { put(it,slots.getValue(it).read()) }
+        SUBTITLE_KEYS.forEach { put(it,slots.getValue(it).read()) }
         if (includeSites) put("identity_sites",identitySites)
     }
 
     fun validateBackup(settings: org.json.JSONObject) {
         settings.keys().forEach { key ->
-            require(key in BACKUP_KEYS || key in DOWNLOAD_RULE_KEYS || key == "identity_sites" || key == "cookie_mode")
+            require(key in BACKUP_KEYS || key in DOWNLOAD_RULE_KEYS || key in SUBTITLE_KEYS || key == "identity_sites" || key == "cookie_mode")
             val current = slots.getValue(key).read(); val value = settings.get(key)
             require(when (current) { is Int -> value is Int; is Boolean -> value is Boolean; is String -> value is String && value.length <= 2*1024*1024; else -> false })
         }
@@ -133,6 +136,8 @@ class Prefs(context: Context) {
         if (settings.has("download_simultaneous")) require(settings.getInt("download_simultaneous") in 1..5)
         if (settings.has("download_connections")) require(settings.getInt("download_connections") in 1..8)
         if (settings.has("download_megabytes")) require(settings.getInt("download_megabytes") in listOf(0,1,2,5,10))
+        if (settings.has("subtitle_size")) require(settings.getInt("subtitle_size") in 12..32)
+        if (settings.has("subtitle_background")) require(settings.getInt("subtitle_background") in 0..2)
     }
 
     fun restoreSettings(settings: org.json.JSONObject) {
@@ -152,6 +157,7 @@ class Prefs(context: Context) {
     companion object {
         // Optional v1 backup fields, so backups made before download rules remain readable.
         val DOWNLOAD_RULE_KEYS = setOf("download_wifi_only","download_simultaneous","download_connections","download_megabytes")
+        val SUBTITLE_KEYS = setOf("subtitle_size","subtitle_background")
         val BACKUP_KEYS = setOf("theme","interface_style","glass_tint","eink","eink_binary","eink_contrast",
             "eink_reduced_motion","eink_paging","eink_refresh","reader_font_size","reader_line_height","reader_width",
             "reader_font","reader_justify","reader_palette","reader_images","reader_paging","page_zoom","tab_swipe",

@@ -241,3 +241,18 @@ sniffContext.veilSniffPolicy.setSettings(1,true);
 request(51,"automatic.mp4","video/mp4",10000);
 assert.equal(snapshot(otherOff).length,1,"enabling the default resumes automatic observation");
 console.log("Disabled-by-default, manual activation, reload and tab isolation checks passed.");
+
+sniffContext.veilSniffPolicy.setSettings(1,true);
+const captioned = connect(62);
+request(62,"captioned.mp4","video/mp4",1000);
+for (const [name,mime] of [["captions.vtt","text/vtt"],["captions.srt","application/x-subrip"],["captions.ass","text/x-ass"]]) {
+  request(62,name,mime,100);
+  assert.equal(snapshot(captioned).find(item => item.url.endsWith(name))?.kind,"SUBTITLE");
+}
+captioned.receive({type:"subtitles",items:[{url:"https://fixture.test/captions.vtt",video:"https://fixture.test/captioned.mp4",language:"en",label:"English"}]});
+flush();
+assert.equal(snapshot(captioned).find(item => item.kind === "VIDEO").subtitles[0].language,"en");
+assert.equal(snapshot(captioned).find(item => item.url.endsWith("captions.vtt")).language,"en");
+listeners.onCommitted({tabId:62,frameId:0,url:"https://fixture.test/next"}); flush();
+assert.equal(snapshot(captioned).length,0,"subtitle metadata belongs to the current page");
+console.log("Independent captions, document language metadata and navigation isolation passed.");

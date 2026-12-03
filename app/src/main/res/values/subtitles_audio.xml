@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="subtitle_title">"Subtitles"</string>
+    <string name="subtitle_off">"Off"</string>
+    <string name="subtitle_bind_title">"Choose a video"</string>
+    <string name="subtitle_bound">"Subtitles attached"</string>
+    <string name="subtitle_language_unknown">"Unspecified language"</string>
+    <string name="subtitle_font_size">"Subtitle size"</string>
+    <string name="subtitle_background">"Subtitle background"</string>
+    <string name="subtitle_background_none">"None"</string>
+    <string name="subtitle_background_shadow">"Shadow"</string>
+    <string name="subtitle_background_box">"Black background"</string>
+    <string name="subtitle_download_failed">"Couldn\'t download subtitles"</string>
+    <string name="subtitle_invalid">"Couldn\'t read subtitles"</string>
+    <string name="audio_export">"Export audio"</string>
+    <string name="audio_only">"Audio only"</string>
+    <string name="audio_unavailable">"No audio track"</string>
+    <string name="audio_webm_notice">"Opus and Vorbis are exported as WebM; they cannot be converted to M4A."</string>
+</resources>

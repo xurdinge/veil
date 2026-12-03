@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="subtitle_title">"字幕"</string>
+    <string name="subtitle_off">"关闭"</string>
+    <string name="subtitle_bind_title">"选择视频"</string>
+    <string name="subtitle_bound">"已关联字幕"</string>
+    <string name="subtitle_language_unknown">"未标注语言"</string>
+    <string name="subtitle_font_size">"字幕字号"</string>
+    <string name="subtitle_background">"字幕背景"</string>
+    <string name="subtitle_background_none">"无"</string>
+    <string name="subtitle_background_shadow">"阴影"</string>
+    <string name="subtitle_background_box">"黑底"</string>
+    <string name="subtitle_download_failed">"字幕下载失败"</string>
+    <string name="subtitle_invalid">"无法读取字幕"</string>
+    <string name="audio_export">"导出音频"</string>
+    <string name="audio_only">"仅音频"</string>
+    <string name="audio_unavailable">"没有音轨"</string>
+    <string name="audio_webm_notice">"Opus、Vorbis 将导出为 WebM，无法转为 M4A。"</string>
+</resources>

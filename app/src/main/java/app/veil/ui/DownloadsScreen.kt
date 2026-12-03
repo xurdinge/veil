@@ -58,6 +58,13 @@ fun DownloadsScreen(app: AppState) {
     var menu by remember { mutableStateOf<DownloadTask?>(null) }
     var rename by remember { mutableStateOf<DownloadTask?>(null) }
     var export by remember { mutableStateOf<List<DownloadTask>?>(null) }
+    var requestAudio by remember { mutableStateOf(false) }
+    val audioFormats = remember { mutableStateMapOf<String,AudioExportFormat?>() }
+    LaunchedEffect(menu?.id,export?.map { it.id }) {
+        (listOfNotNull(menu)+export.orEmpty()).filter { it.state == DownloadState.COMPLETE && it.resource.kind in listOf(ResourceKind.VIDEO,ResourceKind.AUDIO) && it.id !in audioFormats }.forEach { task ->
+            audioFormats[task.id] = withContext(Dispatchers.IO) { runCatching { AudioExport.inspect(app.downloads.store,task) }.getOrNull() }
+        }
+    }
     val date = remember { SimpleDateFormat("MM-dd", Locale.CHINA) }
     fun toggle(task: DownloadTask) { selected = if (task.id in selected) selected - task.id else selected + task.id }
     val glass = S.current.material.glass
@@ -124,7 +131,7 @@ fun DownloadsScreen(app: AppState) {
             items(completed, key = { it.id }) { task ->
                 Row(Modifier.padding(horizontal = D.s4, vertical = D.s1).fillMaxWidth().styleSurface(c.surface,elevation = 2.dp).combinedClickable(onClick = {
                         if (selecting) toggle(task)
-                        else if (task.resource.kind != ResourceKind.OTHER || (task.pdf && Build.VERSION.SDK_INT >= 30)) app.previewTask = task
+                        else if (task.resource.kind !in listOf(ResourceKind.OTHER,ResourceKind.SUBTITLE) || (task.pdf && Build.VERSION.SDK_INT >= 30)) app.previewTask = task
                         else app.openDownloadedFile?.invoke(task)
                     }, onLongClick = { menu = task }).padding(D.s4), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(D.s4)) {
@@ -144,6 +151,13 @@ fun DownloadsScreen(app: AppState) {
     menu?.let { task -> VeilSheet({ menu = null }) {
         if (task.state == DownloadState.COMPLETE && !task.media) ListRow(tr(R.string.ui_open),onClick = { menu = null; app.openDownloadedFile?.invoke(task) })
         if (task.state == DownloadState.COMPLETE) ListRow(tr(R.string.ui_export), onClick = { menu = null; export = listOf(task) })
+        if (task.state == DownloadState.COMPLETE && task.resource.kind == ResourceKind.VIDEO) {
+            val audio = audioFormats[task.id]
+            ListRow(tr(R.string.audio_export),titleColor = if (audio != null) c.text else c.textDim,
+                caption = if (task.id in audioFormats && audio == null) tr(R.string.audio_unavailable) else null,
+                onClick = if (audio != null) ({ menu = null; requestAudio = true; export = listOf(task) }) else null)
+        }
+        if (task.subtitleFailed) ListRow(tr(R.string.subtitle_download_failed),titleColor = c.danger)
         ListRow(tr(R.string.ui_rename), onClick = { menu = null; rename = task })
         ListRow(tr(R.string.ui_copy_source_url), onClick = { menu = null; copySensitive(context, task.resource.page.ifBlank { task.resource.url }); app.browser.host?.toast(tr(R.string.ui_copied)) })
         ListRow(tr(R.string.ui_delete), titleColor = c.danger, onClick = { menu = null; scope.launch { app.downloads.delete(task) } })
@@ -157,12 +171,20 @@ fun DownloadsScreen(app: AppState) {
     }
     export?.let { tasks ->
         var deleteAfter by remember(tasks) { mutableStateOf(false) }
-        VeilSheet({ export = null }) {
+        var onlyAudio by remember(tasks) { mutableStateOf(requestAudio) }
+        val canAudio = tasks.isNotEmpty() && tasks.all { audioFormats[it.id] != null }
+        VeilSheet({ export = null; requestAudio = false }) {
+            if (tasks.any { it.resource.kind == ResourceKind.VIDEO || it.resource.kind == ResourceKind.AUDIO }) {
+                SwitchRow(tr(R.string.audio_only),onlyAudio,enabled = canAudio) { onlyAudio = it }
+                if (onlyAudio && tasks.any { audioFormats[it.id]?.webm == true }) Text(tr(R.string.audio_webm_notice),style = T.caption,color = c.textDim,modifier = Modifier.padding(horizontal = D.s4))
+            }
             SwitchRow(tr(R.string.ui_delete_the_copy_in_veil_after_exporting), deleteAfter) { deleteAfter = it }
-            Button(enabled = tasks.isNotEmpty(),modifier = Modifier.fillMaxWidth().padding(D.s4).heightIn(min = D.touch),
+            Button(enabled = tasks.isNotEmpty() && (!onlyAudio || canAudio),modifier = Modifier.fillMaxWidth().padding(D.s4).heightIn(min = D.touch),
                 shape = RoundedCornerShape(S.card),onClick = {
-                    export = null
-                    if (tasks.isNotEmpty()) app.exportFiles?.invoke(tasks, deleteAfter)
+                    export = null; requestAudio = false
+                    if (tasks.isNotEmpty()) {
+                        if (onlyAudio) app.exportAudioFiles?.invoke(tasks,deleteAfter) else app.exportFiles?.invoke(tasks, deleteAfter)
+                    }
                 }) { Text(tr(R.string.ui_export),style = T.bodyStrong) }
         }
     }

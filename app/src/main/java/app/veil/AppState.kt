@@ -256,6 +256,7 @@ class AppState(context: Context) {
     val previewing get() = previewTask != null || previewResource != null
     fun closePreview() { previewTask = null; previewResource = null; previewMini = false }
     var exportFiles: ((List<DownloadTask>, Boolean) -> Unit)? = null
+    var exportAudioFiles: ((List<DownloadTask>, Boolean) -> Unit)? = null
     var cancelExports: (() -> Unit)? = null
 
     init {

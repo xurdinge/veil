@@ -49,6 +49,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     private var privateLoaded = false
     private var privateReady = CompletableDeferred<Unit>().apply { complete(Unit) }
     private val persistence = Mutex()
+    private val subtitleWrites = Mutex()
     var privateError by mutableStateOf("")
         private set
     var loading by mutableStateOf(true)
@@ -270,6 +271,15 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                                 if (incoming != null) copyExtents(task, incoming, 0, task.total) { recordParts(task, it, sorted = false) }
                                 else if (initialPlan != null || task.resource.playlist || task.resource.audioUrl.isNotEmpty()) {
                                     val first = initialPlan; initialPlan = null; downloadMedia(task,first)
+                                } else if (task.resource.kind == app.veil.browser.ResourceKind.SUBTITLE) {
+                                    val source = task.resource.subtitles.firstOrNull() ?: app.veil.subtitle.SubtitleTrack(task.resource.url,mime = task.resource.mime)
+                                    val bytes = app.veil.subtitle.SubtitleLoader(fetcher,planner).load(task.id,task.resource,source) { awaitNetwork(task) }
+                                    try {
+                                        task.name = safeName(task.name.substringBeforeLast('.')+".vtt")
+                                        store.removeBlobs(task.parts)
+                                        task.parts = emptyList(); task.received = 0; task.total = bytes.size.toLong()
+                                        copyExtents(task,bytes.inputStream(),0,bytes.size.toLong()) { recordParts(task,it,false) }
+                                    } finally { bytes.fill(0) }
                                 } else downloadFile(task)
                             }
                             break
@@ -282,6 +292,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                         }
                     }
                     if (task.authorized) {
+                        if (!task.capture) downloadSubtitles(task)
                         task.state = DownloadState.COMPLETE; task.headers = emptyMap(); task.speed = 0
                         task.total = task.received
                         persist()
@@ -387,6 +398,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                 val variant = plan.choose(task.selection)
                 withContext(Dispatchers.Main) {
                     task.selection = variant.id
+                    task.subtitleSources = (task.subtitleSources+variant.subtitles).distinctBy { it.id }
                     task.state = if (plan.live) DownloadState.RECORDING else DownloadState.RUNNING
                     task.total = if (!plan.live && variant.bitrate > 0 && plan.durationUs > 0) variant.bitrate.toLong() * plan.durationUs / 8_000_000 else -1
                     if (variant.height > 0 && task.tracks.isEmpty()) task.name = safeName(mediaName(resource, variant.height))
@@ -443,6 +455,57 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         } finally { keyCache.values.forEach { it.fill(0) } }
     }
 
+    private suspend fun downloadSubtitles(task: DownloadTask) {
+        task.subtitleFailed = false
+        for (source in task.subtitleSources) {
+            if (task.subtitles.any { it.id == source.id }) continue
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    app.veil.subtitle.SubtitleLoader(fetcher,planner).load(task.id,task.resource.copy(headers = task.headers),source) { awaitNetwork(task) }
+                }
+                try { saveSubtitle(task,source,bytes) } finally { bytes.fill(0) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { task.subtitleFailed = true }
+        }
+    }
+    suspend fun attachSubtitle(task: DownloadTask,source: app.veil.subtitle.SubtitleTrack,resource: Resource = task.resource) {
+        check(task.authorized && task.state == DownloadState.COMPLETE && !task.capture)
+        val owner = "subtitle:${UUID.randomUUID()}"
+        try {
+            val bytes = withContext(Dispatchers.IO) { app.veil.subtitle.SubtitleLoader(fetcher,planner).load(owner,resource,source) }
+            try { saveSubtitle(task,source,bytes) } finally { bytes.fill(0) }
+        } finally { withContext(NonCancellable+Dispatchers.IO) { fetcher.cancel(owner) } }
+    }
+    private suspend fun saveSubtitle(task: DownloadTask,source: app.veil.subtitle.SubtitleTrack,bytes: ByteArray): Unit = subtitleWrites.withLock {
+        check(task.authorized && (!task.vault || vault.opened != null))
+        if (task.subtitles.any { it.id == source.id }) return
+        var pending: DownloadStore.Pending? = null
+        var extent: Extent? = null
+        try {
+            extent = withContext(Dispatchers.IO) {
+                checkSpace(bytes.size.toLong())
+                val write = store.begin(task).also { pending = it }
+                try { bandwidth.acquire(bytes.size); write.writer.write(bytes); store.commit(write,0) } finally { write.writer.close() }
+            }
+            withContext(Dispatchers.Main) {
+                check(task.authorized && (!task.vault || vault.opened != null))
+                task.subtitles = task.subtitles+app.veil.subtitle.SavedSubtitle(source.id,source.language,source.label,listOf(extent))
+                task.received = task.allParts.sumOf { it.length }
+                if (task.state == DownloadState.COMPLETE) task.total = task.received
+                persist(); changed()
+            }
+        } catch (e: Throwable) {
+            withContext(NonCancellable+Dispatchers.Main) {
+                task.subtitles = task.subtitles.filterNot { it.id == source.id }
+                runCatching { persist() }
+            }
+            withContext(NonCancellable+Dispatchers.IO) {
+                extent?.let { store.removeBlobs(listOf(it)) }
+                pending?.let { runCatching { it.writer.close() }; store.blob(it.id).delete() }
+            }
+            throw e
+        }
+    }
     private suspend fun saveMediaSegment(task: DownloadTask, trackId: String, segment: RemoteSegment, keys: MutableMap<String, ByteArray>, positions: Map<String, Int>? = null) {
         val resource = task.resource.copy(headers = task.headers)
         val response = fetcher.get(task.id, segment.url, MediaPlanner.scopedHeaders(resource, segment.url),

@@ -36,7 +36,8 @@ class EncryptedSource(private val store: DownloadStore, private val task: Downlo
             else -> null
         }
         if (memory == null) {
-            val parts = if (path == "/file") task.parts else {
+            val parts = if (path.startsWith("/sub/")) task.subtitles.first { it.id == path.substringAfter("/sub/").substringBefore('.') }.parts
+            else if (path == "/file") task.parts else {
                 val tokens = path.trim('/').split('/')
                 require(tokens.size == 4 && tokens[0] == "t" && tokens[2] == "s")
                 task.tracks[tokens[1].toInt()].segments[tokens[3].substringBefore('.').toInt()].parts

@@ -18,10 +18,10 @@ import java.net.URI
 
 data class RemoteSegment(val id: String, val url: String, val offset: Long = 0, val length: Long = -1,
     val durationUs: Long = 0, val init: RemoteSegment? = null, val discontinuity: Boolean = false,
-    val keyUrl: String? = null, val iv: ByteArray? = null)
+    val keyUrl: String? = null, val iv: ByteArray? = null,val startUs: Long = 0,val periodStartUs: Long = 0)
 data class RemoteTrack(val id: String, val mime: String, val codecs: String = "", val playlist: String? = null,
     val segments: List<RemoteSegment> = emptyList())
-data class MediaVariant(val id: String, val height: Int, val bitrate: Int, val tracks: List<RemoteTrack>) {
+data class MediaVariant(val id: String, val height: Int, val bitrate: Int, val tracks: List<RemoteTrack>,val subtitles: List<app.veil.subtitle.SubtitleTrack> = emptyList()) {
     val label get() = if (height > 0) "${height}p" else tr(R.string.ui_original_quality)
 }
 data class MediaPlan(val variants: List<MediaVariant>, val live: Boolean, val durationUs: Long, val reloadMs: Long = 3000) {
@@ -69,7 +69,10 @@ class MediaPlanner(private val fetcher: Fetcher) {
                 val audio = playlist.audios.filter { it.groupId == v.audioGroupId && it.url != null }
                     .maxByOrNull { (if (it.format.selectionFlags and C.SELECTION_FLAG_DEFAULT != 0) 1_000_000 else 0) + it.format.bitrate }
                 val tracks = listOf(video) + listOfNotNull(audio?.let { a -> RemoteTrack("a", "audio/aac", a.format.codecs.orEmpty(), a.url.toString()) })
-                MediaVariant(v.url.toString(), v.format.height, v.format.bitrate.coerceAtLeast(0), tracks)
+                val subtitles = playlist.subtitles.filter { it.groupId == v.subtitleGroupId && it.url != null }.map { s ->
+                    app.veil.subtitle.SubtitleTrack(s.url.toString(),s.format.language.orEmpty(),s.name,"text/vtt",playlist = true)
+                }
+                MediaVariant(v.url.toString(), v.format.height, v.format.bitrate.coerceAtLeast(0), tracks,subtitles)
             }
             return MediaPlan(variants, false, 0)
         }
@@ -79,7 +82,7 @@ class MediaPlanner(private val fetcher: Fetcher) {
             val key = s.fullSegmentEncryptionKeyUri?.let { URI(url).resolve(it).toString() }
             val iv = s.encryptionIV?.let(::iv)
             return RemoteSegment(id, URI(url).resolve(s.url).toString(), s.byteRangeOffset, s.byteRangeLength,
-                s.durationUs, null, disc, key, iv)
+                s.durationUs, null, disc, key, iv,startUs = s.relativeStartTimeUs)
         }
         var previous = p.discontinuitySequence
         val segments = p.segments.filterNot { it.hasGapTag }.mapIndexed { i, s ->
@@ -95,6 +98,7 @@ class MediaPlanner(private val fetcher: Fetcher) {
             first?.init != null || path.endsWith(".mp4", true) || path.endsWith(".m4s", true) -> "video/mp4"
             path.endsWith(".aac", true) -> "audio/aac"
             path.endsWith(".mp3", true) -> "audio/mpeg"
+            path.endsWith(".vtt", true) -> "text/vtt"
             else -> "video/mp2t"
         }
         return MediaPlan(listOf(MediaVariant(url, 0, 0, listOf(RemoteTrack("v", mime, segments = segments)))),
@@ -110,6 +114,18 @@ class MediaPlanner(private val fetcher: Fetcher) {
         val videos = first.adaptationSets.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { it.representations }
         val audios = first.adaptationSets.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { it.representations }
         val choices = videos.ifEmpty { audios }
+        val subtitles = first.adaptationSets.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { it.representations }.map { choice ->
+            val segments = (0 until manifest.periodCount).flatMap { i ->
+                val period = manifest.getPeriod(i)
+                val selected = period.adaptationSets.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { it.representations }
+                    .firstOrNull { it.format.language == choice.format.language && it.format.sampleMimeType == choice.format.sampleMimeType } ?: return@flatMap emptyList()
+                val offset = (period.startMs-first.startMs)*1000
+                dashSegments(selected,manifest.getPeriodDurationUs(i),manifest.dynamic,"${period.id ?: period.startMs}",i > 0)
+                    .map { it.copy(startUs = it.startUs+offset,periodStartUs = offset) }
+            }
+            app.veil.subtitle.SubtitleTrack(segments.firstOrNull()?.url ?: choice.baseUrls.first().url,
+                choice.format.language.orEmpty(),choice.format.label.orEmpty(),choice.format.sampleMimeType ?: "text/vtt",segments = segments)
+        }
         val variants = choices.map { choice ->
             val videoSegments = mutableListOf<RemoteSegment>()
             val audioSegments = mutableListOf<RemoteSegment>()
@@ -132,7 +148,7 @@ class MediaPlanner(private val fetcher: Fetcher) {
             }
             val tracks = listOf(RemoteTrack("v", if (videos.isEmpty()) "audio/mp4" else "video/mp4", choice.format.codecs.orEmpty(), segments = videoSegments)) +
                 if (audioSegments.isEmpty()) emptyList() else listOf(RemoteTrack("a", "audio/mp4", audioCodecs, segments = audioSegments))
-            MediaVariant(choice.format.id ?: choice.format.height.toString(), choice.format.height, choice.format.bitrate.coerceAtLeast(0), tracks)
+            MediaVariant(choice.format.id ?: choice.format.height.toString(), choice.format.height, choice.format.bitrate.coerceAtLeast(0), tracks,subtitles)
         }
         return MediaPlan(variants, manifest.dynamic, if (manifest.durationMs > 0) manifest.durationMs * 1000 else 0,
             manifest.minUpdatePeriodMs.coerceIn(1000, 5000))
@@ -159,7 +175,7 @@ class MediaPlanner(private val fetcher: Fetcher) {
             val containedInit = initialization != null && initialization.url == target && ranged.start == 0L &&
                 (ranged.length < 0 || ranged.length >= initialization.offset + initialization.length)
             RemoteSegment("dash:$period:${r.format.id}:$number", target, ranged.start, ranged.length,
-                index.getDurationUs(number, duration), if (containedInit) null else initialization, discontinuity && n == 0L)
+                index.getDurationUs(number, duration), if (containedInit) null else initialization, discontinuity && n == 0L,startUs = index.getTimeUs(number))
         }
     }
 

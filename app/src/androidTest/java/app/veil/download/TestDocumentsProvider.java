@@ -16,6 +16,7 @@ import java.util.UUID;
 
 /** A test-only SAF protocol destination, running without the target APK's dependencies. */
 public class TestDocumentsProvider extends ContentProvider {
+    private final java.util.Map<String, String> displayNames = new java.util.concurrent.ConcurrentHashMap<>();
     private File file(String id) {
         UUID.fromString(id);
         File root = new File(getContext().getCacheDir(), "documents");
@@ -27,7 +28,7 @@ public class TestDocumentsProvider extends ContentProvider {
         for (String column : result.getColumnNames()) {
             Object value = null;
             if (column.equals(Document.COLUMN_DOCUMENT_ID)) value = id;
-            if (column.equals(Document.COLUMN_DISPLAY_NAME)) value = id.equals("root") ? "Test exports" : id;
+            if (column.equals(Document.COLUMN_DISPLAY_NAME)) value = id.equals("root") ? "Test exports" : displayNames.getOrDefault(id, id);
             if (column.equals(Document.COLUMN_SIZE)) value = id.equals("root") ? 0L : file(id).length();
             row.add(value);
         }
@@ -68,6 +69,7 @@ public class TestDocumentsProvider extends ContentProvider {
         if (method.equals("android:createDocument")) {
             if (!id.equals("root")) throw new IllegalArgumentException();
             String created = UUID.randomUUID().toString();
+            displayNames.put(created, extras.getString(Document.COLUMN_DISPLAY_NAME, created));
             try { file(created).createNewFile(); } catch (IOException e) { throw new IllegalStateException(e); }
             result.putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, created));
         } else if (method.equals("android:deleteDocument")) file(id).delete();

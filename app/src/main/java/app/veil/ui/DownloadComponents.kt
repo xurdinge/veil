@@ -37,6 +37,7 @@ fun resourceIcon(kind: ResourceKind): ImageVector = when (kind) {
     ResourceKind.VIDEO -> Icons.Rounded.PlayArrow
     ResourceKind.AUDIO -> Icons.Rounded.VolumeUp
     ResourceKind.IMAGE -> Icons.Rounded.Image
+    ResourceKind.SUBTITLE -> Icons.Rounded.ClosedCaption
     ResourceKind.OTHER -> Icons.Rounded.Description
 }
 

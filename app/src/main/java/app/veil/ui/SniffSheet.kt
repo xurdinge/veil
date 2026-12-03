@@ -37,6 +37,7 @@ import app.veil.browser.Resource
 import app.veil.browser.ResourceKind
 import app.veil.core.SniffDepth
 import app.veil.download.*
+import app.veil.subtitle.SubtitleTrack
 import app.veil.ui.theme.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
@@ -56,6 +57,7 @@ fun SniffSheet(app: AppState) {
     val rejected = remember(tab, tab?.sniffer?.generation) { mutableStateMapOf<String, Boolean>() }
     var inspection by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf<Resource?>(null) }
+    var binding by remember { mutableStateOf<Resource?>(null) }
     var bulk by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val thumbnails = remember(tab, tab?.sniffer?.generation) { ResourceThumbnails(app.downloads.fetcher, app.downloads.planner) }
@@ -139,10 +141,11 @@ fun SniffSheet(app: AppState) {
                     if (plan?.live == true) tr(R.string.ui_live) else plan?.durationUs?.takeIf { it > 0 }?.let { mediaTime(it / 1000) }, fileSize(resource.size).ifEmpty { null })
                     .filterNotNull().joinToString(" · ")
                 val action = { if (resource.playlist) choosing = resource else start(resource) }
-                val canPreview = resource.kind != ResourceKind.OTHER || (android.os.Build.VERSION.SDK_INT >= 30 &&
+                val canPreview = resource.kind !in listOf(ResourceKind.OTHER,ResourceKind.SUBTITLE) || (android.os.Build.VERSION.SDK_INT >= 30 &&
                     (resource.mime.equals("application/pdf", true) || resource.name.endsWith(".pdf", true)))
                 val preview = {
-                    if (existing?.state == DownloadState.COMPLETE && canPreview) app.previewTask = existing
+                    if (resource.kind == ResourceKind.SUBTITLE) binding = resource
+                    else if (existing?.state == DownloadState.COMPLETE && canPreview) app.previewTask = existing
                     else if (canPreview) app.previewResource = ResourcePreview(resource.copy(headers = resource.headers.toMap()), plan?.choose("")?.height ?: 0)
                     else action()
                 }
@@ -150,6 +153,14 @@ fun SniffSheet(app: AppState) {
                     leading = { SniffThumbnail(thumbnails, resource) }, onClick = preview,
                     trailing = { IconBtn(if (existing != null && existing.state != DownloadState.FAILED) Icons.Rounded.Check else Icons.Rounded.Download,
                         tr(R.string.ui_download_action), onClick = action, tint = if (existing != null) c.accent else c.text) })
+                if (resource.kind == ResourceKind.VIDEO) {
+                    val subtitles = (resource.subtitles+plan?.choose("")?.subtitles.orEmpty()).distinctBy { it.id }
+                    subtitles.forEach { subtitle ->
+                        ListRow(subtitle.label.ifBlank { tr(R.string.subtitle_title) },caption = subtitle.language.ifBlank { tr(R.string.subtitle_language_unknown) },
+                            leading = { Icon(Icons.Rounded.ClosedCaption,null,tint = c.textDim) },
+                            modifier = Modifier.padding(start = D.s6),onClick = {})
+                    }
+                }
             }
             if (hiddenImages > 0 && (filter == null || filter == ResourceKind.IMAGE)) item {
                 SwitchRow(tr(R.string.ui_show_small_images_and_icons ,(hiddenImages).toString()),showSmall) { showSmall = it }
@@ -173,6 +184,22 @@ fun SniffSheet(app: AppState) {
         }) { Text(tr(R.string.ui_download_all ,(visible.size).toString()), style = T.bodyStrong) }
         }
     }
+    binding?.let { subtitle -> VeilSheet({ binding = null }) {
+        Text(tr(R.string.subtitle_bind_title),style = T.title,color = c.text,modifier = Modifier.padding(D.s4))
+        val videos = resources.filter { it.kind == ResourceKind.VIDEO }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = window*.5f)) {
+            items(videos,key = { it.url }) { video -> ListRow(video.title.ifBlank { video.name },caption = video.name,onClick = {
+                binding = null
+                val source = subtitle.subtitles.firstOrNull() ?: SubtitleTrack(subtitle.url,label = subtitle.name,mime = subtitle.mime)
+                tab?.sniffer?.attachSubtitle(video.url,source)
+                app.downloads.find(video)?.takeIf { it.state == DownloadState.COMPLETE }?.let { task -> scope.launch {
+                    try { app.downloads.attachSubtitle(task,source,subtitle); app.browser.host?.toast(tr(R.string.subtitle_bound)) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { app.browser.host?.toast(tr(R.string.subtitle_download_failed)) }
+                } }
+            }) }
+        }
+    } }
     choosing?.let { resource ->
         val plan = plans[resource.url]
         var selected by remember(resource, plan) { mutableStateOf(plan?.choose("")?.id.orEmpty()) }

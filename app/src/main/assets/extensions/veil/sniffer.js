@@ -81,8 +81,9 @@
   };
   function classify(url, mime, size) {
     const path = new URL(url).pathname.toLowerCase();
+    if (/^(text\/vtt|application\/x-subrip|text\/x-(?:ssa|ass)|application\/x-(?:ssa|ass))/.test(mime) || /\.(vtt|srt|ass|ssa)$/.test(path)) return "SUBTITLE";
     if (/^(text\/(html|css)|application\/(xhtml\+xml|json|javascript|x-javascript)|font\/)/.test(mime)) return null;
-    if (/\.(ts|m4s|cmfv|cmfa|vtt|key)$/.test(path) || mime.includes("mp2t")) return null;
+    if (/\.(ts|m4s|cmfv|cmfa|key)$/.test(path) || mime.includes("mp2t")) return null;
     if (/mpegurl|dash\+xml/.test(mime) || /\.(m3u8|mpd)$/.test(path)) return "VIDEO";
     if (mime.startsWith("video/") || /\.(mp4|webm|mkv|flv|mov)$/.test(path)) return "VIDEO";
     if (mime.startsWith("audio/") || /\.(mp3|m4a|aac|flac|ogg)$/.test(path)) return "AUDIO";
@@ -95,7 +96,8 @@
     if (!p || !p.enabled || !r.success || r.blocked || !r.kind || r.generation !== p.generation || (p.drm && ["VIDEO", "AUDIO"].includes(r.kind)) || (p.items.size >= 500 && !p.items.has(r.url))) return;
     const previous = p.items.get(r.url);
     const score = r.kind === "IMAGE" ? (r.score ?? previous?.score ?? (r.size >= 10240 ? 1 : 0)) : 1;
-    const item = { url:r.url, headers:r.headers, mime:r.mime, size:r.size, kind:r.kind, page:p.url, title:p.title, score, ...(r.manifest ? {manifest:r.manifest} : {}) };
+    const item = { url:r.url, headers:r.headers, mime:r.mime, size:r.size, kind:r.kind, page:p.url, title:p.title, score, ...(r.manifest ? {manifest:r.manifest} : {}),
+      subtitles:r.subtitles || previous?.subtitles || [],language:r.language || previous?.language || "",label:r.label || previous?.label || "" };
     p.items.set(r.url, item);
     if (!dirty.has(r.tab)) dirty.set(r.tab, new Map());
     dirty.get(r.tab).set(r.url, item); update(r.tab);
@@ -198,6 +200,21 @@
         port.postMessage({type:"configured",enabled:p.enabled,page:p.url || msg.page,depth:p.depth});
       }
       if (!p.enabled) return;
+      if (msg.type === "subtitles" && Array.isArray(msg.items)) {
+        for (const entry of msg.items.slice(0,100)) try {
+          const url = new URL(entry.url);
+          if (!["http:","https:"].includes(url.protocol)) continue;
+          const language = String(entry.language || "").slice(0,64), label = String(entry.label || "").slice(0,256);
+          const old = p.items.get(url.href);
+          publish({tab:id,generation:p.generation,success:true,kind:"SUBTITLE",url:url.href,mime:old?.mime || "text/vtt",size:old?.size ?? -1,
+            headers:old?.headers || p.origins[url.origin] || {},language,label});
+          const video = p.items.get(entry.video);
+          if (video?.kind === "VIDEO") {
+            const subtitles = [...(video.subtitles || []).filter(item => item.url !== url.href),{url:url.href,language,label,mime:old?.mime || "text/vtt"}];
+            publish({...video,tab:id,generation:p.generation,success:true,subtitles});
+          }
+        } catch (_) {}
+      }
       if (msg.type === "title" && port.sender.frameId === 0) p.title = String(msg.title || "").slice(0, 1024);
       if (msg.type === "manifest" && p.depth === 2 && typeof msg.text === "string" && msg.text.length <= 1048576 && !p.drm) {
         const text = msg.text.trimStart();

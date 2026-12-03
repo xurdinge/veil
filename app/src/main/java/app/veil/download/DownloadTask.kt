@@ -28,6 +28,11 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     var validator: String = ""
     var selection: String = ""
     var tracks: List<SavedTrack> = emptyList()
+    var subtitles by mutableStateOf<List<app.veil.subtitle.SavedSubtitle>>(emptyList())
+    var subtitleSources: List<app.veil.subtitle.SubtitleTrack> = if (resource.kind == ResourceKind.SUBTITLE) emptyList() else resource.subtitles
+    var subtitleFailed by mutableStateOf(false)
+    /** A picker reservation's output mode; never persisted into a download record. */
+    var audioExport: AudioExportFormat? = null
     var parts: List<Extent> = emptyList()
     var wrappedKey: ByteArray? = null
     @Volatile var authorized = true
@@ -42,7 +47,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     val media get() = tracks.isNotEmpty()
     val pdf get() = resource.mime.equals("application/pdf", true) || name.endsWith(".pdf", true)
     val progress get() = if (total > 0) (received.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val allParts get() = parts + tracks.flatMap { t -> t.segments.flatMap { it.parts } }
+    val allParts get() = parts + tracks.flatMap { t -> t.segments.flatMap { it.parts } } + subtitles.flatMap { it.parts }
 
     fun toJson(wrapped: String): JSONObject = JSONObject().put("id", id).put("k", wrapped).put("a", added)
         .put("n", name).put("s", state.name).put("u", resource.url).put("p", resource.page).put("t", resource.title)
@@ -50,6 +55,9 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
         .put("sel", selection).put("e", error).put("h", JSONObject(headers)).put("audio",resource.audioUrl).put("live",liveRecording)
         .put("manifest",if (state == DownloadState.COMPLETE) "" else resource.inlineManifest)
         .put("origins",if (state == DownloadState.COMPLETE) JSONObject() else JSONObject(resource.originHeaders)).put("parts", partsJson(parts))
+        .put("subtitles",JSONArray().apply { subtitles.forEach { put(it.json()) } })
+        .put("subtitleSources",JSONArray().apply { subtitleSources.filter { source -> subtitles.none { it.id == source.id } }.forEach { put(it.json()) } })
+        .put("subtitleFailed",subtitleFailed)
         .put("tracks", JSONArray().apply { tracks.forEach { t -> put(JSONObject().put("id", t.id).put("mime", t.mime).put("codecs", t.codecs)
             .put("segments", JSONArray().apply { t.segments.forEach { s -> put(JSONObject().put("id", s.id).put("parts", partsJson(s.parts))
                 .put("duration", s.durationUs).put("init", s.init).put("disc", s.discontinuity)) } })) } })
@@ -61,7 +69,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
             val h = o.optJSONObject("h") ?: JSONObject()
             val headers = h.keys().asSequence().associateWith { h.getString(it) }
             val r = Resource(o.getString("u"), o.getString("m"), o.optLong("total", -1), ResourceKind.valueOf(o.getString("kind")),
-                headers, o.optString("p"), o.optString("t"), vault,originHeaders = o.optJSONObject("origins")?.let { origins -> origins.keys().asSequence().associateWith { key ->
+                headers, o.optString("p"), o.optString("t"), vault,subtitles = o.optJSONArray("subtitleSources")?.let { list -> (0 until list.length()).map { app.veil.subtitle.SubtitleTrack.read(list.getJSONObject(it)) } }.orEmpty(),originHeaders = o.optJSONObject("origins")?.let { origins -> origins.keys().asSequence().associateWith { key ->
                     val h = origins.getJSONObject(key); h.keys().asSequence().associateWith { h.getString(it) }
                 } }.orEmpty(),audioUrl = o.optString("audio"),inlineManifest = o.optString("manifest"))
             return DownloadTask(o.getString("id"), vault, key, o.getLong("a"), r).apply {
@@ -73,6 +81,8 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
                 tracks = (0 until ts.length()).map { i -> val t = ts.getJSONObject(i); val ss = t.getJSONArray("segments")
                     SavedTrack(t.getString("id"), t.getString("mime"), t.optString("codecs"), (0 until ss.length()).map { j -> val s = ss.getJSONObject(j)
                         SavedSegment(s.getString("id"), partsFrom(s.getJSONArray("parts")), s.optLong("duration"), s.optString("init").takeIf { it.isNotEmpty() && it != "null" }, s.optBoolean("disc")) }) }
+                subtitles = o.optJSONArray("subtitles")?.let { list -> (0 until list.length()).map { app.veil.subtitle.SavedSubtitle.read(list.getJSONObject(it)) } }.orEmpty()
+                subtitleFailed = o.optBoolean("subtitleFailed")
                 received = allParts.sumOf { it.length }
                 if (state == DownloadState.COMPLETE) this.headers = emptyMap()
             }

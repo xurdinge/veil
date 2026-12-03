@@ -69,11 +69,22 @@
     removed.forEach(url => imageScores.delete(url));
     for (const item of changed) imageScores.set(item.url,item.score);
     if (changed.length || removed.length) sendPage({type:"images",items:changed,removed});
+    const subtitles = [];
+    for (const video of document.querySelectorAll("video,audio")) for (const track of video.querySelectorAll("track[src]")) {
+      if (!["subtitles","captions"].includes(track.kind)) continue;
+      try {
+        const url = new URL(track.src,document.baseURI);
+        if (!["http:","https:"].includes(url.protocol)) continue;
+        subtitles.push({url:url.href,language:track.srclang || "",label:track.label || "",video:video.currentSrc || video.src || ""});
+      } catch (_) {}
+      if (subtitles.length >= 100) break;
+    }
+    if (subtitles.length) sendPage({type:"subtitles",items:subtitles});
   }
   function scheduleScan() { clearTimeout(scanTimer); if (sniffEnabled) scanTimer = setTimeout(scanImages,500); }
   document.addEventListener("load",event => { if (event.target?.tagName === "IMG") scheduleScan(); },true);
   document.addEventListener("DOMContentLoaded",() => {
-    scanImages(); new MutationObserver(scheduleScan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["src","srcset","data-src","data-original","class","style"]});
+    scanImages(); new MutationObserver(scheduleScan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["src","srcset","data-src","data-original","class","style","srclang","label","kind"]});
   },{once:true});
   document.addEventListener("encrypted", () => sendPage({ type: "drm" }), true);
   document.addEventListener("DOMContentLoaded", () => sendPage({ type: "title", title: document.title }), { once: true });

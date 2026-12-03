@@ -35,7 +35,7 @@ internal object TsMuxer {
         track.mime == "video/mp2t" && track.segments.isNotEmpty() && track.segments.none { it.init != null || it.discontinuity || it.id.startsWith("init:") }
     } == true
 
-    suspend fun write(store: DownloadStore, task: DownloadTask, fd: FileDescriptor, progress: (Float) -> Unit = {}) {
+    suspend fun write(store: DownloadStore, task: DownloadTask, fd: FileDescriptor,audioOnly: Boolean = false, progress: (Float) -> Unit = {}) {
         val muxer = MediaMuxer(fd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val tracks = linkedMapOf<Int, Output>()
         val waiting = ArrayDeque<Sample>()
@@ -86,6 +86,7 @@ internal object TsMuxer {
         extractor.init(object : ExtractorOutput {
             override fun track(id: Int, type: Int): TrackOutput {
                 if (type != C.TRACK_TYPE_VIDEO && type != C.TRACK_TYPE_AUDIO) return DiscardingTrackOutput()
+                if (audioOnly && type != C.TRACK_TYPE_AUDIO) return DiscardingTrackOutput()
                 return tracks.getOrPut(id) { Output({ start() }, { track, bytes, offset, size, time, flags -> sample(track, bytes, offset, size, time, flags) }) }
             }
             override fun endTracks() { endedTracks = true; start() }

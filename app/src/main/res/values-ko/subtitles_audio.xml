@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="subtitle_title">"자막"</string>
+    <string name="subtitle_off">"끄기"</string>
+    <string name="subtitle_bind_title">"동영상 선택"</string>
+    <string name="subtitle_bound">"자막이 연결되었습니다"</string>
+    <string name="subtitle_language_unknown">"언어 미지정"</string>
+    <string name="subtitle_font_size">"자막 크기"</string>
+    <string name="subtitle_background">"자막 배경"</string>
+    <string name="subtitle_background_none">"없음"</string>
+    <string name="subtitle_background_shadow">"그림자"</string>
+    <string name="subtitle_background_box">"검은 배경"</string>
+    <string name="subtitle_download_failed">"자막을 다운로드할 수 없습니다"</string>
+    <string name="subtitle_invalid">"자막을 읽을 수 없습니다"</string>
+    <string name="audio_export">"오디오 내보내기"</string>
+    <string name="audio_only">"오디오만"</string>
+    <string name="audio_unavailable">"오디오 트랙 없음"</string>
+    <string name="audio_webm_notice">"Opus와 Vorbis는 WebM으로 내보내며 M4A로 변환할 수 없습니다."</string>
+</resources>

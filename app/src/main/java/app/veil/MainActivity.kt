@@ -50,6 +50,8 @@ import app.veil.download.OpenDownloads
 import app.veil.download.DownloadService
 import app.veil.download.Exporter
 import app.veil.download.OriginalExportRequired
+import app.veil.download.AudioExport
+import app.veil.download.DownloadFailure
 import kotlinx.coroutines.*
 
 // Source compatibility for callers; the original component name now belongs to the default alias.
@@ -177,16 +179,8 @@ class BrowserActivity : ComponentActivity(), Host {
                 }
             } finally { app.pickingExportFolder = false; folderMutex.unlock() }
         }
-        app.exportFiles = export@{ tasks, remove ->
-            if (exportTickets.isNotEmpty()) { toast(tr(R.string.ui_exporting)); return@export }
-            releaseExports()
-            exportTickets = tasks.map { exporter.reserve(it) }
-            deleteAfterExport = remove
-            exportOriginal = false
-            val defaultFolder = app.prefs.exportFolder.takeIf { it.isNotBlank() }?.let(Uri::parse)
-            if (defaultFolder != null && !app.prefs.askExportLocation) exportMany(defaultFolder)
-            else if (exportTickets.size == 1) launchSaveExport() else if (exportTickets.isNotEmpty()) exportFolder.launch(defaultFolder)
-        }
+        app.exportFiles = { tasks,remove -> beginExport(tasks,remove,false) }
+        app.exportAudioFiles = { tasks,remove -> beginExport(tasks,remove,true) }
         app.cancelExports = { exportJob?.cancel(); releaseExports() }
         app.openDownloadedFile = { task ->
             try {
@@ -337,7 +331,7 @@ class BrowserActivity : ComponentActivity(), Host {
                 app.browser.host = null
                 app.enterPictureInPicture = null
                 app.chooseDefaultBrowser = null
-                app.exportFiles = null; app.cancelExports = null
+                app.exportFiles = null; app.exportAudioFiles = null; app.cancelExports = null
                 app.openDownloadedFile = null; app.openingDownload = false; app.downloads.openings.clear()
                 app.pickExportFolder = null
             }
@@ -409,6 +403,26 @@ class BrowserActivity : ComponentActivity(), Host {
         }
     }
 
+    private fun beginExport(tasks: List<DownloadTask>,remove: Boolean,audio: Boolean) {
+        if (exportTickets.isNotEmpty()) { toast(tr(R.string.ui_exporting)); return }
+        exportTickets = tasks.map { exporter.reserve(it) }
+        deleteAfterExport = remove; exportOriginal = false
+        val choose = {
+            val defaultFolder = app.prefs.exportFolder.takeIf { it.isNotBlank() }?.let(Uri::parse)
+            if (defaultFolder != null && !app.prefs.askExportLocation) exportMany(defaultFolder)
+            else if (exportTickets.size == 1 && (audio || exportTickets.single().subtitles.isEmpty())) launchSaveExport()
+            else if (exportTickets.isNotEmpty()) exportFolder.launch(defaultFolder)
+        }
+        if (!audio) { choose(); return }
+        app.scope.launch {
+            try {
+                for (ticket in exportTickets) ticket.audioExport = withContext(Dispatchers.IO) { AudioExport.inspect(app.downloads.store,ticket) }
+                    ?: throw DownloadFailure(tr(R.string.audio_unavailable))
+                choose()
+            } catch (e: CancellationException) { releaseExports(); throw e }
+            catch (_: Exception) { releaseExports(); toast(tr(R.string.ui_could_not_export_this_media)) }
+        }
+    }
     private fun launchSaveExport() {
         val task = exportTickets.firstOrNull() ?: return
         saveExport.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)

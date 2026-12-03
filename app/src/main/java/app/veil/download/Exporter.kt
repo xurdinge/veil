@@ -23,6 +23,8 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
         return DownloadTask(task.id, task.vault, task.key.copyOf(), task.added, task.resource.copy(headers = emptyMap())).apply {
             name = task.name; state = DownloadState.COMPLETE; total = task.total; received = task.received
             headers = emptyMap(); tracks = task.tracks; parts = task.parts
+            subtitles = task.subtitles
+            audioExport = task.audioExport
         }
     }
 
@@ -42,7 +44,8 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
 
     private suspend fun exportContent(task: DownloadTask, uri: Uri, original: Boolean, progress: (Float) -> Unit) {
         check(task.authorized)
-        if (!task.media || original) {
+        if (task.audioExport?.extension == "mp3") { exportMp3(task,uri,progress); return }
+        if ((!task.media && task.audioExport == null) || original) {
             val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw DownloadFailure(tr(R.string.ui_could_not_write_file))
             out.use { output ->
                 val parts = if (task.media) task.tracks.first().segments.filterNot { it.id.startsWith("init:") }.flatMap { it.parts } else task.parts
@@ -61,7 +64,7 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
         }
         var scratch: EncryptedScratch? = null
         val headers = SavedTsHeaders(store, task)
-        val tracks = task.tracks
+        val tracks = mediaTracks(task)
         var descriptor = runCatching { context.contentResolver.openFileDescriptor(uri, "rwt") }.getOrNull()
         val seekable = descriptor?.let { runCatching { Os.lseek(it.fileDescriptor, 0, OsConstants.SEEK_SET) }.isSuccess } == true
         if (!seekable) {
@@ -74,10 +77,10 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
         var consumed = 0L
         val mediaBytes = task.allParts.sumOf { it.length }.coerceAtLeast(1)
         try { descriptor!!.use { pfd ->
-            if (TsMuxer.supports(task)) {
-                TsMuxer.write(store, task, pfd.fileDescriptor) { progress(it * muxFraction) }
+            if (TsMuxer.supports(task) && (task.audioExport == null || task.audioExport?.extension == "m4a")) {
+                TsMuxer.write(store, task, pfd.fileDescriptor,audioOnly = task.audioExport != null) { progress(it * muxFraction) }
             } else {
-            val muxer = MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val muxer = MediaMuxer(pfd.fileDescriptor, task.audioExport?.container ?: MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val outputs = mutableMapOf<String, Int>()
             val formats = mutableMapOf<Int, MediaFormat>()
             val audioOutputs = mutableSetOf<Int>()
@@ -91,6 +94,7 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
                         for (i in 0 until extractor.trackCount) {
                             val format = extractor.getTrackFormat(i)
                             val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                            if (task.audioExport != null && !mime.startsWith("audio/")) continue
                             if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue
                             if (track.id == "v" && task.tracks.any { it.id == "a" } && mime.startsWith("audio/")) continue
                             if (mime == "audio/mpeg") throw OriginalExportRequired()
@@ -214,13 +218,50 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
         }
     }
 
+    private fun mediaTracks(task: DownloadTask) = task.tracks.ifEmpty {
+        listOf(SavedTrack("v",task.resource.mime,segments = listOf(SavedSegment("full",task.parts))))
+    }
+    private suspend fun exportMp3(task: DownloadTask,uri: Uri,progress: (Float) -> Unit) {
+        val output = context.contentResolver.openOutputStream(uri,"wt") ?: throw DownloadFailure(tr(R.string.ui_could_not_write_file))
+        output.use { out ->
+            // Preserve an existing MP3 byte for byte, including its metadata.
+            if (!task.media && task.resource.mime.substringBefore(';') == "audio/mpeg") {
+                DecryptedInput(store,task).use { input ->
+                    val buffer = ByteArray(65536); var written = 0L
+                    try { while (true) { currentCoroutineContext().ensureActive(); val n = input.read(buffer); if (n < 0) break
+                        out.write(buffer,0,n); written += n; progress(written.toFloat()/task.received.coerceAtLeast(1)) } }
+                    finally { buffer.fill(0) }
+                }
+            } else {
+                val headers = SavedTsHeaders(store,task)
+                val buffer = ByteBuffer.allocate(4*1024*1024)
+                var written = 0L; var found = false
+                for (track in mediaTracks(task).filter { it.id != "v" || task.tracks.none { it.id == "a" } })
+                    for (segment in track.segments.filterNot { it.id.startsWith("init:") }) withExtractor(task,track,segment,headers) { extractor ->
+                        val index = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == "audio/mpeg" }
+                            ?: return@withExtractor
+                        found = true; extractor.selectTrack(index)
+                        while (true) {
+                            currentCoroutineContext().ensureActive(); buffer.clear(); val n = extractor.readSampleData(buffer,0); if (n < 0) break
+                            out.write(buffer.array(),0,n); written += n; progress((written.toFloat()/task.received.coerceAtLeast(1)).coerceAtMost(.99f)); extractor.advance()
+                        }
+                    }
+                buffer.array().fill(0)
+                if (!found) throw DownloadFailure(tr(R.string.audio_unavailable))
+            }
+        }
+    }
+
     fun mime(task: DownloadTask, original: Boolean = false): String = when {
+        task.audioExport != null -> task.audioExport!!.mime
+        task.resource.kind == app.veil.browser.ResourceKind.SUBTITLE -> "text/vtt"
         task.media -> if (original) "video/mp2t" else "video/mp4"
         task.resource.mime.isNotBlank() -> task.resource.mime
         else -> "application/octet-stream"
     }
-    fun filename(task: DownloadTask, original: Boolean = false): String = if (original && task.media) task.name.substringBeforeLast('.') + ".ts" else task.name
-    fun canExportOriginal(task: DownloadTask) = task.tracks.size == 1 && task.tracks.first().mime == "video/mp2t" && task.tracks.first().segments.none { it.init != null }
+    fun filename(task: DownloadTask, original: Boolean = false): String = if (task.audioExport != null) task.name.substringBeforeLast('.')+"."+task.audioExport!!.extension
+        else if (original && task.media) task.name.substringBeforeLast('.') + ".ts" else task.name
+    fun canExportOriginal(task: DownloadTask) = task.audioExport == null && task.tracks.size == 1 && task.tracks.first().mime == "video/mp2t" && task.tracks.first().segments.none { it.init != null }
     private fun compatible(a: MediaFormat, b: MediaFormat): Boolean {
         if (a.getString(MediaFormat.KEY_MIME) != b.getString(MediaFormat.KEY_MIME)) return false
         for (key in listOf(MediaFormat.KEY_WIDTH, MediaFormat.KEY_HEIGHT, MediaFormat.KEY_SAMPLE_RATE, MediaFormat.KEY_CHANNEL_COUNT)) {
