@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cookies_keep_all">"すべて保持"</string>
+    <string name="cookies_keep_selected">"選択したサイトのみ保持"</string>
+    <string name="cookies_keep_none">"保持しない"</string>
+    <string name="cookies_stay_signed_in">"ログインを保持"</string>
+    <string name="cookies_first_selected_title">"現在のログインを保持"</string>
+    <string name="cookies_first_selected_body">"ログアウトを防ぐため、現在Cookieがあるすべてのサイトを一覧に追加しますか？"</string>
+    <string name="cookies_add_existing">"すべて追加"</string>
+    <string name="cookies_use_current">"現在の一覧のみ使用"</string>
+    <string name="site_data_title">"サイトデータ"</string>
+    <string name="site_data_empty">"サイトデータはありません"</string>
+    <string name="site_data_load_failed">"サイトデータを読み込めません"</string>
+    <string name="site_data_clear_failed">"サイトデータを削除できません。再試行してください。"</string>
+</resources>

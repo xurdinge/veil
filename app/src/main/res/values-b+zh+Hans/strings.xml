@@ -492,7 +492,7 @@
     <string name="privacy_media_title">"媒体、加密与导出"</string>
     <string name="privacy_media_body">"扫码和图片识别在本机进行，不保留相机画面和扫码历史。应用内下载在设备上加密保存，资源预览始终防截屏。导出后是普通明文文件，不再受应用清除控制。自定义图标只保留你选择并裁切后的图片。桌面快捷方式和导出文件可能在清除应用数据后继续存在。 使用其他应用打开下载文件时，该应用会临时获得所选文件的读取权限，并可能保留自己的副本。"</string>
     <string name="privacy_clear_title">"清除与保留"</string>
-    <string name="privacy_clear_body">"启动时清除缓存、HTTP 登录凭据和网站权限。Cookie 保留及搜索引擎 Cookie 清除遵循你的设置，部分 Yandex 搜索偏好会保留。一键清除销毁下载密钥与文件，删除记住的网站标识规则；为保留过滤设置，不会抹除全部网站的 localStorage。它不重置应用偏好，也不删除导出副本。Android 或其他应用可能保留剪贴板和系统管理的数据。"</string>
+    <string name="privacy_clear_body">"启动时清理缓存、HTTP 登录凭据和网站权限。Cookie 可选择全部保留、只保留选中的网站或全不保留。只保留选中网站时，普通 Cookie 仍写入磁盘，在启动、退出和离开后自动清除时清理名单外的网站及其存储。搜索设置 Cookie 例外规则不变。一键清除也会清理名单内的网站数据，但保留扩展规则和应用设置。已导出的文件不会删除。Android 或其他应用可能保留剪贴板和系统管理的数据。"</string>
     <string name="privacy_choices_title">"你的选择与第三方"</string>
     <string name="privacy_choices_body">"你可以在 Android 设置中调整权限，关闭自动检查，清除应用数据或卸载。网站及所选服务商会收到 IP 地址及完成所请求服务所需的信息，适用各自的隐私政策。隔离、加密和清除不等于匿名网络。本文档可离线阅读，修订随应用更新提供。"</string>
 </resources>

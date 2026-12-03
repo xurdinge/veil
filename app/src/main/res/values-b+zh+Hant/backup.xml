@@ -33,7 +33,7 @@
     <string name="login_sites_title">"保留登入的網站"</string>
     <string name="login_sites_hint">"關閉儲存 Cookie 後，這些網站仍保留 Cookie。清單本身不包含登入憑證。"</string>
     <string name="login_site_address">"網站位址"</string>
-    <string name="login_site_invalid">"請輸入有效的網站位址，最多保留 500 個網站。"</string>
+    <string name="login_site_invalid">"請輸入有效的網站位址，最多保留 5000 個網站。"</string>
     <string name="login_site_remove">"移除 %1$s"</string>
     <string name="privacy_backup_title">"加密備份"</string>
     <string name="privacy_backup_body">"僅在你主動操作時建立備份，使用備份密碼加密後寫入所選位置。備份包含收藏與設定，可選包含記住的網站識別資訊、已解鎖的私密收藏和保留登入網站的登入 Cookie。其他 Cookie 和瀏覽紀錄不包含在內。還原登入 Cookie 後可能直接登入帳號；忘記備份密碼將無法還原。"</string>

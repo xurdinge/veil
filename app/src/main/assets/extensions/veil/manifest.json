@@ -1,7 +1,13 @@
 {
   "manifest_version": 2,
   "name": "Veil helper",
-  "version": "2.24",
+  "version": "2.25",
+  "experiment_apis": {
+    "veilSiteData": {
+      "schema": "site-data/schema.json",
+      "parent": { "scopes": ["addon_parent"], "paths": [["veilSiteData"]], "script": "site-data/api.js" }
+    }
+  },
   "description": "Cookie housekeeping and extra ad rules for Veil. Talks only to the Veil app.",
   "browser_specific_settings": {
     "gecko": {

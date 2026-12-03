@@ -30,7 +30,7 @@ enum class SettingsPage(@param:androidx.annotation.StringRes val titleId: Int) {
     INTERACTION(R.string.settings_interaction), READING(R.string.settings_reading), MEDIA(R.string.settings_media),
     PRIVACY(R.string.ui_privacy_and_security), DATA(R.string.settings_data), DOWNLOAD(R.string.settings_downloads), ABOUT(R.string.ui_about), TRANSLATION(R.string.ui_page_translation), SHORTCUTS(R.string.ui_quick_search), SNIFF(R.string.ui_sniffer), ICONS(R.string.ui_app_icon), UPDATE(R.string.update_title)
     , EINK(R.string.eink_settings), UPDATE_MIRRORS(R.string.update_mirrors), PLAYER_GESTURES(R.string.player_gestures),
-    TERMS(R.string.legal_terms), PRIVACY_POLICY(R.string.legal_privacy), BACKUP(R.string.backup_title), LOGIN_SITES(R.string.login_sites_title);
+    TERMS(R.string.legal_terms), PRIVACY_POLICY(R.string.legal_privacy), BACKUP(R.string.backup_title), SITE_DATA(R.string.site_data_title);
     val title: String get() = tr(titleId)
     val parent: SettingsPage? get() = when (this) {
         ADBLOCK -> PRIVACY
@@ -42,7 +42,7 @@ enum class SettingsPage(@param:androidx.annotation.StringRes val titleId: Int) {
         UPDATE_MIRRORS -> UPDATE
         PLAYER_GESTURES -> MEDIA
         TERMS, PRIVACY_POLICY -> ABOUT
-        BACKUP, LOGIN_SITES -> DATA
+        BACKUP, SITE_DATA -> DATA
         else -> null
     }
 }
@@ -134,8 +134,8 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     SettingsPage.SNIFF -> SniffSettings(app)
                     SettingsPage.ICONS -> AppIconSettings(app)
                     SettingsPage.DATA -> Group {
-                        SwitchRow(tr(R.string.ui_keep_cookies),p.keepCookies) { p.keepCookies = it; if (!it) Engine.clearLeftovers(cookies = true); app.browser.host?.toast(tr(R.string.ui_applies_to_new_tabs)) }
-                        ValueRow(tr(R.string.login_sites_title),LoginSites.read(p.loginSites).size.toString()) { app.openSettings(SettingsPage.LOGIN_SITES) }
+                        CookieSettings(app)
+                        ValueRow(tr(R.string.site_data_title),"") { app.openSettings(SettingsPage.SITE_DATA) }
                         ValueRow(tr(R.string.backup_title),"") { app.openSettings(SettingsPage.BACKUP) }
                         SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
                         SwitchRow(tr(R.string.ui_auto_clear_after_leaving),p.autoClear) { p.autoClear = it; app.downloads.onChanged?.invoke(); if (!it && app.downloads.activeCount > 0) requestDownloadNotifications(app) }
@@ -144,7 +144,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                         ListRow(tr(R.string.ui_clear_all),titleColor = c.danger,onClick = { app.panic(); app.browser.host?.toast(tr(R.string.ui_cleared)) })
                     }
                     SettingsPage.BACKUP -> BackupSettings(app,active)
-                    SettingsPage.LOGIN_SITES -> LoginSitesSettings(app)
+                    SettingsPage.SITE_DATA -> SiteDataSettings(app,active)
                     SettingsPage.DOWNLOAD -> {
                         Group { ValueRow(tr(R.string.ui_sniffer),if (p.sniffEnabled) SniffDepth.from(p.sniffDepth).label else tr(R.string.ui_enable_manually)) { app.openSettings(SettingsPage.SNIFF) } }
                         Group(tr(R.string.ui_export)) {

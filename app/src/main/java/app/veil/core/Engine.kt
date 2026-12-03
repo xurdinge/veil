@@ -26,6 +26,7 @@ object Engine {
     private lateinit var appContext: Context
     private const val TAG = "VeilEngine"
     private var retentionPrefs: Prefs? = null
+    private var siteClearing = GeckoResult.fromValue<Void>(null)
     const val UBO_ID = "uBlock0@raymondhill.net"
     private const val UBO_URI = "resource://android/assets/extensions/ublock/"
 
@@ -52,7 +53,8 @@ object Engine {
         if (isReady) return
         retentionPrefs = prefs
         appContext = context.applicationContext
-        Thread { PublicSuffix.load(appContext) }.start()
+        // Cleanup must never interpret a public suffix as a whole website while the list loads.
+        PublicSuffix.load(appContext)
         val settings = GeckoRuntimeSettings.Builder()
             .contentBlocking(contentBlocking(prefs))
             .preferredColorScheme(colorScheme(prefs.theme))
@@ -84,7 +86,7 @@ object Engine {
         applyHardeningPrefs()
         applyAppearance(prefs)
         if (prefs.translationMode > 0) enableTranslationDetection()
-        clearLeftovers(cookies = !prefs.keepCookies)
+        clearLeftovers(cookies = prefs.cookieMode != CookieMode.ALL)
         installHelper()
         updateSniffDepth(prefs)
         if (!prefs.adblock) toHelper(JSONObject().put("cmd", "adblock").put("on", false)) { }
@@ -185,14 +187,32 @@ object Engine {
         val flags = StorageController.ClearFlags.ALL_CACHES or
             StorageController.ClearFlags.AUTH_SESSIONS or
             StorageController.ClearFlags.PERMISSIONS
-        // DOM_STORAGES is left alone: clearing it also wipes uBO's storage and stalls page loads.
+        // The helper clears website storage by ordinary principal, preserving extension storage.
         runtime.storageController.clearData(flags)
         // Cookies go through the helper so search settings cookies survive.
         if (cookies) {
-            toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin)) {
-                runtime.storageController.clearData(StorageController.ClearFlags.COOKIES)
-            }
+            val result = GeckoResult<Void>(); siteClearing = result
+            toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin),reply = { reply ->
+                if (reply.optBoolean("ok")) result.complete(null)
+                else result.completeExceptionally(IllegalStateException("Site clearing failed"))
+            },fallback = { result.completeExceptionally(IllegalStateException("Site helper unavailable")) })
         }
+    }
+
+    /** A new request cannot re-create data while a startup/panic cleanup is still running. */
+    fun afterSiteClearing(ready: () -> Unit,failed: () -> Unit) { siteClearing.accept({ ready() }, { failed() }) }
+
+    /** The helper processes commands serially, so this barrier also waits for search cleanup. */
+    suspend fun awaitSiteClearing() { cookieCommand(JSONObject().put("cmd","retention")) }
+
+    data class SiteData(val sites: List<String>,val cookieSites: List<String>)
+    suspend fun siteData(): SiteData {
+        val reply = cookieCommand(JSONObject().put("cmd","siteData"))
+        fun sites(key: String): List<String> {
+            val array = reply.getJSONArray(key)
+            return (0 until array.length()).mapNotNull { LoginSites.normalize(array.getString(it)) }.distinct().sorted()
+        }
+        return SiteData(sites("sites"),sites("cookieSites"))
     }
 
     /**
@@ -201,17 +221,9 @@ object Engine {
      */
     fun clearSearchCookies(prefs: Prefs) {
         val domains = Search.cookieDomains(prefs)
-        val retained = LoginSites.read(prefs.loginSites).toSet()
-        domains.filter { it !in retained }.forEach {
-            runtime.storageController.clearDataFromBaseDomain(it, StorageController.ClearFlags.DOM_STORAGES)
-        }
         // Cookies go through the helper extension: GeckoView itself can only drop all of a site's
         // cookies, which would also erase the engine's own settings (e.g. Yandex's family filter).
-        toHelper(JSONObject().put("cmd", "clearSearch").put("domains", JSONArray(domains))) {
-            domains.filter { it !in retained }.forEach {
-                runtime.storageController.clearDataFromBaseDomain(it, StorageController.ClearFlags.COOKIES)
-            }
-        }
+        toHelper(JSONObject().put("cmd", "clearSearch").put("domains", JSONArray(domains))) { Log.e(TAG,"Search data helper unavailable") }
     }
 
     /** A new private tab: copy the saved settings cookies into the in-memory jar. */
@@ -331,7 +343,9 @@ object Engine {
         val keep = JSONObject()
         Search.SETTINGS_COOKIES.forEach { (d, names) -> keep.put(d, JSONArray(names)) }
         val id = nextHelperId++
-        msg.put("id", id).put("keep", keep).put("keepSites",JSONArray(retentionPrefs?.let { LoginSites.read(it.loginSites) } ?: emptyList<String>()))
+        msg.put("id", id).put("keep", keep).put("keepSites",JSONArray(retentionPrefs?.let {
+            if (it.cookieMode == CookieMode.NONE) emptyList() else LoginSites.read(it.loginSites)
+        } ?: emptyList<String>()))
         helperPending[id] = HelperCommand(msg,fallback,complete,reply)
         helperPort?.postMessage(msg)
     }

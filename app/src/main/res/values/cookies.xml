@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cookies_keep_all">"Keep all"</string>
+    <string name="cookies_keep_selected">"Keep selected websites only"</string>
+    <string name="cookies_keep_none">"Keep none"</string>
+    <string name="cookies_stay_signed_in">"Stay signed in"</string>
+    <string name="cookies_first_selected_title">"Keep existing logins"</string>
+    <string name="cookies_first_selected_body">"Add all websites that currently have cookies to your list to avoid signing out of them?"</string>
+    <string name="cookies_add_existing">"Add all"</string>
+    <string name="cookies_use_current">"Use current list only"</string>
+    <string name="site_data_title">"Website data"</string>
+    <string name="site_data_empty">"No website data"</string>
+    <string name="site_data_load_failed">"Could not load website data"</string>
+    <string name="site_data_clear_failed">"Could not clear website data. Please try again."</string>
+</resources>

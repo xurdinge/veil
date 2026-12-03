@@ -62,8 +62,9 @@ internal fun settingsSearchCatalog(): List<SettingsSearchEntry> {
         entries(SettingsPage.PRIVACY,R.string.ui_https_only,R.string.ui_safe_browsing,R.string.ui_encrypted_dns,R.string.ui_block_screenshots,R.string.ui_usage_guide)+
         entries(SettingsPage.ADBLOCK,R.string.ui_block_ads_and_trackers,R.string.ui_filters_and_advanced_settings)+
         entries(SettingsPage.DATA,R.string.ui_keep_cookies,R.string.ui_clear_search_engine_cookies,R.string.ui_auto_clear_after_leaving,
-            R.string.ui_delay,R.string.ui_clear_on_screen_off,R.string.ui_clear_all,R.string.backup_title,R.string.login_sites_title)+
+            R.string.ui_delay,R.string.ui_clear_on_screen_off,R.string.ui_clear_all,R.string.backup_title,R.string.site_data_title)+
         entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_private,R.string.backup_credentials)+
+        listOf(SettingsSearchEntry(R.string.cookies_stay_signed_in,SettingsPage.SITE_DATA,false))+
         entries(SettingsPage.SNIFF,R.string.ui_enable_sniffing_by_default,R.string.sniff_floating_button,R.string.ui_sniffing_depth)+
         entries(SettingsPage.DOWNLOAD,R.string.ui_export_location,R.string.ui_ask_where_to_export_each_time,R.string.ui_auto_export,
             R.string.ui_reset_export_location,R.string.ui_open_downloads)+

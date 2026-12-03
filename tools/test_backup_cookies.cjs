@@ -7,6 +7,7 @@ const pending = new Map();
 const port = { onMessage: { addListener: fn => { listener = fn; } },
   postMessage: reply => { pending.get(reply.id)(reply); pending.delete(reply.id); } };
 const browser = {
+  veilSiteData: { clearExcept: async () => ({cleared:0}) },
   runtime: { connectNative: () => port }, webRequest: { onBeforeRequest: { addListener() {} } },
   cookies: {
     onChanged: { addListener() {} },
@@ -27,7 +28,8 @@ const send = (cmd,more={}) => new Promise(resolve => {
   cookies = [cookie('yandex.ru','my','settings'),cookie('yandex.ru','session','excluded'),
     cookie('example.com','login','ordinary'),cookie('other.example','login','unlisted'),
     cookie('example.com','login','private',{storeId:'firefox-private'}),
-    cookie('example.com','login','partitioned',{partitionKey:{topLevelSite:'https://other.example'}})];
+    cookie('example.com','login','partitioned',{partitionKey:{topLevelSite:'https://other.example'}}),
+    cookie('tracker.example','login','thirdparty-kept',{partitionKey:{topLevelSite:'https://example.com'}})];
   assert.deepEqual(Array.from((await send('backupCookies',{includeLogin:false})).cookies,c=>c.value),['settings']);
   assert.deepEqual(Array.from((await send('backupCookies',{includeLogin:true})).cookies,c=>c.value),['settings','ordinary']);
   await send('seedPrivate');
@@ -37,6 +39,7 @@ const send = (cmd,more={}) => new Promise(resolve => {
   assert.equal(cookies.length,before);
   await send('clearAll',{preserveLogin:true});
   assert.ok(cookies.some(c=>c.value==='ordinary')); assert.ok(!cookies.some(c=>c.value==='unlisted'));
+  assert.ok(cookies.some(c=>c.value==='thirdparty-kept')); assert.ok(!cookies.some(c=>c.value==='partitioned'));
   await send('clearAll',{preserveLogin:false});
   assert.ok(!cookies.some(c=>c.storeId==='firefox-default' && c.value==='ordinary'));
   assert.ok(cookies.some(c=>c.storeId==='firefox-private' && c.value==='private'));

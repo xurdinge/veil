@@ -33,7 +33,7 @@
     <string name="login_sites_title">"로그인을 유지할 사이트"</string>
     <string name="login_sites_hint">"쿠키 저장을 꺼도 이 사이트의 쿠키는 유지됩니다. 목록 자체에는 인증 정보가 없습니다."</string>
     <string name="login_site_address">"사이트 주소"</string>
-    <string name="login_site_invalid">"올바른 사이트 주소를 입력하세요(최대 500개)."</string>
+    <string name="login_site_invalid">"올바른 사이트 주소를 입력하세요(최대 5000개)."</string>
     <string name="login_site_remove">"%1$s 삭제"</string>
     <string name="privacy_backup_title">"암호화된 백업"</string>
     <string name="privacy_backup_body">"직접 요청한 경우에만 백업을 만들며, 선택한 위치에 쓰기 전에 백업 비밀번호로 암호화합니다. 북마크와 설정이 포함되고, 저장된 사이트 식별 정보, 잠금 해제된 비공개 북마크와 로그인 유지 사이트의 인증 쿠키는 선택 사항입니다. 그 밖의 쿠키와 방문 기록은 포함하지 않습니다. 인증 쿠키를 복원하면 로그인될 수 있으며, 잊어버린 백업 비밀번호는 복구할 수 없습니다."</string>

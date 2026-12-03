@@ -33,7 +33,7 @@
     <string name="login_sites_title">"Retain login for websites"</string>
     <string name="login_sites_hint">"These websites keep their cookies even when Keep cookies is off. The list itself contains no login credentials."</string>
     <string name="login_site_address">"Website address"</string>
-    <string name="login_site_invalid">"Enter a valid website address (up to 500 sites)."</string>
+    <string name="login_site_invalid">"Enter a valid website address (up to 5000 sites)."</string>
     <string name="login_site_remove">"Remove %1$s"</string>
     <string name="privacy_backup_title">"Encrypted backups"</string>
     <string name="privacy_backup_body">"Backups are created only when you choose them and are encrypted with your backup password before being written to the selected location. They include bookmarks and settings, with optional remembered website identities, unlocked private bookmarks and login cookies from retained-login websites. Other cookies and browsing records are excluded. Restored login cookies may sign you in; a forgotten backup password cannot be recovered."</string>

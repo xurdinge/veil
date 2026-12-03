@@ -19,6 +19,7 @@ import app.veil.AppState
 import app.veil.R
 import app.veil.browser.Tab
 import app.veil.core.tr
+import app.veil.core.LoginSites
 import app.veil.ui.theme.*
 
 @Composable
@@ -45,6 +46,12 @@ internal fun SiteInfoSheet(app: AppState, tab: Tab) {
                 }
             }
             Group {
+                if (!tab.vault) LoginSites.normalize(tab.url)?.let { site ->
+                    SwitchRow(tr(R.string.cookies_stay_signed_in),site in LoginSites.read(app.prefs.loginSites)) { keep ->
+                        try { LoginSites.set(app.prefs,site,keep) }
+                        catch (_: IllegalArgumentException) { b.host?.toast(tr(R.string.login_site_invalid)) }
+                    }
+                }
                 SwitchRow(tr(R.string.ui_javascript), !tab.jsDisabled) { b.toggleTabJs(tab) }
                 SwitchRow(tr(R.string.ui_allow_audible_autoplay), tab.allowAudibleAutoplay) { b.toggleTabAutoplay(tab) }
                 ValueRow(tr(R.string.ui_user_agent), tab.identity.label) { app.identityTab = tab }

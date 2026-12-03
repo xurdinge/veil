@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cookies_keep_all">"全部保留"</string>
+    <string name="cookies_keep_selected">"只保留選取的網站"</string>
+    <string name="cookies_keep_none">"全部不保留"</string>
+    <string name="cookies_stay_signed_in">"保持登入"</string>
+    <string name="cookies_first_selected_title">"保留現有登入"</string>
+    <string name="cookies_first_selected_body">"將目前已有 Cookie 的網站全部加入清單，避免這些網站登出？"</string>
+    <string name="cookies_add_existing">"全部加入"</string>
+    <string name="cookies_use_current">"僅使用現有清單"</string>
+    <string name="site_data_title">"網站資料"</string>
+    <string name="site_data_empty">"暫無網站資料"</string>
+    <string name="site_data_load_failed">"無法載入網站資料"</string>
+    <string name="site_data_clear_failed">"無法清除網站資料，請重試。"</string>
+</resources>

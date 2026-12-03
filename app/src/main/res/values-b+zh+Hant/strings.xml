@@ -492,7 +492,7 @@
     <string name="privacy_media_title">"媒體、加密與匯出"</string>
     <string name="privacy_media_body">"掃碼與圖片辨識在本機進行，不保留相機畫面或掃碼紀錄。應用程式內下載在裝置上加密儲存，資源預覽一律禁止擷取畫面。匯出後的檔案為一般明文檔，不受應用程式清除控制。自訂圖示只保留所選並裁切的圖片。桌面捷徑與匯出檔案可能在清除應用程式資料後繼續存在。 使用其他應用程式開啟下載檔案時，該應用程式會暫時取得所選檔案的讀取權限，並可能保留自己的副本。"</string>
     <string name="privacy_clear_title">"清除與保留"</string>
-    <string name="privacy_clear_body">"啟動時清除快取、HTTP 登入憑證及網站權限。Cookie 保留與搜尋引擎 Cookie 清除依設定執行，部分 Yandex 搜尋偏好會保留。一鍵清除會銷毀下載金鑰和檔案，刪除記住的網站標識規則；為保留過濾設定，不會抹除所有網站的 localStorage。它不重設應用程式偏好，也不刪除匯出副本。Android 或其他應用程式可能保留剪貼簿與系統管理的資料。"</string>
+    <string name="privacy_clear_body">"啟動時清理快取、HTTP 登入憑證和網站權限。Cookie 可選擇全部保留、只保留選取的網站或全部不保留。只保留選取網站時，一般 Cookie 仍寫入磁碟，在啟動、結束和離開後自動清除時清理清單外的網站及其儲存資料。搜尋設定 Cookie 的例外規則不變。一鍵清除也會清理清單內的網站資料，但保留擴充套件規則和應用程式設定。已匯出的檔案不會刪除。Android 或其他應用程式可能保留剪貼簿和系統管理的資料。"</string>
     <string name="privacy_choices_title">"你的選擇與第三方"</string>
     <string name="privacy_choices_body">"你可以在 Android 設定中調整權限，停用自動檢查，清除應用程式資料或解除安裝。網站及所選服務商會收到 IP 位址及完成所請求服務所需的資訊，適用各自的隱私權政策。隔離、加密與清除不等於匿名網路。本文件可離線閱讀，修訂隨應用程式更新提供。"</string>
 </resources>

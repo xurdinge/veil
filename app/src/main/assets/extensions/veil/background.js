@@ -15,6 +15,13 @@ function inSites(c, sites) {
   const host = c.domain.replace(/^\./, "");
   return unpartitioned(c) && sites.some(d => host === d || host.endsWith("." + d));
 }
+function retainedBySite(c,sites) {
+  let host = c.domain.replace(/^\./, "");
+  if (c.partitionKey?.topLevelSite) {
+    try { host = new URL(c.partitionKey.topLevelSite).hostname; } catch (_) { return false; }
+  } else if (c.firstPartyDomain) host = c.firstPartyDomain;
+  return sites.some(d => host === d || host.endsWith("." + d));
+}
 
 function keptBy(c) {
   if (c.partitionKey && c.partitionKey.topLevelSite) return false; // copies inside other sites
@@ -42,7 +49,7 @@ async function removeAll(cookies, retainLogin = true) {
   let removed = 0;
   let kept = 0;
   for (const c of cookies) {
-    if (keptBy(c) || (retainLogin && inSites(c,keepSites))) {
+    if (keptBy(c) || (retainLogin && retainedBySite(c,keepSites))) {
       kept++;
       continue;
     }
@@ -78,6 +85,7 @@ async function copyTo(c, storeId) {
 
 const handlers = {
   async retention() {},
+  async siteData() { return browser.veilSiteData.list(); },
   async backupCookies({ includeLogin, credentialSites = keepSites }) {
     const cookies = (await getAll({ storeId: DEFAULT_STORE })).filter(c =>
       unpartitioned(c) && (keptBy(c) || (includeLogin && inSites(c,credentialSites))) &&
@@ -117,12 +125,15 @@ const handlers = {
       removed += r.removed;
       kept += r.kept;
     }
+    await browser.veilSiteData.clearExcept(keepSites,domains);
     return { removed, kept };
   },
 
   /** Every saved cookie of every site, except settings cookies. */
   async clearAll({ preserveLogin = true }) {
-    return removeAll(await getAll({ storeId: DEFAULT_STORE }),preserveLogin);
+    // Enumerate before removing cookies so cookie-only principals remain available to clearing.
+    const storage = await browser.veilSiteData.clearExcept(preserveLogin ? keepSites : [],[]);
+    return { ...await removeAll(await getAll({ storeId: DEFAULT_STORE }),preserveLogin), ...storage };
   },
 
   /** Private tabs start with an empty in-memory jar: give them the saved settings cookies. */

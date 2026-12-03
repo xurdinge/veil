@@ -354,7 +354,12 @@ class BrowserActivity : ComponentActivity(), Host {
     private val screenOffReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?,intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF && app.prefs.clearOnScreenOff) {
-                app.panic(); finishAndRemoveTask()
+                app.panic()
+                app.scope.launch {
+                    try { Engine.awaitSiteClearing() }
+                    catch (_: Exception) { android.util.Log.e("VeilEngine","Screen-off data clearing failed") }
+                    finally { finishAndRemoveTask() }
+                }
             }
         }
     }

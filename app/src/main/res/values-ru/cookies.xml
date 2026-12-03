@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cookies_keep_all">"Сохранять все"</string>
+    <string name="cookies_keep_selected">"Только выбранные сайты"</string>
+    <string name="cookies_keep_none">"Не сохранять"</string>
+    <string name="cookies_stay_signed_in">"Сохранять вход"</string>
+    <string name="cookies_first_selected_title">"Сохранить текущие сеансы"</string>
+    <string name="cookies_first_selected_body">"Добавить в список все сайты с cookie, чтобы избежать выхода из аккаунтов?"</string>
+    <string name="cookies_add_existing">"Добавить все"</string>
+    <string name="cookies_use_current">"Только текущий список"</string>
+    <string name="site_data_title">"Данные сайтов"</string>
+    <string name="site_data_empty">"Данных сайтов нет"</string>
+    <string name="site_data_load_failed">"Не удалось загрузить данные сайтов"</string>
+    <string name="site_data_clear_failed">"Не удалось очистить данные сайтов. Повторите попытку."</string>
+</resources>

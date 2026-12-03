@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cookies_keep_all">"全部保留"</string>
+    <string name="cookies_keep_selected">"只保留选中的网站"</string>
+    <string name="cookies_keep_none">"全不保留"</string>
+    <string name="cookies_stay_signed_in">"保持登录"</string>
+    <string name="cookies_first_selected_title">"保留已有登录"</string>
+    <string name="cookies_first_selected_body">"将当前已有 Cookie 的网站全部加入名单，避免这些网站退出登录？"</string>
+    <string name="cookies_add_existing">"全部加入"</string>
+    <string name="cookies_use_current">"仅使用现有名单"</string>
+    <string name="site_data_title">"网站数据"</string>
+    <string name="site_data_empty">"暂无网站数据"</string>
+    <string name="site_data_load_failed">"无法加载网站数据"</string>
+    <string name="site_data_clear_failed">"无法清除网站数据，请重试。"</string>
+</resources>

@@ -74,8 +74,16 @@ class Prefs(context: Context) {
     var exportFolderName by string("download_folder_name", "")
     var askExportLocation by bool("ask_download_location", false)
     var autoExport by bool("auto_export",false)
-    /** Keep cookies and site storage between launches (stay logged in). History is never kept. */
-    var keepCookies by bool("keep_cookies", true)
+    private var legacyKeepCookies by bool("keep_cookies", true)
+    private var cookieModeValue by int("cookie_mode",CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal)
+    var cookieMode: CookieMode
+        get() = CookieMode.from(cookieModeValue)
+        set(value) { cookieModeValue = value.ordinal; legacyKeepCookies = value == CookieMode.ALL }
+    /** Compatibility for older callers and v1 backups. New code uses [cookieMode]. */
+    var keepCookies: Boolean
+        get() = cookieMode == CookieMode.ALL
+        set(value) { cookieMode = CookieMode.legacy(value,loginSites) }
+    var cookieSelectionPromptSeen by bool("cookie_selection_prompt_seen",false)
     /** Explicit ordinary-site exceptions when general cookie retention is disabled. */
     var loginSites by string("login_sites", "[]")
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
@@ -97,22 +105,34 @@ class Prefs(context: Context) {
     var autoClearDelay by int("auto_clear_delay", 3)
     var clearOnScreenOff by bool("clear_on_screen_off",false)
 
+    init {
+        // Freeze the migration: removing the last selected site must not turn SELECTED into NONE.
+        if (!sp.contains("cookie_mode") || cookieModeValue !in CookieMode.entries.indices) cookieMode = cookieMode
+    }
+
     /** Deliberately excludes browsing traces, OS grants, prompts and update timestamps. */
     fun backupSettings(includeSites: Boolean): org.json.JSONObject = org.json.JSONObject().apply {
         BACKUP_KEYS.forEach { key -> put(key,slots.getValue(key).read()) }
+        put("keep_cookies",cookieMode == CookieMode.ALL)
+        put("cookie_mode",cookieMode.ordinal)
         if (includeSites) put("identity_sites",identitySites)
     }
 
     fun validateBackup(settings: org.json.JSONObject) {
         settings.keys().forEach { key ->
-            require(key in BACKUP_KEYS || key == "identity_sites")
+            require(key in BACKUP_KEYS || key == "identity_sites" || key == "cookie_mode")
             val current = slots.getValue(key).read(); val value = settings.get(key)
             require(when (current) { is Int -> value is Int; is Boolean -> value is Boolean; is String -> value is String && value.length <= 2*1024*1024; else -> false })
         }
+        if (settings.has("cookie_mode")) require(settings.getInt("cookie_mode") in CookieMode.entries.indices)
     }
 
     fun restoreSettings(settings: org.json.JSONObject) {
         validateBackup(settings)
+        val settings = org.json.JSONObject(settings.toString()).apply {
+            if (has("keep_cookies") && !has("cookie_mode")) put("cookie_mode",CookieMode.legacy(getBoolean("keep_cookies"),optString("login_sites",loginSites)).ordinal)
+            if (has("cookie_mode")) put("keep_cookies",getInt("cookie_mode") == CookieMode.ALL.ordinal)
+        }
         check(sp.edit().apply {
             settings.keys().forEach { key -> when (val value = settings.get(key)) {
                 is Int -> putInt(key,value); is Boolean -> putBoolean(key,value); is String -> putString(key,value)

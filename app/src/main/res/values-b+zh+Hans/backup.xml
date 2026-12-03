@@ -33,7 +33,7 @@
     <string name="login_sites_title">"保留登录的网站"</string>
     <string name="login_sites_hint">"关闭保存 Cookie 后，这些网站仍保留 Cookie。名单本身不包含登录凭据。"</string>
     <string name="login_site_address">"网站地址"</string>
-    <string name="login_site_invalid">"请输入有效的网站地址，最多保留 500 个网站。"</string>
+    <string name="login_site_invalid">"请输入有效的网站地址，最多保留 5000 个网站。"</string>
     <string name="login_site_remove">"移除 %1$s"</string>
     <string name="privacy_backup_title">"加密备份"</string>
     <string name="privacy_backup_body">"仅在你主动操作时创建备份，使用备份口令加密后写入所选位置。备份包含收藏与设置，可选包含记住的网站标识、已解锁的私密收藏和保留登录网站的登录 Cookie。其他 Cookie 和浏览记录不包含在内。恢复登录 Cookie 后可能直接登录账号；忘记备份口令将无法恢复。"</string>

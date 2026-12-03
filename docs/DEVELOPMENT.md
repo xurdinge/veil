@@ -211,6 +211,10 @@ python tools/publish_release.py --notes-file release-notes.md --draft
 
 **更新内核**：GeckoView 安全修复需更新 `app/build.gradle.kts` 中的依赖版本、重新验证和发版。仓库当前依赖版本不代表自动跟随上游。
 
+按网站清理依赖内置辅助扩展的父进程接口 `site-data/api.js`，使用 Gecko 的 `PrincipalsCollector` 和精确主体清理 API；不能改为全局清除 DOM 存储，否则可能同时删除扩展规则。升级内核时运行 `CookiePolicyTest`、`node tools/test_backup_cookies.cjs` 和 `node tools/test_site_data.cjs`，核验普通、分区、私密与扩展数据的边界。`app/src/debug/assets/extensions/ublock/veil-cookie-fixture.*` 仅用于验证扩展存储保留，不进入 release 包。
+
+`CookieStartupTest` 的准备和核验需在两次独立的 instrumentation 进程中执行：分别指定 `cookie_startup_phase=prepare` 与 `cookie_startup_phase=verify`，对应 `prepareStartupData` 和 `verifyColdStartupCleanup`，两次之间停止应用进程。普通测试运行会跳过这两个分阶段用例，核验阶段负责恢复原设置。
+
 **更新 uBlock Origin**：源代码已包含组装好的资源，首次构建不必重拉。需要升级时运行：
 
 ```bash

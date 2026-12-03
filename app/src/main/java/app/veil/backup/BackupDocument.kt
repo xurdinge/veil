@@ -54,7 +54,7 @@ class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : Aut
                 Bookmark(text(o,"t",4096),text(o,"u",32768),text(o,"f",512))
             } }
         }
-        fun strings(a: JSONArray): List<String> { require(a.length() <= 500); return (0 until a.length()).map { a.getString(it) } }
+        fun strings(a: JSONArray): List<String> { require(a.length() <= LoginSites.MAX_SITES); return (0 until a.length()).map { a.getString(it) } }
         private fun text(o: JSONObject,key: String,max: Int): String = o.getString(key).also { require(it.length <= max) }
     }
 

@@ -119,7 +119,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
     ): Tab {
         // A retained-site exception needs the ordinary persistent jar. Startup/exit clearing
         // removes all other cookies; vault tabs always use their separate private context.
-        val ephemeral = !prefs.keepCookies && app.veil.core.LoginSites.read(prefs.loginSites).isEmpty()
+        val ephemeral = prefs.cookieMode == app.veil.core.CookieMode.NONE
         val settings = GeckoSessionSettings.Builder()
             // Normal tabs keep cookies when you allow it. History is never recorded either way:
             // Veil installs no HistoryDelegate. Private-space tabs always stay in memory.
@@ -303,9 +303,13 @@ class Browser(private val context: Context, val prefs: Prefs) {
     private fun navigate(tab: Tab,url: String) {
         val generation = ++tab.navigationGeneration
         val load = {
-            Engine.preparePageTheme(url,prefs.theme) {
-                if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
-            }
+            Engine.afterSiteClearing({
+                Engine.preparePageTheme(url,prefs.theme) {
+                    if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
+                }
+            },{
+                if (tab in tabs && tab.navigationGeneration == generation) { tab.loading = false; tab.covering = false; host?.toast(tr(R.string.site_data_clear_failed)) }
+            })
         }
         // Right after a fresh install uBO may not be installed yet; the page waits for it briefly.
         if (prefs.adblock) Engine.afterUblock(5000) { load() } else load()

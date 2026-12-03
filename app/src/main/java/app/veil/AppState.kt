@@ -490,7 +490,7 @@ class AppState(context: Context) {
     }
 
     /** Leaving via back: close everything, but keep cookies if you chose to. */
-    fun exit() {
+    suspend fun exit() {
         playback.pause(); playback.syncService(false); closeFind(); zoomOpen = false; siteInfoOpen = false
         readerSettingsOpen = false; refreshJob?.cancel(); einkFlash = 0
         tts.shutdown()
@@ -501,11 +501,13 @@ class AppState(context: Context) {
         sniffTab = null; closePreview()
         cancelExports?.invoke()
         closeScan()
-        if (prefs.clearSearchCookies) Engine.clearSearchCookies(prefs)
-        if (!prefs.keepCookies) Engine.clearLeftovers(cookies = true)
         editing = false
         lockVault()
         browser.closeAll(keepHome = false)
+        if (prefs.clearSearchCookies) Engine.clearSearchCookies(prefs)
+        Engine.clearLeftovers(cookies = prefs.cookieMode != app.veil.core.CookieMode.ALL)
+        try { Engine.awaitSiteClearing() }
+        catch (_: Exception) { android.util.Log.e("VeilEngine","Exit data clearing failed") }
     }
 
     fun destroyVault() {
