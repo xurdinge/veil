@@ -192,6 +192,8 @@ class AppState(context: Context) {
     fun backSettings() { back() }
     var vaultOpen: Boolean get() = nav.has(Screen.Vault); set(v) = flag(Screen.Vault, v)
     var vaultSetupOpen: Boolean get() = nav.has(Screen.VaultSetup); set(v) = flag(Screen.VaultSetup, v)
+    /** One-shot continuation of a user-requested backup import into a newly created space. */
+    @Volatile var backupVaultReady: (() -> Unit)? = null
     var unlocking by mutableStateOf(false)
     var sniffOpen: Boolean get() = nav.has(Screen.Sniff); set(v) = flag(Screen.Sniff, v)
     var sniffTab by mutableStateOf<Tab?>(null)
@@ -484,7 +486,7 @@ class AppState(context: Context) {
         editing = false
         lockVault()
         browser.closeAll()
-        Engine.clearLeftovers(cookies = true)
+        Engine.clearLeftovers(cookies = true,preserveLogin = false)
     }
 
     /** Leaving via back: close everything, but keep cookies if you chose to. */

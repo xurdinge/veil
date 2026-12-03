@@ -12,6 +12,7 @@ import app.veil.ui.theme.*
 @Composable internal fun LegalDocument(privacy: Boolean) {
     val sections = if (privacy) listOf(
         R.string.privacy_local_title to R.string.privacy_local_body,
+        R.string.privacy_backup_title to R.string.privacy_backup_body,
         R.string.privacy_network_title to R.string.privacy_network_body,
         R.string.privacy_permissions_title to R.string.privacy_permissions_body,
         R.string.privacy_media_title to R.string.privacy_media_body,
@@ -26,7 +27,7 @@ import app.veil.ui.theme.*
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = D.s6).padding(top = D.s2)) {
         Text(tr(R.string.legal_updated,java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
-            .withLocale(app.veil.core.AppLanguage.locale).format(java.time.LocalDate.of(2026,12,1))),style = T.caption,color = C.c.textDim)
+            .withLocale(app.veil.core.AppLanguage.locale).format(java.time.LocalDate.of(2026,12,3))),style = T.caption,color = C.c.textDim)
         sections.forEach { (heading,body) ->
             Text(tr(heading),style = T.bodyStrong,color = C.c.text,modifier = Modifier.padding(top = D.s6,bottom = D.s2))
             Text(tr(body),style = T.body.copy(lineHeight = T.body.fontSize * 1.6f),color = C.c.text)

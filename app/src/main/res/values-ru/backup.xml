@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">"Резервная копия и восстановление"</string>
+    <string name="backup_create">"Создать копию"</string>
+    <string name="backup_restore">"Восстановить копию"</string>
+    <string name="backup_choose_file">"Выбрать файл копии"</string>
+    <string name="backup_password">"Пароль резервной копии"</string>
+    <string name="backup_confirm_password">"Повторите пароль"</string>
+    <string name="backup_password_hint">"Не менее 8 символов. Забытый пароль восстановить нельзя."</string>
+    <string name="backup_password_mismatch">"Пароли не совпадают"</string>
+    <string name="backup_identity_sites">"Сохранённые идентификаторы для сайтов"</string>
+    <string name="backup_identity_hint">"Этот список раскрывает посещённые сайты."</string>
+    <string name="backup_private">"Приватные закладки"</string>
+    <string name="backup_unlock_private">"Сначала разблокируйте приватное пространство"</string>
+    <string name="backup_credentials">"Включить cookie входа выбранных сайтов"</string>
+    <string name="backup_credentials_hint">"Только cookie сайтов с сохранением входа. Восстановление может выполнить вход в аккаунт."</string>
+    <string name="backup_preview">"Содержимое копии"</string>
+    <string name="backup_bookmarks">"Закладки"</string>
+    <string name="backup_groups">"Группы"</string>
+    <string name="backup_engines">"Свои поисковые системы"</string>
+    <string name="backup_login_sites">"Сайты с сохранением входа"</string>
+    <string name="backup_menu">"Раскладка меню"</string>
+    <string name="backup_merge">"Объединить"</string>
+    <string name="backup_replace">"Заменить"</string>
+    <string name="backup_merge_hint">"Объединение совмещает списки и убирает закладки с одинаковым URL. Оба варианта применяют настройки из копии. Замена перезаписывает включённые списки."</string>
+    <string name="backup_created">"Копия сохранена"</string>
+    <string name="backup_restored">"Копия восстановлена"</string>
+    <string name="backup_write_failed">"Не удалось сохранить копию. Выберите другое место."</string>
+    <string name="backup_read_failed">"Не удалось прочитать файл копии."</string>
+    <string name="backup_create_failed">"Не удалось создать копию. Повторите попытку или уменьшите объём данных."</string>
+    <string name="backup_decrypt_failed">"Неверный пароль, повреждённый файл или неподдерживаемый формат."</string>
+    <string name="backup_restore_failed">"Сбой восстановления. Проверьте приватное пространство и повторите попытку."</string>
+    <string name="login_sites_title">"Сохранять вход на сайтах"</string>
+    <string name="login_sites_hint">"Эти сайты сохраняют cookie даже при отключённом общем сохранении. Сам список не содержит учётных данных."</string>
+    <string name="login_site_address">"Адрес сайта"</string>
+    <string name="login_site_invalid">"Введите допустимый адрес сайта (до 500 сайтов)."</string>
+    <string name="login_site_remove">"Удалить %1$s"</string>
+    <string name="privacy_backup_title">"Зашифрованные резервные копии"</string>
+    <string name="privacy_backup_body">"Копия создаётся только по вашему запросу и шифруется вашим паролем до записи в выбранное место. Она включает закладки и настройки, а по выбору — идентификаторы сайтов, разблокированные приватные закладки и cookie входа выбранных сайтов. Другие cookie и записи просмотра не включаются. Восстановление cookie может выполнить вход в аккаунт. Забытый пароль копии восстановить нельзя."</string>
+</resources>

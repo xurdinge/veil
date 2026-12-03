@@ -13,7 +13,7 @@ data class SearchEngine(val id: String, val name: String, val template: String, 
 data class ShortcutSearch(val engine: SearchEngine, val shortcut: String, val query: String, val prefix: String = "$shortcut ")
 
 object Search {
-    private val defaultShortcuts = mapOf("yandex" to "y", "bing" to "b", "baidu" to "bd", "sogou" to "sg",
+    internal val defaultShortcuts = mapOf("yandex" to "y", "bing" to "b", "baidu" to "bd", "sogou" to "sg",
         "ddg" to "d", "google" to "g", "startpage" to "sp", "brave" to "br")
     val presets get() = listOf(
         SearchEngine("yandex", "Yandex", "https://yandex.tm/search/?text=%s"),

@@ -146,6 +146,25 @@ class AppIcons(private val context: Context, private val prefs: Prefs) {
 
     fun loadCustom(): Bitmap? = if (custom.isFile) BitmapFactory.decodeFile(custom.absolutePath) else null
 
+    fun backupCustom(): ByteArray? = if (custom.isFile && custom.length() <= 2*1024*1024) custom.readBytes() else null
+
+    fun validateCustom(bytes: ByteArray) {
+        require(bytes.size in 8..(2*1024*1024))
+        require(bytes.take(8) == listOf(137.toByte(),80.toByte(),78.toByte(),71.toByte(),13.toByte(),10.toByte(),26.toByte(),10.toByte()))
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+        require(bounds.outWidth == 512 && bounds.outHeight == 512)
+        requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)).recycle()
+    }
+
+    fun restoreCustom(bytes: ByteArray?) {
+        if (bytes == null) { check(!custom.exists() || custom.delete()); return }
+        validateCustom(bytes)
+        val file = AtomicFile(custom); val output = file.startWrite()
+        try { output.write(bytes); file.finishWrite(output) }
+        catch (e: Throwable) { file.failWrite(output); throw e }
+    }
+
     internal fun shortcut(image: Bitmap): ShortcutInfo = ShortcutInfo.Builder(context,CUSTOM_ID)
         .setShortLabel("Veil").setLongLabel("Veil")
         .setActivity(current.component(context))

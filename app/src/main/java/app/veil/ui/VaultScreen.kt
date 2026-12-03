@@ -272,12 +272,23 @@ fun VaultSetupSheet(app: AppState) {
                         else -> {
                             busy = true
                             scope.launch {
-                                val ok = withContext(Dispatchers.Default) { app.vault.setCode(current, next) }
+                                val continueBackup = app.backupVaultReady
+                                var ok = withContext(Dispatchers.Default) {
+                                    val creating = !app.vault.exists()
+                                    if (continueBackup != null && !creating) false
+                                    else app.vault.setCode(current,next)
+                                }
+                                if (ok && continueBackup != null) ok = withContext(Dispatchers.Default) {
+                                    app.vault.unlock(next) { app.backupVaultReady === continueBackup }
+                                }
                                 busy = false
                                 current = ""
                                 next = ""
                                 confirm = ""
                                 message = if (ok) tr(R.string.ui_saved) else tr(R.string.ui_not_saved)
+                                if (ok && continueBackup != null && app.backupVaultReady === continueBackup) {
+                                    app.backupVaultReady = null; app.vaultSetupOpen = false; continueBackup()
+                                }
                             }
                         }
                     }

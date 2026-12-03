@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">"備份與還原"</string>
+    <string name="backup_create">"建立備份"</string>
+    <string name="backup_restore">"還原備份"</string>
+    <string name="backup_choose_file">"選擇備份檔案"</string>
+    <string name="backup_password">"備份密碼"</string>
+    <string name="backup_confirm_password">"確認密碼"</string>
+    <string name="backup_password_hint">"密碼至少 8 位。忘記密碼將無法還原。"</string>
+    <string name="backup_password_mismatch">"兩次密碼不一致"</string>
+    <string name="backup_identity_sites">"記住的網站瀏覽器識別"</string>
+    <string name="backup_identity_hint">"這份清單會反映你造訪過的網站。"</string>
+    <string name="backup_private">"私密收藏"</string>
+    <string name="backup_unlock_private">"請先解鎖私密空間"</string>
+    <string name="backup_credentials">"包含保留網站的登入憑證"</string>
+    <string name="backup_credentials_hint">"僅包含保留登入網站的 Cookie，還原後可能直接登入帳號。"</string>
+    <string name="backup_preview">"備份預覽"</string>
+    <string name="backup_bookmarks">"收藏"</string>
+    <string name="backup_groups">"群組"</string>
+    <string name="backup_engines">"自訂搜尋引擎"</string>
+    <string name="backup_login_sites">"保留登入的網站"</string>
+    <string name="backup_menu">"選單配置"</string>
+    <string name="backup_merge">"合併"</string>
+    <string name="backup_replace">"取代"</string>
+    <string name="backup_merge_hint">"合併會整合清單，相同網址的收藏只保留一筆。兩種方式都會套用備份設定；取代會覆寫所包含的清單。"</string>
+    <string name="backup_created">"備份已儲存"</string>
+    <string name="backup_restored">"備份已還原"</string>
+    <string name="backup_write_failed">"無法儲存備份，請選擇其他位置。"</string>
+    <string name="backup_read_failed">"無法讀取此備份檔案。"</string>
+    <string name="backup_create_failed">"無法建立備份，請重試或減少備份內容。"</string>
+    <string name="backup_decrypt_failed">"密碼錯誤、檔案損毀或不支援此備份格式。"</string>
+    <string name="backup_restore_failed">"還原失敗，請檢查私密空間後重試。"</string>
+    <string name="login_sites_title">"保留登入的網站"</string>
+    <string name="login_sites_hint">"關閉儲存 Cookie 後，這些網站仍保留 Cookie。清單本身不包含登入憑證。"</string>
+    <string name="login_site_address">"網站位址"</string>
+    <string name="login_site_invalid">"請輸入有效的網站位址，最多保留 500 個網站。"</string>
+    <string name="login_site_remove">"移除 %1$s"</string>
+    <string name="privacy_backup_title">"加密備份"</string>
+    <string name="privacy_backup_body">"僅在你主動操作時建立備份，使用備份密碼加密後寫入所選位置。備份包含收藏與設定，可選包含記住的網站識別資訊、已解鎖的私密收藏和保留登入網站的登入 Cookie。其他 Cookie 和瀏覽紀錄不包含在內。還原登入 Cookie 後可能直接登入帳號；忘記備份密碼將無法還原。"</string>
+</resources>

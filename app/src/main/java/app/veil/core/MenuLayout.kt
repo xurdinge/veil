@@ -144,6 +144,7 @@ class MenuLayoutStore(private val prefs: Prefs) {
         undoCount = history.size; write(previous); return true
     }
     fun begin() { history.clear(); undoCount = 0 }
+    fun reload() { layout = MenuLayout.read(prefs.menuLayout); begin() }
     fun seen() { prefs.menuSeenVersion = MenuCatalog.VERSION }
     fun finish() { write(layout.compact()); history.clear(); undoCount = 0 }
 }

@@ -117,10 +117,13 @@ class Browser(private val context: Context, val prefs: Prefs) {
         select: Boolean = true,
         open: Boolean = true,
     ): Tab {
+        // A retained-site exception needs the ordinary persistent jar. Startup/exit clearing
+        // removes all other cookies; vault tabs always use their separate private context.
+        val ephemeral = !prefs.keepCookies && app.veil.core.LoginSites.read(prefs.loginSites).isEmpty()
         val settings = GeckoSessionSettings.Builder()
             // Normal tabs keep cookies when you allow it. History is never recorded either way:
             // Veil installs no HistoryDelegate. Private-space tabs always stay in memory.
-            .usePrivateMode(vault || !prefs.keepCookies)
+            .usePrivateMode(vault || ephemeral)
             .useTrackingProtection(true)
             .apply { if (vault) contextId(VAULT_CONTEXT) }
             .build()
@@ -136,7 +139,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
         Engine.helper?.let { tab.reader.attach(session,it) }
         Engine.ublock?.let { wireExtension(tab, it) }
         if (open) session.open(Engine.runtime)
-        if (!vault && !prefs.keepCookies) Engine.seedPrivateCookies()
+        if (!vault && ephemeral) Engine.seedPrivateCookies()
         val at = parent?.let { tabs.indexOf(it) + 1 }?.takeIf { it > 0 } ?: tabs.size
         tabs.add(at, tab)
         syncVaultTabs()

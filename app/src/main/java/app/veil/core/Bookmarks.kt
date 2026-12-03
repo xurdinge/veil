@@ -28,6 +28,12 @@ class Bookmarks(context: Context) {
 
     fun contains(url: String) = items.any { it.url == url }
 
+    fun restore(list: List<Bookmark>) {
+        val previous = items.toList()
+        items.clear(); items.addAll(list.distinctBy { it.url })
+        try { save() } catch (e: Exception) { items.clear(); items.addAll(previous); throw e }
+    }
+
     fun toggle(title: String, url: String): Boolean {
         val existing = items.firstOrNull { it.url == url }
         if (existing != null) items.remove(existing) else items.add(0, Bookmark(title.ifBlank { url }, url))
@@ -56,6 +62,6 @@ class Bookmarks(context: Context) {
         }
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(arr.toString())
-        tmp.renameTo(file)
+        check(tmp.renameTo(file))
     }
 }

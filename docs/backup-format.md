@@ -1,0 +1,46 @@
+# Veil backup format v1
+
+Backups are created through **Settings → Data and clearing → Backup and restore**. They work offline and use a user password, independent of Android Keystore, so a different installation can restore them. There is no password reset.
+
+## Included data
+
+The explicit preference allowlist is `Prefs.BACKUP_KEYS`. It covers search engines and shortcuts, menu layout, appearance and language, reader preferences, player gestures, download/export behavior, sniffing, privacy switches, the selected icon and the sanitized custom icon image. Ordinary bookmarks include their group names. Downloads, open tabs, history, translation models, ad-filter caches, permissions, update timestamps and other runtime state are excluded. Android document-tree grants are installation-specific: export directories must be selected on the destination device. Restoring does not erase a valid local export directory; automatic export stays disabled without one.
+
+Remembered per-site browser identities are opt-in. Retained-login domains are always included as configuration. Ordinary first-party cookies on the explicit search-settings allowlist are included; currently this is Yandex `my`, `yp` and `yandex_gid`. Login cookies are excluded unless **Include saved login cookies** is selected, and then only cookies under the retained-login domains are included. No private-store, partitioned, HTTP authentication, password-manager or local-storage credentials are exported. A server may expire or revoke restored sessions.
+
+With general cookie retention off and an empty exception list, ordinary tabs retain their existing in-memory cookie behavior. A nonempty retained-login list uses the ordinary cookie store for new ordinary tabs; startup/exit clearing keeps listed first-party cookies and clears others. Vault tabs retain their private context. Private cookies are never copied into the ordinary store by the retention feature. Explicit Clear all also clears the retained login cookies.
+
+Private bookmarks require an unlocked space and a separate opt-in. No private keys or downloads are included. Restoring private bookmarks into a new installation first opens the existing hidden passphrase-setup sheet. An existing locked space must be unlocked before importing.
+
+## Binary layout
+
+All integers are unsigned-width big-endian integers, validated before allocation or key derivation.
+
+| Offset | Length | Field |
+| --- | --- | --- |
+| 0 | 8 | `VEILBAK` followed by NUL |
+| 8 | 4 | format version, 1 |
+| 12 | 4 | Argon2id memory, 65536 KiB |
+| 16 | 4 | Argon2id iterations, 3 |
+| 20 | 4 | Argon2id lanes, 1 |
+| 24 | 16 | fresh random salt |
+| 40 | 12 | fresh random AES-GCM nonce |
+| 52 | variable | encrypted padded body, then the 16-byte GCM authentication tag |
+
+Argon2id v0x13 derives 32 key bytes from the password. AES-256-GCM authenticates the complete 52-byte header as additional authenticated data. V1 rejects other KDF parameters before running Argon2, preventing untrusted files from requesting arbitrary memory or CPU work.
+
+The authenticated plaintext contains a 4-byte public gzip length, gzip-compressed UTF-8 public JSON, a **fixed 2 MiB private slot**, then random bytes rounding the plaintext to a 64 KiB multiple. The private slot begins with a 4-byte private gzip length followed by compressed private JSON and random fill. When private bookmarks are excluded the length is zero and the remaining slot is random. Private presence and bookmark count do not change file size for identical public contents. No private flag or count is stored in public JSON. Both empty and populated private exports use the same slot. An oversized private section is rejected, never silently truncated.
+
+Maximum file size is 12 MiB; each decompressed JSON section is limited to 8 MiB. JSON nesting, collections, strings, images, URLs, settings types/ranges and cookie scopes are checked before mutation. Bad passwords, tampering and unsupported formats fail before any settings are written.
+
+## Restore behavior and memory
+
+Preview precedes all writes. Merge retains the first bookmark for each exact URL, combines private bookmarks and site lists, maps colliding custom-engine IDs and deduplicates shortcuts. Both merge and replace apply scalar settings. Replace overwrites only included collections; an excluded identity/private section is left alone. The existing private download index is preserved. Restore snapshots affected data and attempts rollback if a write/helper operation fails; a filesystem failure can also prevent rollback, so it is not a cross-file database transaction.
+
+SAF providers receive only ciphertext. `pickingFiles` prevents automatic clearing and vault locking while a system picker is open. Password widgets disable autofill, saving and personalized learning. Password `CharArray`s, crypto keys, owned plaintext/compression byte buffers and icon buffers are wiped in `finally` blocks. Leaving the backup page or backgrounding the app clears editable passwords and releases previews. No plaintext temporary files are created. Android, the JVM, JSON and crypto providers may allocate internal immutable objects; deterministic erasure of every internal heap copy is not possible. The app does not claim otherwise.
+
+The custom image is restored locally. Creating a new launcher shortcut still uses Android's normal confirmation flow; a backup does not bypass it.
+
+## Checks
+
+`BackupCodecTest` checks portability, authentication failures, parameter rejection, randomization, padding/private-slot invariance and owned-buffer wiping. `BackupIntegrationTest` checks merge/replace, schema rejection, cookie opt-in, private locking, stored settings and session preservation. `BackupUiTest` covers six locales, the existing UI styles, return navigation and SAF lifecycle protection. `node tools/test_backup_cookies.cjs` exercises the extension's cookie selection and private-store isolation without a browser or network.

@@ -127,6 +127,15 @@ class Vault(context: Context) {
 
     fun contains(url: String) = opened?.items?.any { it.url == url } == true
 
+    /** The expected handle prevents importing into a space locked or replaced during the operation. */
+    @Synchronized
+    fun restoreBookmarks(expected: Opened, list: List<VaultItem>) {
+        check(opened === expected)
+        val next = list.distinctBy { it.url }
+        writeData(expected.dek,next,expected.downloads)
+        expected.items.clear(); expected.items.addAll(next)
+    }
+
     @Synchronized
     fun update(item: VaultItem, title: String, url: String) {
         val o = opened ?: return
@@ -197,13 +206,14 @@ class Vault(context: Context) {
         }
     }.getOrNull()
 
-    private fun writeData(dek: ByteArray, items: List<VaultItem>) {
+    private fun writeData(dek: ByteArray, items: List<VaultItem>, downloads: String = opened?.downloads ?: "[]") {
         val arr = JSONArray()
         items.forEach { arr.put(JSONObject().put("t", it.title).put("u", it.url).put("a", it.added)) }
-        val json = JSONObject().put("b", arr).put("d", JSONArray(opened?.downloads ?: "[]")).toString().toByteArray(Charsets.UTF_8)
+        val json = JSONObject().put("b", arr).put("d", JSONArray(downloads)).toString().toByteArray(Charsets.UTF_8)
         val size = ((json.size + 4) / PAD + 1) * PAD
         val buf = ByteBuffer.allocate(size).putInt(json.size).put(json)
-        atomicWrite(dataFile, VaultCrypto.seal(dek, buf.array()))
+        try { atomicWrite(dataFile, VaultCrypto.seal(dek, buf.array())) }
+        finally { json.fill(0); buf.array().fill(0) }
     }
 
     private fun decode(padded: ByteArray): Pair<List<VaultItem>, String> {

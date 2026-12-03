@@ -1,6 +1,6 @@
 "use strict";
 
-// Veil asks for cookie work over this port; cookie values never leave the device.
+// Veil asks for cookie work over this port. Exports are encrypted before leaving the app.
 const port = browser.runtime.connectNative("veil");
 
 const DEFAULT_STORE = "firefox-default";
@@ -8,6 +8,13 @@ const PRIVATE_STORE = "firefox-private";
 
 /** domain -> cookie names holding a site's own settings (e.g. Yandex search preferences). */
 let keepMap = {};
+let keepSites = [];
+
+function unpartitioned(c) { return !(c.partitionKey && c.partitionKey.topLevelSite) && !c.firstPartyDomain; }
+function inSites(c, sites) {
+  const host = c.domain.replace(/^\./, "");
+  return unpartitioned(c) && sites.some(d => host === d || host.endsWith("." + d));
+}
 
 function keptBy(c) {
   if (c.partitionKey && c.partitionKey.topLevelSite) return false; // copies inside other sites
@@ -31,11 +38,11 @@ function urlOf(c) {
   return `${c.secure ? "https" : "http"}://${c.domain.replace(/^\./, "")}${c.path}`;
 }
 
-async function removeAll(cookies) {
+async function removeAll(cookies, retainLogin = true) {
   let removed = 0;
   let kept = 0;
   for (const c of cookies) {
-    if (keptBy(c)) {
+    if (keptBy(c) || (retainLogin && inSites(c,keepSites))) {
       kept++;
       continue;
     }
@@ -70,6 +77,37 @@ async function copyTo(c, storeId) {
 }
 
 const handlers = {
+  async retention() {},
+  async backupCookies({ includeLogin, credentialSites = keepSites }) {
+    const cookies = (await getAll({ storeId: DEFAULT_STORE })).filter(c =>
+      unpartitioned(c) && (keptBy(c) || (includeLogin && inSites(c,credentialSites))) &&
+      (!c.expirationDate || c.expirationDate > Date.now()/1000));
+    if (cookies.length > 5000) throw new Error("Too many cookies");
+    return { cookies: cookies.map(c => ({ domain:c.domain,name:c.name,value:c.value,path:c.path,
+      secure:c.secure,httpOnly:c.httpOnly,hostOnly:c.hostOnly,sameSite:c.sameSite,
+      session:c.session,...(!c.session && c.expirationDate ? { expirationDate:c.expirationDate } : {}) })) };
+  },
+  async restoreCookies({ cookies, credentialSites, replace }) {
+    if (!Array.isArray(cookies) || cookies.length > 5000 || !Array.isArray(credentialSites)) throw new Error("Invalid cookies");
+    // Validation precedes every mutation. The native schema validator also checks these fields.
+    for (const c of cookies) {
+      if (!c || typeof c.domain !== "string" || !/^[.]?[a-z0-9.-]+$/.test(c.domain) ||
+          typeof c.name !== "string" || typeof c.value !== "string" || c.value.length > 65536 ||
+          typeof c.path !== "string" || !c.path.startsWith("/") || /[\r\n]/.test(c.path) ||
+          !unpartitioned(c) || !(keptBy(c) || inSites(c,credentialSites))) throw new Error("Invalid cookie scope");
+    }
+    if (replace) {
+      for (const c of await getAll({ storeId: DEFAULT_STORE })) {
+        if (!unpartitioned(c) || !(keptBy(c) || inSites(c,credentialSites))) continue;
+        await browser.cookies.remove({ url:urlOf(c), name:c.name, storeId:DEFAULT_STORE });
+      }
+    }
+    for (const c of cookies) {
+      if (c.expirationDate && c.expirationDate <= Date.now()/1000) continue;
+      await copyTo(c,DEFAULT_STORE);
+    }
+    return { restored:cookies.length };
+  },
   /** Every cookie of the given sites, except their settings cookies. */
   async clearSearch({ domains }) {
     let removed = 0;
@@ -83,8 +121,8 @@ const handlers = {
   },
 
   /** Every saved cookie of every site, except settings cookies. */
-  async clearAll() {
-    return removeAll(await getAll({ storeId: DEFAULT_STORE }));
+  async clearAll({ preserveLogin = true }) {
+    return removeAll(await getAll({ storeId: DEFAULT_STORE }),preserveLogin);
   },
 
   /** Private tabs start with an empty in-memory jar: give them the saved settings cookies. */
@@ -158,6 +196,7 @@ let queue = Promise.resolve();
 port.onMessage.addListener((msg) => {
   queue = queue.then(async () => {
     if (msg.keep) keepMap = msg.keep;
+    if (msg.keepSites) keepSites = msg.keepSites;
     try {
       const fn = handlers[msg.cmd];
       const r = fn ? await fn(msg) : {};

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">"백업 및 복원"</string>
+    <string name="backup_create">"백업 만들기"</string>
+    <string name="backup_restore">"백업 복원"</string>
+    <string name="backup_choose_file">"백업 파일 선택"</string>
+    <string name="backup_password">"백업 비밀번호"</string>
+    <string name="backup_confirm_password">"비밀번호 확인"</string>
+    <string name="backup_password_hint">"8자 이상 입력하세요. 비밀번호를 잊으면 복원할 수 없습니다."</string>
+    <string name="backup_password_mismatch">"비밀번호가 일치하지 않습니다"</string>
+    <string name="backup_identity_sites">"저장된 사이트별 브라우저 식별 정보"</string>
+    <string name="backup_identity_hint">"이 목록에는 방문한 사이트가 드러납니다."</string>
+    <string name="backup_private">"비공개 북마크"</string>
+    <string name="backup_unlock_private">"먼저 비공개 공간의 잠금을 해제하세요"</string>
+    <string name="backup_credentials">"로그인 유지 사이트의 인증 정보 포함"</string>
+    <string name="backup_credentials_hint">"로그인 유지 사이트의 쿠키만 포함합니다. 복원하면 계정에 로그인될 수 있습니다."</string>
+    <string name="backup_preview">"백업 미리보기"</string>
+    <string name="backup_bookmarks">"북마크"</string>
+    <string name="backup_groups">"그룹"</string>
+    <string name="backup_engines">"사용자 지정 검색 엔진"</string>
+    <string name="backup_login_sites">"로그인 유지 사이트"</string>
+    <string name="backup_menu">"메뉴 배치"</string>
+    <string name="backup_merge">"병합"</string>
+    <string name="backup_replace">"교체"</string>
+    <string name="backup_merge_hint">"병합은 목록을 합치고 같은 URL의 북마크를 하나만 남깁니다. 두 방식 모두 백업 설정을 적용하며, 교체는 포함된 목록을 덮어씁니다."</string>
+    <string name="backup_created">"백업을 저장했습니다"</string>
+    <string name="backup_restored">"백업을 복원했습니다"</string>
+    <string name="backup_write_failed">"백업을 저장할 수 없습니다. 다른 위치를 선택하세요."</string>
+    <string name="backup_read_failed">"백업 파일을 읽을 수 없습니다."</string>
+    <string name="backup_create_failed">"백업을 만들 수 없습니다. 다시 시도하거나 내용을 줄이세요."</string>
+    <string name="backup_decrypt_failed">"비밀번호가 틀렸거나 파일이 손상되었거나 지원하지 않는 형식입니다."</string>
+    <string name="backup_restore_failed">"복원하지 못했습니다. 비공개 공간을 확인하고 다시 시도하세요."</string>
+    <string name="login_sites_title">"로그인을 유지할 사이트"</string>
+    <string name="login_sites_hint">"쿠키 저장을 꺼도 이 사이트의 쿠키는 유지됩니다. 목록 자체에는 인증 정보가 없습니다."</string>
+    <string name="login_site_address">"사이트 주소"</string>
+    <string name="login_site_invalid">"올바른 사이트 주소를 입력하세요(최대 500개)."</string>
+    <string name="login_site_remove">"%1$s 삭제"</string>
+    <string name="privacy_backup_title">"암호화된 백업"</string>
+    <string name="privacy_backup_body">"직접 요청한 경우에만 백업을 만들며, 선택한 위치에 쓰기 전에 백업 비밀번호로 암호화합니다. 북마크와 설정이 포함되고, 저장된 사이트 식별 정보, 잠금 해제된 비공개 북마크와 로그인 유지 사이트의 인증 쿠키는 선택 사항입니다. 그 밖의 쿠키와 방문 기록은 포함하지 않습니다. 인증 쿠키를 복원하면 로그인될 수 있으며, 잊어버린 백업 비밀번호는 복구할 수 없습니다."</string>
+</resources>

@@ -25,6 +25,7 @@ import org.mozilla.geckoview.WebExtensionController
 object Engine {
     private lateinit var appContext: Context
     private const val TAG = "VeilEngine"
+    private var retentionPrefs: Prefs? = null
     const val UBO_ID = "uBlock0@raymondhill.net"
     private const val UBO_URI = "resource://android/assets/extensions/ublock/"
 
@@ -49,6 +50,7 @@ object Engine {
 
     fun init(context: Context, prefs: Prefs) {
         if (isReady) return
+        retentionPrefs = prefs
         appContext = context.applicationContext
         Thread { PublicSuffix.load(appContext) }.start()
         val settings = GeckoRuntimeSettings.Builder()
@@ -179,7 +181,7 @@ object Engine {
      * Wipes caches, HTTP auth and site permissions at every start. Cookies and site storage are
      * wiped too unless you chose to keep them.
      */
-    fun clearLeftovers(cookies: Boolean) {
+    fun clearLeftovers(cookies: Boolean,preserveLogin: Boolean = true) {
         val flags = StorageController.ClearFlags.ALL_CACHES or
             StorageController.ClearFlags.AUTH_SESSIONS or
             StorageController.ClearFlags.PERMISSIONS
@@ -187,7 +189,7 @@ object Engine {
         runtime.storageController.clearData(flags)
         // Cookies go through the helper so search settings cookies survive.
         if (cookies) {
-            toHelper(JSONObject().put("cmd", "clearAll")) {
+            toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin)) {
                 runtime.storageController.clearData(StorageController.ClearFlags.COOKIES)
             }
         }
@@ -199,13 +201,14 @@ object Engine {
      */
     fun clearSearchCookies(prefs: Prefs) {
         val domains = Search.cookieDomains(prefs)
-        domains.forEach {
+        val retained = LoginSites.read(prefs.loginSites).toSet()
+        domains.filter { it !in retained }.forEach {
             runtime.storageController.clearDataFromBaseDomain(it, StorageController.ClearFlags.DOM_STORAGES)
         }
         // Cookies go through the helper extension: GeckoView itself can only drop all of a site's
         // cookies, which would also erase the engine's own settings (e.g. Yandex's family filter).
         toHelper(JSONObject().put("cmd", "clearSearch").put("domains", JSONArray(domains))) {
-            domains.forEach {
+            domains.filter { it !in retained }.forEach {
                 runtime.storageController.clearDataFromBaseDomain(it, StorageController.ClearFlags.COOKIES)
             }
         }
@@ -214,6 +217,38 @@ object Engine {
     /** A new private tab: copy the saved settings cookies into the in-memory jar. */
     fun seedPrivateCookies() {
         toHelper(JSONObject().put("cmd", "seedPrivate")) { }
+    }
+
+    fun updateLoginSites(prefs: Prefs) {
+        retentionPrefs = prefs
+        toHelper(JSONObject().put("cmd","retention")) { }
+    }
+
+    /** Only ordinary first-party cookies explicitly selected by the backup policy. */
+    suspend fun backupCookies(includeLogin: Boolean,sites: List<String>? = null): JSONArray = cookieCommand(
+        JSONObject().put("cmd","backupCookies").put("includeLogin",includeLogin).apply {
+            if (sites != null) put("credentialSites",JSONArray(sites))
+        }).getJSONArray("cookies")
+
+    suspend fun restoreCookies(cookies: JSONArray, sites: List<String>, replace: Boolean) {
+        cookieCommand(JSONObject().put("cmd","restoreCookies").put("cookies",cookies)
+            .put("credentialSites",JSONArray(sites)).put("replace",replace))
+    }
+
+    private suspend fun cookieCommand(message: JSONObject): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        kotlinx.coroutines.withTimeout(15000) {
+            kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+                toHelper(message,reply = { reply ->
+                    if (continuation.isActive) {
+                        if (reply.optBoolean("ok")) continuation.resumeWith(Result.success(reply))
+                        else continuation.resumeWith(Result.failure(IllegalStateException("Cookie operation failed")))
+                    }
+                },fallback = { if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException("Cookie helper unavailable"))) })
+                continuation.invokeOnCancellation {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { helperPending.remove(message.optInt("id")) }
+                }
+            }
+        }
     }
 
     fun updateBrowserIdentity(prefs: Prefs) {
@@ -243,7 +278,7 @@ object Engine {
     private var nextHelperId = 1
 
     /** Sent but not answered yet. Re-sent if the helper restarts; every command is idempotent. */
-    private data class HelperCommand(val message: JSONObject,val fallback: () -> Unit,val complete: () -> Unit)
+    private data class HelperCommand(val message: JSONObject,val fallback: () -> Unit,val complete: () -> Unit,val reply: ((JSONObject) -> Unit)?)
     private val helperPending = sortedMapOf<Int, HelperCommand>()
 
     private fun installHelper() {
@@ -264,8 +299,10 @@ object Engine {
                         helperPort = port
                         port.setDelegate(object : WebExtension.PortDelegate {
                             override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                                if (BuildConfig.DEBUG) Log.d(TAG, "helper: $message")
-                                (message as? JSONObject)?.optInt("id")?.let { helperPending.remove(it)?.complete?.invoke() }
+                                // Replies may contain credentials. Never log their payloads, even in debug.
+                                (message as? JSONObject)?.let { reply -> helperPending.remove(reply.optInt("id"))?.let {
+                                    it.reply?.invoke(reply); it.complete()
+                                } }
                             }
 
                             override fun onDisconnect(port: WebExtension.Port) {
@@ -289,13 +326,13 @@ object Engine {
     }
 
     /** Sends now, or as soon as the helper has started. [fallback] runs if the helper is missing. */
-    private fun toHelper(msg: JSONObject, complete: () -> Unit = {}, fallback: () -> Unit) {
+    private fun toHelper(msg: JSONObject, complete: () -> Unit = {}, reply: ((JSONObject) -> Unit)? = null, fallback: () -> Unit) {
         if (helperFailed) return fallback()
         val keep = JSONObject()
         Search.SETTINGS_COOKIES.forEach { (d, names) -> keep.put(d, JSONArray(names)) }
         val id = nextHelperId++
-        msg.put("id", id).put("keep", keep)
-        helperPending[id] = HelperCommand(msg,fallback,complete)
+        msg.put("id", id).put("keep", keep).put("keepSites",JSONArray(retentionPrefs?.let { LoginSites.read(it.loginSites) } ?: emptyList<String>()))
+        helperPending[id] = HelperCommand(msg,fallback,complete,reply)
         helperPort?.postMessage(msg)
     }
 

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">"备份与恢复"</string>
+    <string name="backup_create">"创建备份"</string>
+    <string name="backup_restore">"恢复备份"</string>
+    <string name="backup_choose_file">"选择备份文件"</string>
+    <string name="backup_password">"备份口令"</string>
+    <string name="backup_confirm_password">"确认口令"</string>
+    <string name="backup_password_hint">"口令至少 8 位。忘记口令将无法恢复。"</string>
+    <string name="backup_password_mismatch">"两次口令不一致"</string>
+    <string name="backup_identity_sites">"记住的网站浏览器标识"</string>
+    <string name="backup_identity_hint">"这份名单会反映你访问过的网站。"</string>
+    <string name="backup_private">"私密收藏"</string>
+    <string name="backup_unlock_private">"请先解锁私密空间"</string>
+    <string name="backup_credentials">"包含保留网站的登录凭据"</string>
+    <string name="backup_credentials_hint">"仅包含保留登录网站的 Cookie，恢复后可能直接登录账号。"</string>
+    <string name="backup_preview">"备份预览"</string>
+    <string name="backup_bookmarks">"收藏"</string>
+    <string name="backup_groups">"分组"</string>
+    <string name="backup_engines">"自定义搜索引擎"</string>
+    <string name="backup_login_sites">"保留登录的网站"</string>
+    <string name="backup_menu">"菜单布局"</string>
+    <string name="backup_merge">"合并"</string>
+    <string name="backup_replace">"替换"</string>
+    <string name="backup_merge_hint">"合并会整合名单，相同网址的收藏只保留一条。两种方式都会应用备份设置；替换会覆盖所包含的名单。"</string>
+    <string name="backup_created">"备份已保存"</string>
+    <string name="backup_restored">"备份已恢复"</string>
+    <string name="backup_write_failed">"无法保存备份，请选择其他位置。"</string>
+    <string name="backup_read_failed">"无法读取此备份文件。"</string>
+    <string name="backup_create_failed">"无法创建备份，请重试或减少备份内容。"</string>
+    <string name="backup_decrypt_failed">"口令错误、文件损坏或备份格式不支持。"</string>
+    <string name="backup_restore_failed">"恢复失败，请检查私密空间后重试。"</string>
+    <string name="login_sites_title">"保留登录的网站"</string>
+    <string name="login_sites_hint">"关闭保存 Cookie 后，这些网站仍保留 Cookie。名单本身不包含登录凭据。"</string>
+    <string name="login_site_address">"网站地址"</string>
+    <string name="login_site_invalid">"请输入有效的网站地址，最多保留 500 个网站。"</string>
+    <string name="login_site_remove">"移除 %1$s"</string>
+    <string name="privacy_backup_title">"加密备份"</string>
+    <string name="privacy_backup_body">"仅在你主动操作时创建备份，使用备份口令加密后写入所选位置。备份包含收藏与设置，可选包含记住的网站标识、已解锁的私密收藏和保留登录网站的登录 Cookie。其他 Cookie 和浏览记录不包含在内。恢复登录 Cookie 后可能直接登录账号；忘记备份口令将无法恢复。"</string>
+</resources>

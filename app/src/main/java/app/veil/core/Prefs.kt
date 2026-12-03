@@ -10,6 +10,8 @@ import kotlin.reflect.KProperty
 /** User settings, including explicitly remembered identity rules erased by panic. */
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("veil", Context.MODE_PRIVATE)
+    private class Slot(val read: () -> Any, val update: (Any) -> Unit)
+    private val slots = mutableMapOf<String,Slot>()
 
     /** 0 = system, 1 = light, 2 = dark */
     var theme by int("theme", 0)
@@ -74,6 +76,8 @@ class Prefs(context: Context) {
     var autoExport by bool("auto_export",false)
     /** Keep cookies and site storage between launches (stay logged in). History is never kept. */
     var keepCookies by bool("keep_cookies", true)
+    /** Explicit ordinary-site exceptions when general cookie retention is disabled. */
+    var loginSites by string("login_sites", "[]")
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
     var autoClear by bool("auto_clear", false)
     /** Wipe search engines' cookies at every start and exit, so searches can't be tied together. */
@@ -93,6 +97,42 @@ class Prefs(context: Context) {
     var autoClearDelay by int("auto_clear_delay", 3)
     var clearOnScreenOff by bool("clear_on_screen_off",false)
 
+    /** Deliberately excludes browsing traces, OS grants, prompts and update timestamps. */
+    fun backupSettings(includeSites: Boolean): org.json.JSONObject = org.json.JSONObject().apply {
+        BACKUP_KEYS.forEach { key -> put(key,slots.getValue(key).read()) }
+        if (includeSites) put("identity_sites",identitySites)
+    }
+
+    fun validateBackup(settings: org.json.JSONObject) {
+        settings.keys().forEach { key ->
+            require(key in BACKUP_KEYS || key == "identity_sites")
+            val current = slots.getValue(key).read(); val value = settings.get(key)
+            require(when (current) { is Int -> value is Int; is Boolean -> value is Boolean; is String -> value is String && value.length <= 2*1024*1024; else -> false })
+        }
+    }
+
+    fun restoreSettings(settings: org.json.JSONObject) {
+        validateBackup(settings)
+        check(sp.edit().apply {
+            settings.keys().forEach { key -> when (val value = settings.get(key)) {
+                is Int -> putInt(key,value); is Boolean -> putBoolean(key,value); is String -> putString(key,value)
+            } }
+        }.commit())
+        settings.keys().forEach { key -> slots.getValue(key).update(settings.get(key)) }
+    }
+
+    companion object {
+        val BACKUP_KEYS = setOf("theme","interface_style","glass_tint","eink","eink_binary","eink_contrast",
+            "eink_reduced_motion","eink_paging","eink_refresh","reader_font_size","reader_line_height","reader_width",
+            "reader_font","reader_justify","reader_palette","reader_images","reader_paging","page_zoom","tab_swipe",
+            "edge_gestures","volume_key_paging","pip_enabled","background_audio","player_gestures","player_swipe_seek",
+            "player_hold_speed","player_swipe_volume","player_swipe_brightness","app_icon","engine","custom_engines",
+            "search_shortcuts","sniff_depth","sniff_enabled","sniff_floating_button","adblock","https_strict","safe_browsing",
+            "doh","no_screenshots","ask_download_location","auto_export","keep_cookies","login_sites","auto_clear",
+            "clear_search_cookies","menu_labels","menu_layout","preview_volume","translation_target","translation_mode",
+            "browser_identity","auto_clear_delay","clear_on_screen_off","update_mirror","update_mirror_custom","auto_update_check")
+    }
+
     private fun int(key: String, def: Int) = pref(key, def, { k, d -> getInt(k, d) }, { k, v -> putInt(k, v) })
     private fun long(key: String, def: Long) = pref(key, def, { k, d -> getLong(k, d) }, { k, v -> putLong(k, v) })
     private fun bool(key: String, def: Boolean) =
@@ -100,13 +140,17 @@ class Prefs(context: Context) {
     private fun string(key: String, def: String) =
         pref(key, def, { k, d -> getString(k, d) ?: d }, { k, v -> putString(k, v) })
 
-    private fun <T> pref(
+    private fun <T : Any> pref(
         key: String,
         def: T,
         get: SharedPreferences.(String, T) -> T,
         put: SharedPreferences.Editor.(String, T) -> Unit,
     ) = object : ReadWriteProperty<Any?, T> {
         private val state = mutableStateOf(sp.get(key, def))
+        init {
+            @Suppress("UNCHECKED_CAST")
+            slots[key] = Slot({ state.value }, { state.value = it as T })
+        }
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
             state.value = value
