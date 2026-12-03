@@ -4,11 +4,15 @@ import app.veil.R
 import app.veil.BuildConfig
 import app.veil.core.tr
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.StatFs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import app.veil.browser.Resource
 import app.veil.core.Prefs
 import app.veil.vault.Vault
@@ -32,7 +36,11 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     val exports = ExportOperations(context, store)
     val tasks = mutableStateListOf<DownloadTask>()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val slots = Semaphore(2)
+    private val gate = TransferGate()
+    private val bandwidth = ByteRateLimiter()
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private var unmetered by mutableStateOf(isUnmetered())
+    var confirmRecording: (suspend () -> Boolean)? = null
     private val jobs = mutableMapOf<String, Job>()
     private var ready = CompletableDeferred<Unit>()
     private var generation = 0
@@ -60,6 +68,18 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
     }
 
     init {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private fun update() { scope.launch { unmetered = isUnmetered() } }
+            override fun onAvailable(network: Network) = update()
+            override fun onLost(network: Network) = update()
+            override fun onCapabilitiesChanged(network: Network,capabilities: NetworkCapabilities) = update()
+        }
+        connectivity.registerDefaultNetworkCallback(callback)
+        scope.launch {
+            snapshotFlow { DownloadRules(prefs.downloadWifiOnly,prefs.downloadSimultaneous.coerceIn(1,5),
+                prefs.downloadConnections.coerceIn(1,8),prefs.downloadMegabytes.takeIf { it in listOf(0,1,2,5,10) } ?: 0) to unmetered }
+                .collect { (rules,network) -> gate.update(rules,network); bandwidth.update(rules.megabytes) }
+        }
         exports.onChanged = { changed() }
         automaticExports.onChanged = { changed() }
         val loadedGeneration = generation
@@ -96,7 +116,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         val offset = parts.sumOf { it.length }
         val extent = withContext(Dispatchers.IO) {
             checkSpace(bytes.size.toLong()); val pending = store.begin(task)
-            try { pending.writer.write(bytes); store.commit(pending,offset) }
+            try { bandwidth.acquire(bytes.size); pending.writer.write(bytes); store.commit(pending,offset) }
             finally { pending.writer.close(); bytes.fill(0) }
         }
         if (!task.authorized) {
@@ -180,7 +200,17 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
             val runningJob = currentCoroutineContext()[Job]
             var speedUpdates: Job? = null
             try {
-                slots.withPermit {
+                // A small manifest inspection identifies live streams before the Wi-Fi gate.
+                // Recordings cannot wait for a different network without losing live content.
+                var initialPlan = if (task.resource.playlist || task.resource.audioUrl.isNotEmpty())
+                    inspectMedia(task) else null
+                task.liveRecording = initialPlan?.live == true
+                if (task.liveRecording && confirmRecording?.invoke() != true) throw CancellationException("Recording declined")
+                val lease = gate.acquire(task.liveRecording) { waiting ->
+                    task.state = if (waiting) DownloadState.WAITING_WIFI else DownloadState.QUEUED; changed()
+                }
+                task.transferLease = lease
+                try {
                     task.state = DownloadState.RUNNING; changed()
                     task.transfer.reset(android.os.SystemClock.elapsedRealtime())
                     speedUpdates = launch {
@@ -189,9 +219,12 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                     var failures = 0
                     while (true) {
                         try {
+                            awaitNetwork(task)
                             withContext(Dispatchers.IO) {
                                 if (incoming != null) copyExtents(task, incoming, 0, task.total) { recordParts(task, it, sorted = false) }
-                                else if (task.resource.playlist || task.resource.audioUrl.isNotEmpty()) downloadMedia(task) else downloadFile(task)
+                                else if (initialPlan != null || task.resource.playlist || task.resource.audioUrl.isNotEmpty()) {
+                                    val first = initialPlan; initialPlan = null; downloadMedia(task,first)
+                                } else downloadFile(task)
                             }
                             break
                         } catch (e: CancellationException) { throw e }
@@ -208,7 +241,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                         persist()
                         automaticExports.enqueue(task)
                     }
-                }
+                } finally { task.transferLease = null; lease.close() }
             } catch (_: CancellationException) {
                 if (task.authorized && task.state != DownloadState.COMPLETE) task.state = DownloadState.PAUSED
             } catch (e: Exception) {
@@ -252,7 +285,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         checkSpace(if (total > 0) (total - task.parts.sumOf { it.length }).coerceAtLeast(0) else CryptoFile.EXTENT.toLong())
         if (ranged && validator.isNotEmpty()) {
             val ranges = missingRanges(task.parts, total)
-            val connections = Semaphore(4)
+            val connections = Semaphore(task.transferLease?.connections ?: 4)
             coroutineScope { ranges.map { range -> async { connections.withPermit {
                 val response = fetcher.get(task.id, task.resource.url, task.headers, range.first, range.last, validator)
                 try {
@@ -282,13 +315,29 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         if (total >= 0 && task.parts.sumOf { it.length } != total) throw DownloadFailure(tr(R.string.ui_the_file_has_not_finished_downloading))
     }
 
-    private suspend fun downloadMedia(task: DownloadTask) {
+    private suspend fun inspectMedia(task: DownloadTask): MediaPlan {
+        var failures = 0
+        while (true) {
+            try { return withContext(Dispatchers.IO) { planner.load(task.id,task.resource.copy(headers = task.headers),task.selection) } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (e is DownloadFailure && (e.status in listOf(401,403,404,410) || e.drm)) throw e
+                if (failures++ >= 3) throw e
+                delay(1000L shl (failures-1))
+            }
+        }
+    }
+
+    private suspend fun downloadMedia(task: DownloadTask,initialPlan: MediaPlan? = null) {
         val keyCache = mutableMapOf<String, ByteArray>()
+        var first = initialPlan
         try {
             do {
                 currentCoroutineContext().ensureActive()
                 val resource = task.resource.copy(headers = task.headers)
-                val plan = planner.load(task.id, resource, task.selection)
+                val plan = first ?: planner.load(task.id, resource, task.selection)
+                first = null
+                if (plan.live && !task.liveRecording) throw DownloadFailure(tr(R.string.download_live_changed))
                 val variant = plan.choose(task.selection)
                 withContext(Dispatchers.Main) {
                     task.selection = variant.id
@@ -309,7 +358,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                 }.sortedBy { it.third }
                 if (!plan.live) {
                     val positions = variant.tracks.associate { track -> track.id to track.segments.mapIndexed { i, segment -> segment.id to i }.toMap() }
-                    for (batch in work.chunked(4)) {
+                    for (batch in work.chunked(task.transferLease?.connections ?: 4)) {
                         val pending = batch.filter { (trackId, segment, _) -> task.tracks.first { it.id == trackId }.segments.none { it.id == segment.id } }
                         for ((trackId, segment, _) in pending) {
                             for (item in listOfNotNull(segment.init, segment)) item.keyUrl?.let { url ->
@@ -387,12 +436,14 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
             while (expected < 0 || copied < expected) {
                 currentCoroutineContext().ensureActive()
                 check(task.authorized)
+                awaitNetwork(task)
                 if (pending == null) { checkSpace(CryptoFile.EXTENT.toLong()); pending = store.begin(task) }
                 val count = minOf(buffer.size.toLong(), CryptoFile.EXTENT - pending.writer.length,
                     if (expected < 0) Long.MAX_VALUE else expected - copied).toInt()
                 val n = input.read(buffer, 0, count)
                 if (n < 0) break
                 if (n == 0) continue
+                bandwidth.acquire(n)
                 task.transfer.add(n)
                 pending.writer.write(buffer, 0, n); copied += n
                 if (pending.writer.length == CryptoFile.EXTENT.toLong()) {
@@ -562,6 +613,14 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         withContext(Dispatchers.IO) { store.save(snapshot, storeEpoch, version, opened) }
     }
     private fun changed() { onChanged?.invoke() }
+    private fun isUnmetered(): Boolean = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    private suspend fun awaitNetwork(task: DownloadTask) = withContext(Dispatchers.Main.immediate) {
+        task.transferLease?.awaitNetwork { waiting ->
+            if (waiting && task.state != DownloadState.WAITING_WIFI) { task.state = DownloadState.WAITING_WIFI; task.speed = 0; changed() }
+            else if (!waiting && task.state == DownloadState.WAITING_WIFI) { task.state = DownloadState.RUNNING; changed() }
+        }
+    }
     private fun checkSpace(required: Long) {
         if (StatFs(store.directory.absolutePath).availableBytes < required + 16L * 1024 * 1024) throw DownloadFailure(tr(R.string.ui_not_enough_storage))
     }

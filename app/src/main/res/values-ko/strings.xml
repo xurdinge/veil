@@ -495,4 +495,24 @@
     <string name="privacy_clear_body">"시작할 때 캐시, HTTP 인증 정보와 사이트 권한을 지웁니다. 쿠키는 모두 유지, 선택한 사이트만 유지, 유지하지 않음 중 선택합니다. 선택한 사이트만 유지할 때도 일반 쿠키는 디스크에 저장되며 시작, 종료 및 앱을 떠난 후 자동 삭제 시 목록 밖 사이트와 저장소를 지웁니다. 검색 설정 쿠키의 예외는 유지됩니다. 모두 삭제하면 선택한 사이트 데이터도 지우지만 확장 규칙과 앱 설정은 남깁니다. 내보낸 파일은 삭제하지 않습니다. Android나 다른 앱은 클립보드와 시스템 관리 데이터를 보관할 수 있습니다."</string>
     <string name="privacy_choices_title">"사용자의 선택과 외부 서비스"</string>
     <string name="privacy_choices_body">"Android 설정에서 권한을 변경하고 자동 확인을 끄거나 앱 데이터를 삭제하거나 앱을 제거할 수 있습니다. 웹사이트와 선택한 제공업체는 IP 주소 및 요청한 서비스를 제공하는 데 필요한 정보를 받으며 해당 업체의 개인정보 처리방침이 적용됩니다. 분리, 암호화 및 삭제는 네트워크 익명성을 보장하지 않습니다. 이 문서는 오프라인으로 읽을 수 있으며 앱 업데이트와 함께 개정됩니다."</string>
+    <string name="site_storage_incompatible">"이 Gecko 버전의 사이트 저장소와 호환되지 않습니다"</string>
+    <string name="site_data_clear">"사이트 데이터 지우기"</string>
+    <string name="site_data_clear_one">"%1$s의 쿠키와 저장소를 지울까요?"</string>
+    <string name="site_data_clear_many">"선택한 사이트(%1$d개)의 쿠키와 저장소를 지울까요?"</string>
+    <string name="site_data_search">"사이트 검색"</string>
+    <string name="site_data_clear_unretained">"보관하지 않는 사이트 지우기"</string>
+    <string name="site_data_usage">"쿠키: %1$d · %2$s"</string>
+    <string name="site_data_keep">"%1$s 로그인 유지"</string>
+    <string name="site_data_clear_all">"모든 사이트 데이터 지우기"</string>
+    <string name="download_rules">"다운로드 규칙"</string>
+    <string name="download_wifi_only">"Wi-Fi에서만 다운로드"</string>
+    <string name="download_simultaneous">"동시 다운로드 수"</string>
+    <string name="download_connections">"파일당 연결 수"</string>
+    <string name="download_speed_limit">"전체 속도 제한"</string>
+    <string name="download_unlimited">"무제한"</string>
+    <string name="download_megabytes">"%1$d MB/s"</string>
+    <string name="download_waiting_wifi">"Wi-Fi 대기 중"</string>
+    <string name="download_live_changed">"실시간 스트림으로 변경되었습니다. 녹화를 다시 시작하세요."</string>
+    <string name="download_recording_warning">"녹화는 데이터 요금이 부과되는 네트워크에서도 계속됩니다. 중단되면 실시간 콘텐츠가 손실될 수 있습니다. 녹화를 시작할까요?"</string>
+    <string name="download_recording_start">"녹화 시작"</string>
 </resources>

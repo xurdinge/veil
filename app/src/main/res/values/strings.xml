@@ -502,4 +502,24 @@
     <string name="privacy_clear_body">"Startup clears cache, HTTP credentials and site permissions. Cookie retention offers all websites, selected websites, or none. Selected mode stores ordinary cookies on disk and clears unselected websites and their storage on startup, exit and automatic clearing. Search-setting cookies remain exceptions. Clear all removes even selected website data, while preserving extension rules and app preferences. Exported files are not deleted. Android or other apps may retain clipboard or system-managed data."</string>
     <string name="privacy_choices_title">"Your choices and third parties"</string>
     <string name="privacy_choices_body">"You can change permissions in Android settings, disable automatic checks, clear app data or uninstall. Sites and chosen providers receive requests including your IP address and information required by the requested service; their own privacy policies apply. Isolation, encryption and clearing do not provide anonymous networking. This bundled policy can be read offline and is revised with app updates."</string>
+    <string name="site_storage_incompatible">"Website storage is incompatible with this Gecko version"</string>
+    <string name="site_data_clear">"Clear website data"</string>
+    <string name="site_data_clear_one">"Clear cookies and storage for %1$s?"</string>
+    <string name="site_data_clear_many">"Clear cookies and storage for the selected websites (%1$d)?"</string>
+    <string name="site_data_search">"Search websites"</string>
+    <string name="site_data_clear_unretained">"Clear unretained websites"</string>
+    <string name="site_data_usage">"Cookies: %1$d · %2$s"</string>
+    <string name="site_data_keep">"Keep login for %1$s"</string>
+    <string name="site_data_clear_all">"Clear all website data"</string>
+    <string name="download_rules">"Download rules"</string>
+    <string name="download_wifi_only">"Download over Wi-Fi only"</string>
+    <string name="download_simultaneous">"Simultaneous downloads"</string>
+    <string name="download_connections">"Connections per file"</string>
+    <string name="download_speed_limit">"Total speed limit"</string>
+    <string name="download_unlimited">"Unlimited"</string>
+    <string name="download_megabytes">"%1$d MB/s"</string>
+    <string name="download_waiting_wifi">"Waiting for Wi-Fi"</string>
+    <string name="download_live_changed">"This resource is now live. Start it again to record."</string>
+    <string name="download_recording_warning">"Recording continues on metered networks. An interruption may lose live content. Start recording?"</string>
+    <string name="download_recording_start">"Start recording"</string>
 </resources>

@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import tempfile
 import os
+import sys
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -23,6 +25,11 @@ def main():
     parser.add_argument('--draft',action='store_true')
     parser.add_argument('--sdk',type=pathlib.Path,default=os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT'))
     args = parser.parse_args()
+    subprocess.run([sys.executable,str(ROOT/'tools/check_site_storage_contract.py')],check=True)
+    with zipfile.ZipFile(args.apk) as archive:
+        proof=json.loads(archive.read('assets/site-storage-contract.json'))
+    if proof != json.loads((ROOT/'app/src/main/assets/site-storage-contract.json').read_text('utf-8')):
+        raise SystemExit('APK storage verification does not match this checkout. Rebuild before publishing.')
     config = (ROOT/'app/build.gradle.kts').read_text(encoding='utf-8')
     version = re.search(r'versionName = "([0-9.]+)"',config)[1]
     code = int(re.search(r'versionCode = (\d+)',config)[1])

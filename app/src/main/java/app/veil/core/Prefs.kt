@@ -74,6 +74,10 @@ class Prefs(context: Context) {
     var exportFolderName by string("download_folder_name", "")
     var askExportLocation by bool("ask_download_location", false)
     var autoExport by bool("auto_export",false)
+    var downloadWifiOnly by bool("download_wifi_only",false)
+    var downloadSimultaneous by int("download_simultaneous",2)
+    var downloadConnections by int("download_connections",4)
+    var downloadMegabytes by int("download_megabytes",0)
     private var legacyKeepCookies by bool("keep_cookies", true)
     private var cookieModeValue by int("cookie_mode",CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal)
     var cookieMode: CookieMode
@@ -115,16 +119,20 @@ class Prefs(context: Context) {
         BACKUP_KEYS.forEach { key -> put(key,slots.getValue(key).read()) }
         put("keep_cookies",cookieMode == CookieMode.ALL)
         put("cookie_mode",cookieMode.ordinal)
+        DOWNLOAD_RULE_KEYS.forEach { put(it,slots.getValue(it).read()) }
         if (includeSites) put("identity_sites",identitySites)
     }
 
     fun validateBackup(settings: org.json.JSONObject) {
         settings.keys().forEach { key ->
-            require(key in BACKUP_KEYS || key == "identity_sites" || key == "cookie_mode")
+            require(key in BACKUP_KEYS || key in DOWNLOAD_RULE_KEYS || key == "identity_sites" || key == "cookie_mode")
             val current = slots.getValue(key).read(); val value = settings.get(key)
             require(when (current) { is Int -> value is Int; is Boolean -> value is Boolean; is String -> value is String && value.length <= 2*1024*1024; else -> false })
         }
         if (settings.has("cookie_mode")) require(settings.getInt("cookie_mode") in CookieMode.entries.indices)
+        if (settings.has("download_simultaneous")) require(settings.getInt("download_simultaneous") in 1..5)
+        if (settings.has("download_connections")) require(settings.getInt("download_connections") in 1..8)
+        if (settings.has("download_megabytes")) require(settings.getInt("download_megabytes") in listOf(0,1,2,5,10))
     }
 
     fun restoreSettings(settings: org.json.JSONObject) {
@@ -142,6 +150,8 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        // Optional v1 backup fields, so backups made before download rules remain readable.
+        val DOWNLOAD_RULE_KEYS = setOf("download_wifi_only","download_simultaneous","download_connections","download_megabytes")
         val BACKUP_KEYS = setOf("theme","interface_style","glass_tint","eink","eink_binary","eink_contrast",
             "eink_reduced_motion","eink_paging","eink_refresh","reader_font_size","reader_line_height","reader_width",
             "reader_font","reader_justify","reader_palette","reader_images","reader_paging","page_zoom","tab_swipe",

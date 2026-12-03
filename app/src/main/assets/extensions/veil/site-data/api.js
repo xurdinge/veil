@@ -10,7 +10,13 @@ function ordinary(p) {
     !a.geckoViewSessionContextId && !a.userContextId;
 }
 function siteOf(host) {
+  if (host.includes(":")) return host.replace(/^\[|\]$/g, "");
   try { return Services.eTLD.getSchemelessSiteFromHost(host); } catch (_) { return host; }
+}
+function cookiePrincipal(c) {
+  const host = c.rawHost.includes(":") && !c.rawHost.startsWith("[") ? `[${c.rawHost}]` : c.rawHost;
+  return Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+    "https://" + host + ChromeUtils.originAttributesToSuffix(c.originAttributes));
 }
 function owner(p) {
   const a = p.originAttributes;
@@ -35,14 +41,50 @@ this.veilSiteData = class extends ExtensionCommon.ExtensionAPI {
         const sites = new Set(principals.filter(ordinary).map(owner).filter(Boolean));
         // Values, cookie names and private/container origins never leave this parent API.
         const cookieSites = new Set();
+        const diskCookies = Object.create(null);
         for (const c of Services.cookies.cookies) {
           const a = c.originAttributes;
           if (a.privateBrowsingId || a.geckoViewSessionContextId || a.userContextId) continue;
-          const p = Services.scriptSecurityManager.createContentPrincipalFromOrigin(
-            "https://" + c.rawHost + ChromeUtils.originAttributesToSuffix(a));
-          const site = owner(p); if (site) cookieSites.add(site);
+          const p = cookiePrincipal(c);
+          const site = owner(p);
+          if (site) {
+            cookieSites.add(site);
+            // nsICookie metadata only: never access .value, including for HttpOnly cookies.
+            if (!c.isSession) diskCookies[site] = (diskCookies[site] || 0) + 1;
+          }
         }
-        return { sites: [...sites].sort(), cookieSites: [...cookieSites].sort() };
+        return { sites: [...sites].sort(), cookieSites: [...cookieSites].sort(), diskCookies };
+      },
+      async clearCookies(sites) {
+        const selected = checkedSites(sites);
+        // Copy the enumerator before mutating the jar. Values are never read.
+        const cookies = [...Services.cookies.cookies];
+        for (const c of cookies) {
+          const a = c.originAttributes;
+          if (a.privateBrowsingId || a.geckoViewSessionContextId || a.userContextId) continue;
+          const p = cookiePrincipal(c);
+          if (selected.has(owner(p))) Services.cookies.remove(c.host,c.name,c.path,a);
+        }
+      },
+      async prepareClear(site) {
+        checkedSites([site]);
+        const principals = await new PrincipalsCollector().getAllPrincipals();
+        // GeckoView's base-domain API has no container filter. Use it only when all affected
+        // principals belong to this ordinary site; otherwise clear exact ordinary principals.
+        const unsafe = principals.some(p => {
+          if (!["http","https"].some(s => p.schemeIs(s))) return false;
+          return (siteOf(p.host) === site || owner(p) === site) && (!ordinary(p) || owner(p) !== site);
+        });
+        if (unsafe) {
+          const flags = Ci.nsIClearDataService.CLEAR_DOM_QUOTA |
+            Ci.nsIClearDataService.CLEAR_DOM_PUSH_NOTIFICATIONS | Ci.nsIClearDataService.CLEAR_REPORTS;
+          for (const p of principals) {
+            if (!ordinary(p) || owner(p) !== site) continue;
+            await new Promise((resolve,reject) => Services.clearData.deleteDataFromPrincipal(p,false,flags,
+              failed => failed ? reject(new Error("Site storage clearing failed")) : resolve()));
+          }
+        }
+        return { native: !unsafe };
       },
       async clearExcept(keepSites, onlySites) {
         const keep = checkedSites(keepSites), only = checkedSites(onlySites);

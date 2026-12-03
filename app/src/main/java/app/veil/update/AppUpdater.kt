@@ -197,6 +197,18 @@ internal object UpdateApk {
             archive.versionName != candidate.versionName || archive.applicationInfo?.minSdkVersion != candidate.minSdk ||
             candidate.minSdk > Build.VERSION.SDK_INT || signers.isNullOrEmpty() || trusted.isNullOrEmpty() ||
             signers.toSet() != trusted.toSet()) throw UpdateIntegrityFailure()
+        try {
+            java.util.zip.ZipFile(file).use { zip ->
+                val entry = zip.getEntry("assets/site-storage-contract.json") ?: throw UpdateIntegrityFailure()
+                if (entry.size !in 1..4096) throw UpdateIntegrityFailure()
+                val proof = zip.getInputStream(entry).bufferedReader().use { org.json.JSONObject(it.readText()) }
+                if (proof.getInt("contract") != app.veil.core.SiteStorage.CONTRACT || !proof.getBoolean("passed") ||
+                    !proof.getString("gecko").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) ||
+                    !proof.getString("sourceSha256").matches(Regex("[a-f0-9]{64}"))) throw UpdateIntegrityFailure()
+            }
+            app.veil.core.SiteStorage.scan(context.filesDir)
+        } catch (e: UpdateIntegrityFailure) { throw e }
+        catch (_: Exception) { throw UpdateIntegrityFailure() }
     }
 
 }

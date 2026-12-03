@@ -243,6 +243,7 @@ class AppState(context: Context) {
     var cancelExports: (() -> Unit)? = null
 
     init {
+        downloads.confirmRecording = ::confirmRecordingStart
         browser.onPageTurn = ::onPageTurn
         downloads.onStopCapture = { task -> captures.entries.firstOrNull { it.value === task }?.key?.let { id ->
             browser.tabs.firstOrNull { it.id == id }?.sniffer?.requestRecording(false)
@@ -308,6 +309,17 @@ class AppState(context: Context) {
             val existing = downloads.find(resource)
             if (existing != null && existing.state == app.veil.download.DownloadState.FAILED) downloads.resume(existing)
             else downloads.enqueue(resource, selection)
+        }
+    }
+
+    suspend fun confirmRecordingStart(): Boolean = withContext(Dispatchers.Main.immediate) {
+        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+            val id = browser.nextId()
+            browser.requests += app.veil.browser.UiRequest.Message(id,tr(R.string.ui_record_playback),tr(R.string.download_recording_warning),
+                confirm = tr(R.string.download_recording_start),cancel = tr(R.string.ui_cancel)) { yes ->
+                if (continuation.isActive) continuation.resumeWith(Result.success(yes))
+            }
+            continuation.invokeOnCancellation { scope.launch { browser.requests.removeAll { it.id == id } } }
         }
     }
 

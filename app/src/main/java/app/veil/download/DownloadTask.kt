@@ -10,7 +10,7 @@ import app.veil.browser.ResourceKind
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class DownloadState(@param:androidx.annotation.StringRes private val labelId: Int) { QUEUED(R.string.ui_queued), RUNNING(R.string.ui_downloading), RECORDING(R.string.ui_recording), PAUSED(R.string.ui_paused), FAILED(R.string.ui_download_failed), COMPLETE(R.string.ui_completed) ;
+enum class DownloadState(@param:androidx.annotation.StringRes private val labelId: Int) { QUEUED(R.string.ui_queued), WAITING_WIFI(R.string.download_waiting_wifi), RUNNING(R.string.ui_downloading), RECORDING(R.string.ui_recording), PAUSED(R.string.ui_paused), FAILED(R.string.ui_download_failed), COMPLETE(R.string.ui_completed) ;
     val label: String get() = tr(labelId)
 }
 data class Extent(val id: String, val offset: Long, val length: Long)
@@ -33,8 +33,10 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     @Volatile var authorized = true
     @Volatile var stopRecording = false
     var resumeRequested = false
+    var liveRecording = false
+    internal var transferLease: TransferGate.Lease? = null
     val transfer = TransferRate()
-    val active get() = state == DownloadState.RUNNING || state == DownloadState.RECORDING || state == DownloadState.QUEUED
+    val active get() = state == DownloadState.RUNNING || state == DownloadState.RECORDING || state == DownloadState.QUEUED || state == DownloadState.WAITING_WIFI
     /** Recorded from a page's player rather than fetched from a URL; it can never be resumed. */
     val capture get() = resource.url.contains("#veil-capture-")
     val media get() = tracks.isNotEmpty()
@@ -45,7 +47,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     fun toJson(wrapped: String): JSONObject = JSONObject().put("id", id).put("k", wrapped).put("a", added)
         .put("n", name).put("s", state.name).put("u", resource.url).put("p", resource.page).put("t", resource.title)
         .put("m", resource.mime).put("kind", resource.kind.name).put("total", total).put("v", validator)
-        .put("sel", selection).put("e", error).put("h", JSONObject(headers)).put("audio",resource.audioUrl)
+        .put("sel", selection).put("e", error).put("h", JSONObject(headers)).put("audio",resource.audioUrl).put("live",liveRecording)
         .put("manifest",if (state == DownloadState.COMPLETE) "" else resource.inlineManifest)
         .put("origins",if (state == DownloadState.COMPLETE) JSONObject() else JSONObject(resource.originHeaders)).put("parts", partsJson(parts))
         .put("tracks", JSONArray().apply { tracks.forEach { t -> put(JSONObject().put("id", t.id).put("mime", t.mime).put("codecs", t.codecs)
@@ -64,7 +66,8 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
                 } }.orEmpty(),audioUrl = o.optString("audio"),inlineManifest = o.optString("manifest"))
             return DownloadTask(o.getString("id"), vault, key, o.getLong("a"), r).apply {
                 name = o.getString("n"); total = o.optLong("total", -1); validator = o.optString("v"); selection = o.optString("sel")
-                state = DownloadState.valueOf(o.getString("s")).let { if (it == DownloadState.RUNNING || it == DownloadState.RECORDING || it == DownloadState.QUEUED) DownloadState.PAUSED else it }
+                liveRecording = o.optBoolean("live")
+                state = DownloadState.valueOf(o.getString("s")).let { if (it == DownloadState.RUNNING || it == DownloadState.RECORDING || it == DownloadState.QUEUED || it == DownloadState.WAITING_WIFI) DownloadState.PAUSED else it }
                 error = o.optString("e"); parts = partsFrom(o.optJSONArray("parts") ?: JSONArray())
                 val ts = o.optJSONArray("tracks") ?: JSONArray()
                 tracks = (0 until ts.length()).map { i -> val t = ts.getJSONObject(i); val ss = t.getJSONArray("segments")

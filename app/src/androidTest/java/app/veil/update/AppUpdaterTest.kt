@@ -74,7 +74,7 @@ class AppUpdaterTest {
     @Test fun apkVerificationRejectsForeignSignaturesPackagesDowngradesAndTampering() {
         val (valid,release) = fixture("valid")
         UpdateApk.verify(context,valid,release)
-        for (name in listOf("wrong-signer","wrong-package","old-version")) {
+        for (name in listOf("wrong-signer","wrong-package","old-version","no-storage-contract")) {
             val (file,candidate) = fixture(name)
             assertThrows(UpdateIntegrityFailure::class.java) { UpdateApk.verify(context,file,candidate) }
         }

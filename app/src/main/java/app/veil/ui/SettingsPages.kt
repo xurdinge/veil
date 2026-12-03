@@ -30,13 +30,13 @@ enum class SettingsPage(@param:androidx.annotation.StringRes val titleId: Int) {
     INTERACTION(R.string.settings_interaction), READING(R.string.settings_reading), MEDIA(R.string.settings_media),
     PRIVACY(R.string.ui_privacy_and_security), DATA(R.string.settings_data), DOWNLOAD(R.string.settings_downloads), ABOUT(R.string.ui_about), TRANSLATION(R.string.ui_page_translation), SHORTCUTS(R.string.ui_quick_search), SNIFF(R.string.ui_sniffer), ICONS(R.string.ui_app_icon), UPDATE(R.string.update_title)
     , EINK(R.string.eink_settings), UPDATE_MIRRORS(R.string.update_mirrors), PLAYER_GESTURES(R.string.player_gestures),
-    TERMS(R.string.legal_terms), PRIVACY_POLICY(R.string.legal_privacy), BACKUP(R.string.backup_title), SITE_DATA(R.string.site_data_title);
+    TERMS(R.string.legal_terms), PRIVACY_POLICY(R.string.legal_privacy), BACKUP(R.string.backup_title), SITE_DATA(R.string.site_data_title), DOWNLOAD_RULES(R.string.download_rules);
     val title: String get() = tr(titleId)
     val parent: SettingsPage? get() = when (this) {
         ADBLOCK -> PRIVACY
         TRANSLATION -> WEB
         SHORTCUTS -> SEARCH
-        SNIFF -> DOWNLOAD
+        SNIFF, DOWNLOAD_RULES -> DOWNLOAD
         ICONS, EINK -> APPEARANCE
         UPDATE -> ABOUT
         UPDATE_MIRRORS -> UPDATE
@@ -82,7 +82,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
             IconBtn(Icons.Rounded.Search,tr(R.string.settings_search),onClick = { searchOpen = true })
         }
         key(page) {
-            Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            Column(Modifier.weight(1f).then(if (page == SettingsPage.SITE_DATA) Modifier else Modifier.verticalScroll(scroll))) {
                 if (glass) Text(title,style = T.large,color = c.text,modifier = Modifier.padding(horizontal = D.s6,vertical = D.s2).onSizeChanged { titleHeight = it.height })
                 if (page == null) {
                     val groups = listOf(
@@ -145,8 +145,10 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     }
                     SettingsPage.BACKUP -> BackupSettings(app,active)
                     SettingsPage.SITE_DATA -> SiteDataSettings(app,active)
+                    SettingsPage.DOWNLOAD_RULES -> DownloadRulesSettings(app)
                     SettingsPage.DOWNLOAD -> {
                         Group { ValueRow(tr(R.string.ui_sniffer),if (p.sniffEnabled) SniffDepth.from(p.sniffDepth).label else tr(R.string.ui_enable_manually)) { app.openSettings(SettingsPage.SNIFF) } }
+                        Group { ValueRow(tr(R.string.download_rules),"") { app.openSettings(SettingsPage.DOWNLOAD_RULES) } }
                         Group(tr(R.string.ui_export)) {
                             ListRow(tr(R.string.ui_export_location),caption = p.exportFolderName.ifBlank { tr(R.string.ui_choose_each_time) },onClick = { scope.launch {
                                 try { app.pickExportFolder?.invoke(true) } catch (e: kotlinx.coroutines.CancellationException) { throw e }

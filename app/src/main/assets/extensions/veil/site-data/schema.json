@@ -34,6 +34,34 @@
         "returns": {
           "type": "any"
         }
+      },
+      {
+        "name": "clearCookies",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "sites",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      {
+        "name": "prepareClear",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "site",
+            "type": "string"
+          }
+        ],
+        "returns": {
+          "type": "any"
+        }
       }
     ]
   }

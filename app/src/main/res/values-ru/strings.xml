@@ -495,4 +495,24 @@
     <string name="privacy_clear_body">"При запуске очищаются кэш, HTTP-учётные данные и разрешения сайтов. Cookie можно сохранять для всех сайтов, только выбранных или не сохранять. В выборочном режиме обычные cookie записываются на диск; при запуске, выходе и автоочистке удаляются данные сайтов вне списка. Исключения для поисковых настроек не меняются. Полная очистка удаляет и данные выбранных сайтов, сохраняя правила расширений и настройки приложения. Экспортированные файлы не удаляются. Android и другие приложения могут сохранять буфер обмена и системные данные."</string>
     <string name="privacy_choices_title">"Ваш выбор и сторонние службы"</string>
     <string name="privacy_choices_body">"Вы можете изменить разрешения в Android, отключить автопроверку, очистить данные или удалить приложение. Сайты и выбранные поставщики получают IP-адрес и сведения, необходимые для запрошенной услуги; действуют их политики конфиденциальности. Изоляция, шифрование и очистка не обеспечивают анонимность сети. Этот документ доступен офлайн и обновляется вместе с приложением."</string>
+    <string name="site_storage_incompatible">"Хранилище сайтов несовместимо с этой версией Gecko"</string>
+    <string name="site_data_clear">"Удалить данные сайтов"</string>
+    <string name="site_data_clear_one">"Удалить cookie и хранилище сайта %1$s?"</string>
+    <string name="site_data_clear_many">"Удалить cookie и хранилища выбранных сайтов (%1$d)?"</string>
+    <string name="site_data_search">"Поиск сайтов"</string>
+    <string name="site_data_clear_unretained">"Удалить несохранённые сайты"</string>
+    <string name="site_data_usage">"Cookie: %1$d · %2$s"</string>
+    <string name="site_data_keep">"Сохранять вход на %1$s"</string>
+    <string name="site_data_clear_all">"Удалить все данные сайтов"</string>
+    <string name="download_rules">"Правила загрузки"</string>
+    <string name="download_wifi_only">"Загружать только по Wi-Fi"</string>
+    <string name="download_simultaneous">"Одновременные загрузки"</string>
+    <string name="download_connections">"Соединений на файл"</string>
+    <string name="download_speed_limit">"Общий лимит скорости"</string>
+    <string name="download_unlimited">"Без ограничений"</string>
+    <string name="download_megabytes">"%1$d МБ/с"</string>
+    <string name="download_waiting_wifi">"Ожидание Wi-Fi"</string>
+    <string name="download_live_changed">"Ресурс стал прямой трансляцией. Начните запись заново."</string>
+    <string name="download_recording_warning">"Запись продолжится и в сети с оплатой трафика. При обрыве часть трансляции может быть потеряна. Начать запись?"</string>
+    <string name="download_recording_start">"Начать запись"</string>
 </resources>

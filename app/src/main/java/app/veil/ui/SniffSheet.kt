@@ -114,7 +114,11 @@ fun SniffSheet(app: AppState) {
         }
         Hairline()
         SniffDepthInline(tab?.sniffer?.depth ?: SniffDepth.from(app.prefs.sniffDepth),app::setSniffDepth)
-        if (tab != null) SwitchRow(tr(R.string.ui_record_playback),tab.sniffer.recording) { enabled -> tab.sniffer.requestRecording(enabled); if (enabled) tab.session.reload() }
+        if (tab != null) SwitchRow(tr(R.string.ui_record_playback),tab.sniffer.recording) { enabled -> scope.launch {
+            if (!enabled || app.confirmRecordingStart()) {
+                if (tab in app.browser.tabs) { tab.sniffer.requestRecording(enabled); if (enabled) tab.session.reload() }
+            }
+        } }
         if (tab?.sniffer?.recordingError?.isNotEmpty() == true) Text(tab.sniffer.recordingError,style = T.caption,color = c.danger,modifier = Modifier.padding(horizontal = D.s4))
         val visible = filtered.filter { rejected[it.url] != true }
         LazyColumn(Modifier.fillMaxWidth().then(if (scrollControls) Modifier else Modifier.weight(1f,fill = false))

@@ -205,14 +205,39 @@ object Engine {
     /** The helper processes commands serially, so this barrier also waits for search cleanup. */
     suspend fun awaitSiteClearing() { cookieCommand(JSONObject().put("cmd","retention")) }
 
-    data class SiteData(val sites: List<String>,val cookieSites: List<String>)
+    data class SiteData(val sites: List<String>,val cookieSites: List<String>,val diskCookies: Map<String,Int> = emptyMap())
     suspend fun siteData(): SiteData {
         val reply = cookieCommand(JSONObject().put("cmd","siteData"))
         fun sites(key: String): List<String> {
             val array = reply.getJSONArray(key)
             return (0 until array.length()).mapNotNull { LoginSites.normalize(array.getString(it)) }.distinct().sorted()
         }
-        return SiteData(sites("sites"),sites("cookieSites"))
+        val counts = reply.optJSONObject("diskCookies") ?: JSONObject()
+        return SiteData(sites("sites"),sites("cookieSites"),counts.keys().asSequence().associateWith { counts.getInt(it) })
+    }
+
+    data class StoredSite(val site: String,val cookies: Int,val bytes: Long)
+    suspend fun storedSites(): List<StoredSite> {
+        val sizes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SiteStorage.scan(appContext.filesDir) }
+        val cookies = siteData().diskCookies
+        return (sizes.keys+cookies.keys).sorted().map { StoredSite(it,cookies[it] ?: 0,sizes[it] ?: 0) }
+    }
+
+    /** Explicit site deletion, including that site's search preference cookies. */
+    suspend fun clearStoredSites(sites: List<String>) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        // Refuse to operate against an unrecognised disk layout.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SiteStorage.scan(appContext.filesDir) }
+        val normalized = sites.distinct().onEach { require(LoginSites.normalize(it) == it) }
+        for (site in normalized) {
+            val plan = cookieCommand(JSONObject().put("cmd","prepareSiteClear").put("site",site))
+            if (plan.getBoolean("native")) kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                runtime.storageController.clearDataFromBaseDomain(site,StorageController.ClearFlags.DOM_STORAGES).accept(
+                    { if (continuation.isActive) continuation.resumeWith(Result.success(Unit)) },
+                    { error -> if (continuation.isActive) continuation.resumeWith(Result.failure(error ?: IllegalStateException("Site clearing failed"))) })
+            }
+        }
+        cookieCommand(JSONObject().put("cmd","clearSiteCookies").put("sites",JSONArray(normalized)))
+        Unit
     }
 
     /**

@@ -495,4 +495,24 @@
     <string name="privacy_clear_body">"起動時にキャッシュ、HTTP認証情報、サイト権限を消去します。Cookieはすべて保持、選択したサイトのみ保持、保持しないから選べます。選択したサイトのみ保持する場合、通常のCookieはディスクに保存し、起動時、終了時、離れた後の自動消去で一覧外のサイトと保存データを消去します。検索設定Cookieの例外は変わりません。すべて消去では一覧内のサイトデータも消去しますが、拡張機能のルールとアプリ設定は保持します。エクスポート済みのファイルは消去しません。Androidや他のアプリがクリップボードやシステム管理のデータを保持する場合があります。"</string>
     <string name="privacy_choices_title">"利用者の選択と第三者"</string>
     <string name="privacy_choices_body">"Android の設定で権限を変更し、自動確認を無効化し、アプリデータを消去し、またはアンインストールできます。サイトや選択した事業者は IP アドレスや依頼したサービスに必要な情報を受け取り、それぞれのプライバシーポリシーが適用されます。分離、暗号化、消去は通信の匿名性を保証しません。本書はオフラインで閲覧でき、アプリ更新とともに改訂されます。"</string>
+    <string name="site_storage_incompatible">"この Gecko バージョンのサイトストレージには対応していません"</string>
+    <string name="site_data_clear">"サイトデータを消去"</string>
+    <string name="site_data_clear_one">"%1$s の Cookie とストレージを消去しますか？"</string>
+    <string name="site_data_clear_many">"選択したサイト（%1$d 件）の Cookie とストレージを消去しますか？"</string>
+    <string name="site_data_search">"サイトを検索"</string>
+    <string name="site_data_clear_unretained">"保持しないサイトを消去"</string>
+    <string name="site_data_usage">"Cookie：%1$d · %2$s"</string>
+    <string name="site_data_keep">"%1$s のログインを保持"</string>
+    <string name="site_data_clear_all">"すべてのサイトデータを消去"</string>
+    <string name="download_rules">"ダウンロードルール"</string>
+    <string name="download_wifi_only">"Wi-Fi 接続時のみダウンロード"</string>
+    <string name="download_simultaneous">"同時ダウンロード数"</string>
+    <string name="download_connections">"ファイルごとの接続数"</string>
+    <string name="download_speed_limit">"合計速度制限"</string>
+    <string name="download_unlimited">"制限なし"</string>
+    <string name="download_megabytes">"%1$d MB/s"</string>
+    <string name="download_waiting_wifi">"Wi-Fi 接続待ち"</string>
+    <string name="download_live_changed">"ライブ配信に切り替わりました。録画を開始し直してください"</string>
+    <string name="download_recording_warning">"録画は従量制接続でも続行します。中断すると配信内容を失う場合があります。開始しますか？"</string>
+    <string name="download_recording_start">"録画を開始"</string>
 </resources>

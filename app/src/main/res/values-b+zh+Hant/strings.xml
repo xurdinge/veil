@@ -495,4 +495,24 @@
     <string name="privacy_clear_body">"啟動時清理快取、HTTP 登入憑證和網站權限。Cookie 可選擇全部保留、只保留選取的網站或全部不保留。只保留選取網站時，一般 Cookie 仍寫入磁碟，在啟動、結束和離開後自動清除時清理清單外的網站及其儲存資料。搜尋設定 Cookie 的例外規則不變。一鍵清除也會清理清單內的網站資料，但保留擴充套件規則和應用程式設定。已匯出的檔案不會刪除。Android 或其他應用程式可能保留剪貼簿和系統管理的資料。"</string>
     <string name="privacy_choices_title">"你的選擇與第三方"</string>
     <string name="privacy_choices_body">"你可以在 Android 設定中調整權限，停用自動檢查，清除應用程式資料或解除安裝。網站及所選服務商會收到 IP 位址及完成所請求服務所需的資訊，適用各自的隱私權政策。隔離、加密與清除不等於匿名網路。本文件可離線閱讀，修訂隨應用程式更新提供。"</string>
+    <string name="site_storage_incompatible">"網站儲存結構與目前核心不相容"</string>
+    <string name="site_data_clear">"清除網站資料"</string>
+    <string name="site_data_clear_one">"清除 %1$s 的 Cookie 和網站儲存空間？"</string>
+    <string name="site_data_clear_many">"清除所選網站（%1$d 個）的 Cookie 和網站儲存空間？"</string>
+    <string name="site_data_search">"搜尋網站"</string>
+    <string name="site_data_clear_unretained">"清除未保留的網站"</string>
+    <string name="site_data_usage">"Cookie：%1$d · %2$s"</string>
+    <string name="site_data_keep">"為 %1$s 保持登入"</string>
+    <string name="site_data_clear_all">"全部清除"</string>
+    <string name="download_rules">"下載規則"</string>
+    <string name="download_wifi_only">"僅透過 Wi-Fi 下載"</string>
+    <string name="download_simultaneous">"同時下載數"</string>
+    <string name="download_connections">"每個檔案的連線數"</string>
+    <string name="download_speed_limit">"總限速"</string>
+    <string name="download_unlimited">"不限"</string>
+    <string name="download_megabytes">"%1$d MB/s"</string>
+    <string name="download_waiting_wifi">"等待 Wi-Fi"</string>
+    <string name="download_live_changed">"此資源已變為直播，請重新開始錄製"</string>
+    <string name="download_recording_warning">"錄製不會等待 Wi-Fi，中斷可能遺失尚未接收的內容。開始錄製？"</string>
+    <string name="download_recording_start">"開始錄製"</string>
 </resources>

@@ -86,6 +86,8 @@ async function copyTo(c, storeId) {
 const handlers = {
   async retention() {},
   async siteData() { return browser.veilSiteData.list(); },
+  async clearSiteCookies({ sites }) { await browser.veilSiteData.clearCookies(sites); },
+  async prepareSiteClear({ site }) { return browser.veilSiteData.prepareClear(site); },
   async backupCookies({ includeLogin, credentialSites = keepSites }) {
     const cookies = (await getAll({ storeId: DEFAULT_STORE })).filter(c =>
       unpartitioned(c) && (keptBy(c) || (includeLogin && inSites(c,credentialSites))) &&

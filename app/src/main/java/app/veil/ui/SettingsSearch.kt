@@ -66,6 +66,7 @@ internal fun settingsSearchCatalog(): List<SettingsSearchEntry> {
         entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_private,R.string.backup_credentials)+
         listOf(SettingsSearchEntry(R.string.cookies_stay_signed_in,SettingsPage.SITE_DATA,false))+
         entries(SettingsPage.SNIFF,R.string.ui_enable_sniffing_by_default,R.string.sniff_floating_button,R.string.ui_sniffing_depth)+
+        entries(SettingsPage.DOWNLOAD_RULES,R.string.download_wifi_only,R.string.download_simultaneous,R.string.download_connections,R.string.download_speed_limit)+
         entries(SettingsPage.DOWNLOAD,R.string.ui_export_location,R.string.ui_ask_where_to_export_each_time,R.string.ui_auto_export,
             R.string.ui_reset_export_location,R.string.ui_open_downloads)+
         entries(SettingsPage.EINK,R.string.eink_two_colors,R.string.eink_contrast,R.string.eink_reduced_motion,R.string.eink_paging,R.string.eink_refresh)+

@@ -75,8 +75,10 @@ class CookiePolicyTest {
         catch(e:TimeoutCancellationException){throw AssertionError("Cookie fixture timed out: $message",e)}
     }
     private suspend fun open(host:String="127.0.0.1",private:Boolean=false):Tab {
-        val tab=withContext(Dispatchers.Main){app.browser.newTab(server.base.replace("127.0.0.1",host)+"/page/storage",vault=private)}
-        ready("load $host (private=$private)"){!tab.loading && !tab.covering}; return tab
+        val address=server.base.replace("127.0.0.1",host)+"/page/storage"
+        val tab=withContext(Dispatchers.Main){app.browser.newTab(address,vault=private)}
+        // Initial about:blank can finish before the requested page: wait for the fixture itself.
+        ready("load $host (private=$private)"){tab.url==address && tab.title=="Cookie fixture" && !tab.loading && !tab.covering}; return tab
     }
     private suspend fun seed(tab:Tab,value:String) {
         val result=command(tab,"seed",value)
@@ -179,7 +181,7 @@ class CookiePolicyTest {
         assertEquals(CookieMode.ALL,app.prefs.cookieMode)
         tap(tr(R.string.cookies_add_existing));ready{app.prefs.cookieMode==CookieMode.SELECTED}
         assertTrue(LoginSites.read(app.prefs.loginSites).contains("127.0.0.1"));assertTrue(app.prefs.cookieSelectionPromptSeen)
-        tap(tr(R.string.site_data_title));tap("127.0.0.1")
+        tap(tr(R.string.site_data_title));tap(tr(R.string.site_data_keep,"127.0.0.1"))
         ready{"127.0.0.1" !in LoginSites.read(app.prefs.loginSites)}
         withContext(Dispatchers.Main){app.nav.clear();app.browser.select(normal)}
         tap(tr(R.string.ui_site_info))
@@ -252,6 +254,9 @@ class CookiePolicyTest {
         }
     }
     @Test fun clearingOrdinaryWebsitesPreservesActualExtensionStorage()=runBlocking<Unit>{
+        assertExtensionStorageSurvives { clear(force=true) }
+    }
+    private suspend fun assertExtensionStorageSurvives(clearAction: suspend () -> Unit) {
         ready{Engine.ublock!=null}
         val extension=Engine.ublock!!
         assertTrue("uBlock is disabled in the emulator profile",extension.metaData.enabled)
@@ -270,11 +275,83 @@ class CookiePolicyTest {
             val token=java.util.UUID.randomUUID().toString()
             val before=probe("set",token)
             assertEquals(before.toString(),token,before.optString("sentinel"))
-            clear(force=true)
+            clearAction()
             val after=probe("read")
             assertEquals(after.toString(),token,after.optString("sentinel"))
             assertEquals(before.getInt("filters"),after.getInt("filters"))
         }finally{probe("remove");withContext(Dispatchers.Main){probe.close()}}
     }
     private var probeTitle=""
+
+    @Test fun websiteDataAndDownloadRulesAdaptToSixLocalesAndKeepSessions()=runBlocking<Unit>{
+        val normal=open(); val private=open(private=true); seed(normal,"ui")
+        val languages=listOf("zh-Hans","zh-Hant","en","ja","ru","ko")
+        val font=android.provider.Settings.System.getString(activity.contentResolver,"font_scale") ?: "1.0"
+        try {
+            for((i,tag) in languages.withIndex()) {
+                if(i==3) instrument.uiAutomation.executeShellCommand("settings put system font_scale 1.4").close()
+                withContext(Dispatchers.Main){
+                    AppLanguage.select(activity,tag);app.prefs.interfaceStyle=if(i%3==1)1 else 0;app.prefs.eink=i%3==2
+                    app.prefs.theme=if(i%2==0)1 else 2;app.applyAppearance()
+                    activity.requestedOrientation=if(i%2==0)android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    app.nav.clear();app.openSettings(SettingsPage.SITE_DATA)
+                }
+                node(tr(R.string.site_data_search));node(tr(R.string.site_data_clear_all));node(tr(R.string.site_data_keep,"127.0.0.1"))
+                withContext(Dispatchers.Main){app.openSettings(SettingsPage.DOWNLOAD_RULES)}
+                tap(tr(R.string.download_wifi_only));assertTrue(Prefs(activity).downloadWifiOnly)
+                tap(tr(R.string.download_wifi_only));assertFalse(Prefs(activity).downloadWifiOnly)
+                node(tr(R.string.download_connections));tap(tr(R.string.download_speed_limit));tap(tr(R.string.download_megabytes,2))
+                assertEquals(2,Prefs(activity).downloadMegabytes)
+                if(i==0 || i==1 || i==2) {
+                    val folder=java.io.File(activity.getExternalFilesDir(null),"rules-validation").apply{mkdirs()}
+                    instrument.uiAutomation.takeScreenshot()?.let{bitmap->java.io.File(folder,"rules-$i.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
+                }
+                withContext(Dispatchers.Main){
+                    assertSame(normal.session,app.browser.tabs.first{it.id==normal.id}.session)
+                    assertSame(private.session,app.browser.tabs.first{it.id==private.id}.session)
+                    app.prefs.downloadMegabytes=0
+                }
+            }
+            withContext(Dispatchers.Main){
+                val legacy=JSONObject(app.prefs.backupSettings(false).toString())
+                Prefs.DOWNLOAD_RULE_KEYS.forEach(legacy::remove)
+                app.prefs.validateBackup(legacy)
+                assertThrows(IllegalArgumentException::class.java){app.prefs.validateBackup(JSONObject(legacy.toString()).put("download_connections",9))}
+            }
+        }finally{
+            instrument.uiAutomation.executeShellCommand("settings put system font_scale $font").close()
+            withContext(Dispatchers.Main){activity.requestedOrientation=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
+        }
+    }
+
+    /** Release gate: uses Gecko's actual profile, ordinary/private jars and extension storage. */
+    @Test fun diskInventoryAndTargetedClearPassTheStorageContract()=runBlocking<Unit>{
+        val normal=open(); val other=open("localhost"); val private=open(private=true)
+        seed(normal,"disk");seed(other,"other");seed(private,"private")
+        // A memory-only cookie must not contribute to the disk count.
+        val before=withContext(Dispatchers.Main){Engine.siteData().diskCookies["127.0.0.1"] ?: 0}
+        server.addPage("page/session","""<script>document.cookie='session_only=memory; Path=/';document.title='session-ready'</script>""")
+        withContext(Dispatchers.Main){normal.session.loadUri(server.base+"/page/session")}
+        ready{normal.title=="session-ready"}
+        assertEquals(before,withContext(Dispatchers.Main){Engine.siteData().diskCookies["127.0.0.1"] ?: 0})
+        val inventory=withContext(Dispatchers.Main){Engine.storedSites()}
+        assertTrue(inventory.toString(),inventory.any{it.site=="127.0.0.1" && it.cookies>0 && it.bytes>0})
+        assertTrue(inventory.any{it.site=="localhost" && it.bytes>0})
+        assertFalse(inventory.any{it.site.contains("moz-extension")})
+        withContext(Dispatchers.Main){normal.session.loadUri(server.base+"/page/storage")}
+        ready{normal.title=="Cookie fixture" && !normal.loading}
+        withContext(Dispatchers.Main){Engine.clearStoredSites(listOf("127.0.0.1"))}
+        assertTrue(command(normal,"report").isNull("local"))
+        assertFalse(command(normal,"report").getString("cookies").contains("veil_test="))
+        assertEquals("other",command(other,"report").getString("local"))
+        assertEquals("private",command(private,"report").getString("local"))
+        assertTrue(command(private,"report").getString("cookies").contains("veil_test=private"))
+        // Exercise the native base-domain branch too, on a site with no private counterpart.
+        withContext(Dispatchers.Main){Engine.clearStoredSites(listOf("localhost"))}
+        assertTrue(command(other,"report").isNull("local"))
+        assertExtensionStorageSurvives { withContext(Dispatchers.Main){Engine.clearStoredSites(listOf("127.0.0.1","localhost"))} }
+        val proof=JSONObject().put("contract",SiteStorage.CONTRACT).put("gecko",BuildConfig.GECKO_VERSION).put("passed",true)
+            .put("sourceSha256",BuildConfig.STORAGE_CONTRACT_SHA256)
+        java.io.File(instrument.targetContext.filesDir,"site-storage-probe.json").writeText(proof.toString())
+    }
 }

@@ -209,7 +209,7 @@ python tools/publish_release.py --notes-file release-notes.md --draft
 
 **覆盖安装失败**：优先检查包名、签名、版本号与 ABI。release 仅支持 ARM64；x86_64 模拟器使用 debug。不同密钥的同包名 APK 不能直接覆盖，不要为验证 Fork 而卸载真机上的原应用。
 
-**更新内核**：GeckoView 安全修复需更新 `app/build.gradle.kts` 中的依赖版本、重新验证和发版。仓库当前依赖版本不代表自动跟随上游。
+**更新内核**：GeckoView 安全修复需更新 `app/build.gradle.kts` 中的 `geckoVersion`、重新验证和发版。仓库当前依赖版本不代表自动跟随上游。构建检查该版本和网站存储适配的模拟器验证摘要；更新后按[存储结构自检](SITE-DATA-AND-DOWNLOADS.md#gecko-升级门槛)生成新的通过证明。失败时不能构建正式包或通过应用内更新校验。
 
 按网站清理依赖内置辅助扩展的父进程接口 `site-data/api.js`，使用 Gecko 的 `PrincipalsCollector` 和精确主体清理 API；不能改为全局清除 DOM 存储，否则可能同时删除扩展规则。升级内核时运行 `CookiePolicyTest`、`node tools/test_backup_cookies.cjs` 和 `node tools/test_site_data.cjs`，核验普通、分区、私密与扩展数据的边界。`app/src/debug/assets/extensions/ublock/veil-cookie-fixture.*` 仅用于验证扩展存储保留，不进入 release 包。
 

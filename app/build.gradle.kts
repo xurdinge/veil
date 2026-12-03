@@ -1,7 +1,22 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val geckoVersion = "160.0.20261116130455"
+val storageProbe = providers.gradleProperty("siteStorageProbe").orNull == "true"
+val storageSources = listOf("app/src/main/java/app/veil/core/SiteStorage.kt","app/src/main/java/app/veil/core/Engine.kt",
+    "app/src/main/java/app/veil/core/LoginSites.kt","app/src/main/assets/extensions/veil/background.js",
+    "app/src/main/assets/extensions/veil/site-data/api.js","app/src/main/assets/extensions/veil/site-data/schema.json",
+    "app/src/androidTest/java/app/veil/browser/CookiePolicyTest.kt")
+val storageDigest = MessageDigest.getInstance("SHA-256").apply {
+    storageSources.forEach { source ->
+        update(source.toByteArray()); update(0.toByte())
+        update(rootProject.file(source).readText().replace("\r\n","\n").toByteArray())
+    }
+}.digest().joinToString("") { "%02x".format(it) }
 
 android {
     namespace = "app.veil"
@@ -17,6 +32,8 @@ android {
         versionCode = 18
         versionName = "1.2.6"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"xurdinge/veil\"")
+        buildConfigField("String", "GECKO_VERSION", "\"$geckoVersion\"")
+        buildConfigField("String", "STORAGE_CONTRACT_SHA256", "\"$storageDigest\"")
         // Only arm64 is shipped: GeckoView carries ~60 MB of native code per ABI.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -66,6 +83,15 @@ android {
 }
 
 val updateFixtures = layout.buildDirectory.dir("generated/update-fixtures")
+val verifySiteStorageContract by tasks.registering(Exec::class) {
+    commandLine("python",rootProject.file("tools/check_site_storage_contract.py"))
+    onlyIf { !storageProbe }
+}
+tasks.named("preBuild") { dependsOn(verifySiteStorageContract) }
+// The escape hatch exists solely to build the debug APK used by the emulator probe.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst { check(!storageProbe) { "Release builds require a verified Gecko storage contract." } }
+}
 android.sourceSets.getByName("androidTest").assets.srcDir(updateFixtures.get().asFile)
 val generateUpdateFixtures by tasks.registering(Exec::class) {
     dependsOn("validateSigningDebug")
@@ -82,7 +108,7 @@ tasks.matching { it.name == "mergeDebugAndroidTestAssets" || (it.name.contains("
     .configureEach { dependsOn(generateUpdateFixtures) }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:160.0.20261116130455")
+    implementation("org.mozilla.geckoview:geckoview:$geckoVersion")
 
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")

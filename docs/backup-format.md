@@ -10,6 +10,8 @@ Remembered per-site browser identities are opt-in. Retained-login domains are al
 
 Cookie retention has three explicit modes: all, selected sites, and none. Selected mode always uses the ordinary persistent store, including with an empty list, and clears unlisted ordinary cookies and storage at startup/exit and automatic clearing. None uses ephemeral new ordinary tabs and ignores the retained-site list. Private containers and extension storage are excluded from the storage-clearing API. Clear all also clears selected website data; search-settings cookies retain their existing exceptions. The optional `cookie_mode` preference extends v1 without changing the binary format; old v1 files derive the mode from `keep_cookies` and their retained-site list. New backups retain that legacy boolean for schema compatibility.
 
+Download rules (`download_wifi_only`, `download_simultaneous`, `download_connections`, `download_megabytes`) are optional v1 settings with validated ranges. Older backups remain valid without these fields. Site-data inventories and size estimates are never backed up.
+
 Private bookmarks require an unlocked space and a separate opt-in. No private keys or downloads are included. Restoring private bookmarks into a new installation first opens the existing hidden passphrase-setup sheet. An existing locked space must be unlocked before importing.
 
 ## Binary layout
