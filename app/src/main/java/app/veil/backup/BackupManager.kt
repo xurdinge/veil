@@ -15,19 +15,26 @@ class BackupManager(private val app: AppState) {
         var pub: ByteArray? = null; var priv: ByteArray? = null; var icon: ByteArray? = null
         val root = JSONObject()
         try {
-            val handle = if (options.privateBookmarks) checkNotNull(app.vault.opened) else null
+            val source = app.vault.opened
+            val restricted = app.vault.inDecoy
+            val handle = if (restricted || options.privateBookmarks) checkNotNull(app.vault.opened) else null
             val privateItems = handle?.items?.toList()
-            root.put("v",1).put("settings",app.prefs.backupSettings(options.identitySites))
+            if (restricted) root.put("v",1).put("scope","private")
+            else root.put("v",1).put("settings",app.prefs.backupSettings(options.identitySites))
                 .put("language",AppLanguage.tag).put("bookmarks",BackupDocument.bookmarkArray(app.bookmarks.items.toList()))
                 .put("credentialSites",JSONArray(if (options.credentials) LoginSites.read(app.prefs.loginSites) else emptyList<String>()))
             priv = privateItems?.let { JSONObject().put("bookmarks",BackupDocument.privateArray(it)).toString().toByteArray() }
-            icon = withContext(Dispatchers.IO) { app.icons.backupCustom() }
-            root.put("icon",icon?.let { java.util.Base64.getEncoder().encodeToString(it) } ?: JSONObject.NULL)
-            root.put("cookies",Engine.backupCookies(options.credentials))
-            if (handle != null) check(app.vault.opened === handle)
+            if (!restricted) {
+                icon = withContext(Dispatchers.IO) { app.icons.backupCustom() }
+                root.put("icon",icon?.let { java.util.Base64.getEncoder().encodeToString(it) } ?: JSONObject.NULL)
+                root.put("cookies",Engine.backupCookies(options.credentials))
+            }
+            check(app.vault.opened === source)
             BackupDocument(root,privateItems).validate(app.prefs)
             pub = root.toString().toByteArray(Charsets.UTF_8)
-            return withContext(Dispatchers.Default) { BackupCodec.encode(pub,priv,password) }
+            val result = withContext(Dispatchers.Default) { BackupCodec.encode(pub,priv,password) }
+            if (app.vault.opened !== source) { result.fill(0); error("Space changed") }
+            return result
         } finally {
             pub?.fill(0); priv?.fill(0); icon?.fill(0); password.fill('\u0000')
             root.keys().asSequence().toList().forEach(root::remove)
@@ -86,6 +93,14 @@ class BackupManager(private val app: AppState) {
 
     suspend fun restore(document: BackupDocument,merge: Boolean,allowed: () -> Boolean) {
         document.validate(app.prefs)
+        val source = app.vault.opened
+        if (document.privateOnly || app.vault.inDecoy) {
+            val handle = checkNotNull(app.vault.opened)
+            val incoming = checkNotNull(document.privateBookmarks)
+            check(allowed())
+            app.vault.restoreBookmarks(handle,(if (merge) handle.items.toList()+incoming else incoming).distinctBy { it.url })
+            return
+        }
         val handle = if (document.privateBookmarks != null) checkNotNull(app.vault.opened) else null
         val incomingBookmarks = document.bookmarks
         val incomingPrivate = document.privateBookmarks
@@ -104,12 +119,12 @@ class BackupManager(private val app: AppState) {
         try {
             beforeIcon = withContext(Dispatchers.IO) { app.icons.backupCustom() }
             val beforeCookies = Engine.backupCookies(true,scope)
-            check(allowed() && (handle == null || app.vault.opened === handle))
+            check(allowed() && app.vault.opened === source)
             try {
                 Engine.restoreCookies(incomingCookies,credentialSites,!merge)
                 if (!merge || icon != null) withContext(Dispatchers.IO) { app.icons.restoreCustom(icon) }
                 app.icons.select(AppIconPreset.entries.first { it.id == next.getString("app_icon") })
-                check(allowed() && (handle == null || app.vault.opened === handle))
+                check(allowed() && app.vault.opened === source)
                 val bookmarks = (if (merge) beforeBookmarks + incomingBookmarks else incomingBookmarks).distinctBy { it.url }
                 val privateItems = incomingPrivate?.let { (if (merge) beforePrivate.orEmpty()+it else it).distinctBy { item -> item.url } }
                 // No suspension during the final writes: background locking cannot interleave

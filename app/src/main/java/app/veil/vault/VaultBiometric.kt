@@ -37,8 +37,10 @@ object VaultBiometric {
         else Handler(Looper.getMainLooper()).post { old?.second?.invoke(null) }
     }
     fun disable(context: Context) {
-        cancel(); file(context).delete()
-        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) }
+        cancel()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+        file(context).delete()
+        File(file(context).path+".tmp").delete()
     }
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -66,8 +68,9 @@ object VaultBiometric {
             })
         } catch (_: Exception) { finish(null) }
     }
-    fun enable(context: Context,dek: ByteArray,title: String,cancel: String,onResult: (Boolean) -> Unit) {
-        if (!isSupported(context) || dek.size != 32) { onResult(false); return }
+    fun enable(context: Context,opened: Vault.Opened,title: String,cancel: String,onResult: (Boolean) -> Unit) {
+        val dek = opened.dek
+        if (opened.slot != 0 || !isSupported(context) || dek.size != 32) { onResult(false); return }
         val copy = dek.copyOf()
         val cipher = runCatching { Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) } }.getOrNull()
         if (cipher == null) { copy.fill(0); disable(context); onResult(false); return }

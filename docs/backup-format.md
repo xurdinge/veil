@@ -16,6 +16,8 @@ Private bookmarks require an unlocked space and a separate opt-in. No private ke
 
 ## Binary layout
 
+Backups created while the cover space is open are restricted to that space. This optional v1 schema uses public JSON `{"v":1,"scope":"private"}` and stores only that space’s bookmarks in the existing private slot. No ordinary settings, bookmarks, cookies, credential sites or icons are read. Restore modifies only the currently unlocked space; previews omit global counts. Changing spaces while creating a backup invalidates the result. No passphrase, slot key, decoy configuration or download is exported. Older app versions reject this schema instead of treating it as an ordinary configuration backup.
+
 All integers are unsigned-width big-endian integers, validated before allocation or key derivation.
 
 | Offset | Length | Field |

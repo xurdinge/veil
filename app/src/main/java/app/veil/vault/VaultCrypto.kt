@@ -55,6 +55,7 @@ internal object VaultCrypto {
                 init(KeyGenParameterSpec.Builder(MAC_ALIAS, KeyProperties.PURPOSE_SIGN).build())
             }.generateKey()
         }
+        for (slot in 0..1) ensureSlotKey(slot)
     }
 
     private fun key(alias: String): SecretKey {
@@ -88,8 +89,39 @@ internal object VaultCrypto {
             .withParallelism(1)
             .build()
         val out = ByteArray(32)
-        Argon2BytesGenerator().apply { init(params) }.generateBytes(code.toByteArray(Charsets.UTF_8), out)
+        val bytes = code.toByteArray(Charsets.UTF_8)
+        try { Argon2BytesGenerator().apply { init(params) }.generateBytes(bytes, out) }
+        finally { bytes.fill(0); params.clear() }
         return out
+    }
+
+    fun slotTag(code: String,slot: Int): ByteArray = tag("slot/$slot/$code")
+    private fun slotAlias(slot: Int): String { require(slot in 0..1); return "veil.slot.$slot" }
+    @Synchronized private fun ensureSlotKey(slot: Int) {
+        val alias = slotAlias(slot)
+        val ks = KeyStore.getInstance(KS).apply { load(null) }
+        if (!ks.containsAlias(alias)) KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,KS).apply {
+            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        }.generateKey()
+    }
+    fun slotSeal(slot: Int,plain: ByteArray): ByteArray {
+        ensureSlotKey(slot)
+        return Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.ENCRYPT_MODE,key(slotAlias(slot))); iv+doFinal(plain) }
+    }
+    fun slotOpen(slot: Int,blob: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.DECRYPT_MODE,key(slotAlias(slot)),GCMParameterSpec(128,blob,0,IV_LEN)); doFinal(blob,IV_LEN,blob.size-IV_LEN)
+    }
+    fun revokeSlot(slot: Int) { KeyStore.getInstance(KS).apply { load(null); deleteEntry(slotAlias(slot)) } }
+    fun retireLegacyWrap() { KeyStore.getInstance(KS).apply { load(null); deleteEntry(WRAP_ALIAS) } }
+    /** Namespace is created for every private task; no browsing names occur in aliases. */
+    fun privateObjectAlias(slot: Int,id: String): String { require(slot in 0..1); return "veil.download.private.$slot.$id" }
+    fun revokePrivateObjects(slot: Int): List<String> {
+        val prefix = "veil.download.private.$slot."
+        val store = KeyStore.getInstance(KS).apply { load(null) }
+        val aliases = store.aliases().toList().filter { it.startsWith(prefix) }
+        aliases.forEach(store::deleteEntry)
+        return aliases.map { it.removePrefix(prefix) }
     }
 
     fun randomBytes(n: Int) = ByteArray(n).also { random.nextBytes(it) }

@@ -117,6 +117,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         val resource = Resource("veil-generated:qr/$id","image/png",bytes.size.toLong(),app.veil.browser.ResourceKind.IMAGE,
             emptyMap(),"",tr(R.string.qr_code),private)
         val task = DownloadTask(id,private,CryptoFile.key(),System.currentTimeMillis(),resource)
+        task.privateSlot = if (private) checkNotNull(vault.opened).slot else -1
         task.name = "QR-$id.png"
         var pending: DownloadStore.Pending? = null
         try {
@@ -152,6 +153,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         check(epoch == store.currentEpoch())
         if (resource.vault && (session != privateSession || vault.opened == null || !privateLoaded)) throw CancellationException(tr(R.string.ui_private_space_is_locked))
         val task = DownloadTask(UUID.randomUUID().toString(),resource.vault,CryptoFile.key(),System.currentTimeMillis(),resource)
+        task.privateSlot = if (resource.vault) checkNotNull(vault.opened).slot else -1
         task.name = safeName(resource.title.ifBlank { tr(R.string.ui_playback_recording) }+".mp4"); task.state = DownloadState.RECORDING
         tasks.add(0,task); persist(); changed(); return task
     }
@@ -210,6 +212,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         }
         find(resource)?.let { if (it.selection == selection) { incoming?.close(); return it } }
         val task = DownloadTask(UUID.randomUUID().toString(), resource.vault, CryptoFile.key(), System.currentTimeMillis(), resource)
+        task.privateSlot = if (resource.vault) checkNotNull(vault.opened).slot else -1
         task.selection = selection
         task.name = safeName(filename ?: if (resource.playlist || resource.audioUrl.isNotEmpty()) mediaName(resource, 0) else resource.name)
         tasks.add(0, task)
@@ -623,6 +626,17 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                 if (session == privateSession) privateError = tr(R.string.ui_could_not_read_downloads)
             } finally { loadedReady.complete(Unit) }
         }
+    }
+
+    suspend fun awaitPrivateReady() {
+        val session = privateSession
+        privateReady.await()
+        check(privateLoaded && session == privateSession) { privateError }
+        persist()
+    }
+
+    suspend fun reapRevokedPrivate() {
+        withContext(NonCancellable+Dispatchers.IO) { ready.await(); store.reapRevoked(vault.takeRevokedDownloads()) }
     }
 
     fun lockPrivate() {

@@ -1,0 +1,12 @@
+<resources>
+    <string name="vault_decoy_passphrase">おとりの合言葉</string>
+    <string name="vault_decoy_confirm">おとりの合言葉を再入力</string>
+    <string name="vault_decoy_space_mode">おとりのスペース</string>
+    <string name="vault_decoy_destroy_mode">本来のスペースを破棄</string>
+    <string name="vault_decoy_remove">おとりの合言葉を削除</string>
+    <string name="vault_decoy_limit">対面でロック解除を要求された場合を想定しています。フォレンジック解析で二つのスロットが見つかる可能性は残ります。</string>
+    <string name="vault_decoy_biometric_warning">生体認証では常に本来のスペースが開きます。おとりの合言葉を設定すると生体認証はオフになります。オフのままにすることをおすすめします。</string>
+    <string name="vault_decoy_replace_warning">上に本来の合言葉を入力してください。おとりの合言葉の保存や削除で、既存のおとりのスペースとダウンロードが消去されます。</string>
+    <string name="vault_decoy_destroy_confirmation">この合言葉を入力すると、本来のスペースとすべての非公開ダウンロードを通知せずに破棄し、空のスペースを表示します。元に戻せません。このモードを有効にしますか？</string>
+    <string name="vault_decoy_invalid">おとりの合言葉と確認入力を確認してください。</string>
+</resources>

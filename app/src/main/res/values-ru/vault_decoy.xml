@@ -1,0 +1,12 @@
+<resources>
+    <string name="vault_decoy_passphrase">Код прикрытия</string>
+    <string name="vault_decoy_confirm">Повторите код прикрытия</string>
+    <string name="vault_decoy_space_mode">Пространство прикрытия</string>
+    <string name="vault_decoy_destroy_mode">Режим уничтожения</string>
+    <string name="vault_decoy_remove">Удалить код прикрытия</string>
+    <string name="vault_decoy_limit">Для случаев, когда вас лично требуют разблокировать пространство. Криминалистический анализ всё ещё может обнаружить структуру из двух слотов.</string>
+    <string name="vault_decoy_biometric_warning">Биометрия всегда открывает настоящее пространство. При настройке кода прикрытия она отключается; рекомендуется оставить её выключенной.</string>
+    <string name="vault_decoy_replace_warning">Выше введите настоящий код. Сохранение или удаление кода прикрытия очищает прежнее пространство прикрытия и его загрузки.</string>
+    <string name="vault_decoy_destroy_confirmation">Ввод этого кода без уведомления уничтожит настоящее пространство и все его приватные загрузки, затем откроет пустое пространство. Отменить это нельзя. Включить этот режим?</string>
+    <string name="vault_decoy_invalid">Проверьте код прикрытия и его подтверждение.</string>
+</resources>

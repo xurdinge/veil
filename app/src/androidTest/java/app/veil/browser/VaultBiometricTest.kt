@@ -70,7 +70,7 @@ class VaultBiometricTest {
             withContext(Dispatchers.Default) { assertTrue(vault.setCode("","fixture-code-123")); assertTrue(vault.unlock("fixture-code-123")) }
             val dek = vault.opened!!.dek.copyOf()
             val enabled = CompletableDeferred<Boolean>()
-            withContext(Dispatchers.Main) { VaultBiometric.enable(context,dek,"Biometric fixture","Cancel") { enabled.complete(it) } }
+            withContext(Dispatchers.Main) { VaultBiometric.enable(context,vault.opened!!,"Biometric fixture","Cancel") { enabled.complete(it) } }
             assertTrue(withTimeout(20000) { enabled.await() }); dek.fill(0); vault.lock()
             assertTrue(VaultBiometric.isEnrolled(context))
             val opened = CompletableDeferred<ByteArray?>()

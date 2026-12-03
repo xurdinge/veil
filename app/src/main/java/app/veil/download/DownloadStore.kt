@@ -34,6 +34,7 @@ class DownloadStore(context: Context, private val vault: Vault) {
     private var initialized = false
     private val retained = mutableSetOf<String>()
     private val owners = mutableMapOf<String, String>()
+    private val legacyPrivateKeys = mutableSetOf<String>()
 
     @Synchronized
     fun initialize(create: Boolean = false): List<DownloadTask> {
@@ -61,7 +62,11 @@ class DownloadStore(context: Context, private val vault: Vault) {
             if (text.startsWith("[")) { val a = JSONArray(text); (0 until a.length()).forEach { retained += a.getString(it) } }
             else { val o = JSONObject(text); o.keys().forEach { id -> retained += id; owners[id] = o.getString(id) } }
         }
-        val liveOwners = ks.aliases().toList().filter { it.startsWith(OBJECT_ALIAS) }.map { owner(it.removePrefix(OBJECT_ALIAS)) }.toSet()
+        val liveOwners = ks.aliases().toList().mapNotNull { alias ->
+            when { alias.startsWith(OBJECT_ALIAS) -> alias.removePrefix(OBJECT_ALIAS)
+                alias.startsWith(PRIVATE_ALIAS) -> alias.removePrefix(PRIVATE_ALIAS).substringAfter('.')
+                else -> null }
+        }.map(::owner).toSet()
         owners.filterValues { it !in liveOwners }.keys.toList().forEach { id -> blob(id).delete(); retained -= id; owners.remove(id) }
         saveObjects()
         readAtomic(deletionFile)?.let { bytes ->
@@ -86,10 +91,14 @@ class DownloadStore(context: Context, private val vault: Vault) {
 
     @Synchronized
     fun privateTasks(): List<DownloadTask> {
+        val handle = vault.opened ?: return emptyList()
         val data = vault.downloadIndex() ?: return emptyList()
+        if (vault.opened !== handle) return emptyList()
         if (root == null && !atomicExists(rootFile)) return emptyList()
         if (root == null) initialize()
-        return validTasks(decode(JSONArray(data), true))
+        val tasks = validTasks(decode(JSONArray(data), true,handle.slot))
+        if (vault.opened !== handle) { tasks.forEach { it.key.fill(0) }; return emptyList() }
+        return tasks
     }
 
     private fun validTasks(tasks: List<DownloadTask>) = tasks.filter { t ->
@@ -105,14 +114,19 @@ class DownloadStore(context: Context, private val vault: Vault) {
         val normal = JSONArray()
         val private = JSONArray()
         tasks.forEach { t ->
-            if (t.authorized) {
-                val hardware = t.wrappedKey ?: hardwareSeal(objectKey(t.id, create = true)!!, t.key).also { t.wrappedKey = it }
+            if (t.authorized && (!t.vault || privateVersion == privateEpoch && opened != null && t.privateSlot == opened.slot && vault.opened === opened)) {
+                val hardware = t.wrappedKey ?: hardwareSeal(objectKey(t.id, create = true,slot = t.privateSlot)!!, t.key).also { t.wrappedKey = it }
                 val wrapped = fingerprint() + "." + Base64.encodeToString(VaultCrypto.seal(root!!, hardware), Base64.NO_WRAP)
                 (if (t.vault) private else normal).put(t.toJson(wrapped))
             }
         }
         atomic(index, VaultCrypto.seal(root!!, normal.toString().toByteArray()))
-        if (privateVersion == privateEpoch && opened != null) vault.saveDownloads(private.toString(), opened)
+        if (privateVersion == privateEpoch && opened != null && vault.saveDownloads(private.toString(), opened)) {
+            // Commit the new wrappers inside the encrypted space before retiring legacy keys.
+            val migrated = tasks.filter { it.vault && it.privateSlot == opened.slot }.map { it.id }.toSet()
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            legacyPrivateKeys.filter { it in migrated }.forEach { store.deleteEntry(OBJECT_ALIAS+it); legacyPrivateKeys.remove(it) }
+        }
     }
 
     private fun readNormal(): List<DownloadTask> {
@@ -128,14 +142,30 @@ class DownloadStore(context: Context, private val vault: Vault) {
         return tasks
     }
 
-    private fun decode(a: JSONArray, private: Boolean): List<DownloadTask> = (0 until a.length()).mapNotNull { i ->
-        val o = a.getJSONObject(i)
-        val encoded = o.getString("k")
-        if (encoded.substringBefore('.') != fingerprint()) return@mapNotNull null
-        val hardwareKey = objectKey(o.getString("id"), create = false) ?: return@mapNotNull null
-        val wrapped = VaultCrypto.open(root!!, Base64.decode(encoded.substringAfter('.'), Base64.NO_WRAP))
-        val key = hardwareOpen(hardwareKey, wrapped)
-        DownloadTask.fromJson(o, key, private).apply { wrappedKey = wrapped }
+    private fun decode(a: JSONArray, private: Boolean,slot: Int = -1): List<DownloadTask> {
+        val tasks = mutableListOf<DownloadTask>()
+        try {
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val encoded = o.getString("k")
+                if (encoded.substringBefore('.') != fingerprint()) continue
+                val id = o.getString("id")
+                if (private && o.has("ps") && o.getInt("ps") != slot) continue
+                val legacy = private && !o.has("ps")
+                val hardwareKey = objectKey(id, create = false,slot = if (legacy) -1 else slot) ?: continue
+                val wrapped = VaultCrypto.open(root!!, Base64.decode(encoded.substringAfter('.'), Base64.NO_WRAP))
+                val key = hardwareOpen(hardwareKey, wrapped)
+                try {
+                    tasks += DownloadTask.fromJson(o, key, private).apply {
+                        privateSlot = slot
+                        if (private && objectKey(id,create = false) != null) legacyPrivateKeys += id
+                        wrappedKey = if (legacy) null else wrapped
+                    }
+                } catch (e: Throwable) { key.fill(0); throw e }
+                finally { if (legacy) wrapped.fill(0) }
+            }
+            return tasks
+        } catch (e: Throwable) { tasks.forEach { it.key.fill(0) }; throw e }
     }
 
     fun blob(id: String): File {
@@ -184,14 +214,17 @@ class DownloadStore(context: Context, private val vault: Vault) {
         KeyStore.getInstance("AndroidKeyStore").apply {
             load(null)
             if (containsAlias(ALIAS)) deleteEntry(ALIAS)
-            aliases().toList().filter { it.startsWith(OBJECT_ALIAS) }.forEach { deleteEntry(it) }
+            aliases().toList().filter { it.startsWith(OBJECT_ALIAS) || it.startsWith(PRIVATE_ALIAS) }.forEach { deleteEntry(it) }
         }
         directory.listFiles()?.forEach { it.delete() }
     }
 
     @Synchronized
     fun destroyKey(task: DownloadTask) {
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null); val alias = OBJECT_ALIAS + task.id; if (containsAlias(alias)) deleteEntry(alias) }
+        KeyStore.getInstance("AndroidKeyStore").apply {
+            load(null); deleteEntry(objectAlias(task.id,task.privateSlot))
+            if (task.vault && task.id in legacyPrivateKeys) { deleteEntry(OBJECT_ALIAS+task.id); legacyPrivateKeys.remove(task.id) }
+        }
         task.key.fill(0)
     }
 
@@ -203,13 +236,20 @@ class DownloadStore(context: Context, private val vault: Vault) {
         removeBlobs(task.allParts + extra)
     }
 
+    @Synchronized fun reapRevoked(ids: List<String>) {
+        if (root == null || ids.isEmpty()) return
+        val tokens = ids.map(::owner).toSet()
+        removeBlobs(owners.filterValues { it in tokens }.keys.map { Extent(it,0,0) })
+    }
+
     private fun owner(id: String) = Base64.encodeToString(javax.crypto.Mac.getInstance("HmacSHA256").run {
         init(javax.crypto.spec.SecretKeySpec(root!!, "HmacSHA256")); doFinal(("veil/object-owner/" + id).toByteArray())
     }, Base64.NO_WRAP)
 
     private fun fingerprint() = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(root!!).copyOf(12), Base64.NO_WRAP)
-    private fun objectKey(id: String, create: Boolean): SecretKey? {
-        val alias = OBJECT_ALIAS + id
+    private fun objectAlias(id: String,slot: Int) = if (slot < 0) OBJECT_ALIAS+id else VaultCrypto.privateObjectAlias(slot,id)
+    private fun objectKey(id: String, create: Boolean,slot: Int = -1): SecretKey? {
+        val alias = objectAlias(id,slot)
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (!ks.containsAlias(alias)) {
             if (!create) return null
@@ -274,5 +314,6 @@ class DownloadStore(context: Context, private val vault: Vault) {
     companion object {
         private const val ALIAS = "veil.download.master"
         private const val OBJECT_ALIAS = "veil.download.object."
+        private const val PRIVATE_ALIAS = "veil.download.private."
     }
 }

@@ -1,0 +1,12 @@
+<resources>
+    <string name="vault_decoy_passphrase">위장 암호</string>
+    <string name="vault_decoy_confirm">위장 암호 다시 입력</string>
+    <string name="vault_decoy_space_mode">위장 공간</string>
+    <string name="vault_decoy_destroy_mode">실제 공간 파기</string>
+    <string name="vault_decoy_remove">위장 암호 삭제</string>
+    <string name="vault_decoy_limit">면전에서 잠금 해제를 요구받는 상황을 위한 기능입니다. 포렌식 분석으로 두 슬롯의 구조가 드러날 수 있습니다.</string>
+    <string name="vault_decoy_biometric_warning">생체 인증은 항상 실제 공간을 엽니다. 위장 암호를 설정하면 생체 인증 잠금 해제가 꺼지며, 꺼 둔 상태를 권장합니다.</string>
+    <string name="vault_decoy_replace_warning">위에 실제 암호를 입력하세요. 위장 암호를 저장하거나 삭제하면 기존 위장 공간과 다운로드가 지워집니다.</string>
+    <string name="vault_decoy_destroy_confirmation">이 암호를 입력하면 실제 공간과 모든 비공개 다운로드가 알림 없이 파기된 후 빈 공간이 표시됩니다. 되돌릴 수 없습니다. 이 모드를 켤까요?</string>
+    <string name="vault_decoy_invalid">위장 암호와 확인 입력을 확인하세요.</string>
+</resources>

@@ -4,6 +4,8 @@ import app.veil.R
 import app.veil.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
@@ -44,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import app.veil.vault.VaultBiometric
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,6 +136,19 @@ fun VaultScreen(app: AppState) {
     val bioSupported = remember(context) { VaultBiometric.isSupported(context) }
     var bioEnabled by remember(context) { mutableStateOf(VaultBiometric.isEnrolled(context)) }
     var biometricHelp by remember { mutableStateOf(false) }
+    var confirmBiometric by remember { mutableStateOf(false) }
+    fun enableBiometric() {
+        if (opened.slot != 0) { app.browser.host?.toast(tr(R.string.ui_biometric_failed)); return }
+        VaultBiometric.enable(context, opened, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { ok ->
+            if (app.vault.opened !== opened || !app.vaultOpen || app.shield) return@enable
+            bioEnabled = ok
+            if (ok) biometricHelp = true else app.browser.host?.toast(tr(R.string.ui_biometric_failed))
+        }
+    }
+    if (confirmBiometric) VeilAlertDialog(onDismissRequest = { confirmBiometric = false },
+        title = { Text(tr(R.string.ui_biometric_unlock)) },text = { Text(tr(R.string.vault_decoy_biometric_warning)) },
+        confirmButton = { TextButton(onClick = { confirmBiometric = false; enableBiometric() }) { Text(tr(R.string.ui_ok)) } },
+        dismissButton = { TextButton(onClick = { confirmBiometric = false }) { Text(tr(R.string.ui_cancel)) } })
     if (biometricHelp) VeilAlertDialog(onDismissRequest = { biometricHelp = false },
         title = { Text(tr(R.string.ui_biometric_enabled),color = c.text) },
         text = { Text(tr(R.string.ui_biometric_help),color = c.text) },
@@ -146,17 +165,14 @@ fun VaultScreen(app: AppState) {
                     tr(R.string.ui_biometric_unlock),
                     tint = if (bioEnabled) c.accent else c.textDim,
                     onClick = {
-                        if (bioEnabled) {
+                        if (opened.slot == 1) {
+                            if (bioEnabled) app.openVaultBiometric(context) else app.browser.host?.toast(tr(R.string.ui_biometric_failed))
+                        } else if (bioEnabled) {
                             VaultBiometric.disable(context)
                             bioEnabled = false
                             app.browser.host?.toast(tr(R.string.ui_biometric_disabled))
                         } else {
-                            val dek = app.vault.opened?.dek ?: return@IconBtn
-                            VaultBiometric.enable(context, dek, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { ok ->
-                                if (app.vault.opened !== opened || !app.vaultOpen || app.shield) return@enable
-                                bioEnabled = ok
-                                if (ok) biometricHelp = true else app.browser.host?.toast(tr(R.string.ui_biometric_failed))
-                            }
+                            if (app.vault.decoyConfigured) confirmBiometric = true else enableBiometric()
                         }
                     },
                 )
@@ -253,9 +269,36 @@ fun VaultSetupSheet(app: AppState) {
     var confirm by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var decoyExpanded by remember { mutableStateOf(false) }
+    var decoy by remember { mutableStateOf("") }
+    var decoyConfirm by remember { mutableStateOf("") }
+    var mode by remember { mutableStateOf(Vault.DecoyMode.SPACE) }
+    var confirmation by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
+    val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .75f }
+    fun configure(remove: Boolean = false) {
+        if (busy) return
+        if (!remove && (decoy.trim().length < Vault.MIN_LEN || decoy != decoyConfirm)) {
+            message = tr(if (decoy != decoyConfirm) R.string.ui_the_new_passphrases_do_not_match else R.string.vault_decoy_invalid)
+            return
+        }
+        busy = true
+        scope.launch {
+            try {
+                val ok = app.configureDecoy(current,if (remove) null else decoy,mode)
+                message = tr(if (ok) R.string.ui_saved else R.string.ui_not_saved)
+            } finally { current = ""; decoy = ""; decoyConfirm = ""; busy = false }
+        }
+    }
+    confirmation?.let { action ->
+        VeilAlertDialog(onDismissRequest = { confirmation = null },
+            title = { Text(tr(if (action == 1) R.string.vault_decoy_destroy_mode else R.string.vault_decoy_remove)) },
+            text = { Text(tr(if (action == 1) R.string.vault_decoy_destroy_confirmation else R.string.vault_decoy_replace_warning)) },
+            confirmButton = { TextButton(onClick = { confirmation = null; configure(action == 2) }) { Text(tr(R.string.ui_ok),color = c.danger) } },
+            dismissButton = { TextButton(onClick = { confirmation = null }) { Text(tr(R.string.ui_cancel)) } })
+    }
     VeilSheet({ if (!busy) app.vaultSetupOpen = false }) {
-        Column(Modifier.padding(horizontal = D.s4), verticalArrangement = Arrangement.spacedBy(D.s2)) {
+        Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = D.s4), verticalArrangement = Arrangement.spacedBy(D.s2)) {
             Text(tr(R.string.ui_passphrase), style = T.title, color = c.text, modifier = Modifier.padding(vertical = D.s1))
             FieldBox { PrivateField(current, { current = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_current_passphrase_leave_empty_for_first_setup), kind = FieldKind.Password) }
             FieldBox { PrivateField(next, { next = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_new_passphrase_at_least_characters ,(Vault.MIN_LEN).toString()), kind = FieldKind.Password) }
@@ -293,6 +336,28 @@ fun VaultSetupSheet(app: AppState) {
                         }
                     }
                 }) { Text(if (busy) tr(R.string.ui_saving) else tr(R.string.ui_save), style = T.bodyStrong, color = c.accent) }
+            }
+            if (app.backupVaultReady == null) {
+                TextButton(enabled = !busy,onClick = { decoyExpanded = !decoyExpanded },modifier = Modifier.fillMaxWidth().heightIn(min = D.touch)) {
+                    Text(tr(R.string.vault_decoy_passphrase),style = T.bodyStrong,color = c.text)
+                }
+                if (decoyExpanded) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(D.s2),verticalArrangement = Arrangement.spacedBy(D.s2)) {
+                        ChoiceChip(tr(R.string.vault_decoy_space_mode),mode == Vault.DecoyMode.SPACE) { if (!busy) mode = Vault.DecoyMode.SPACE }
+                        ChoiceChip(tr(R.string.vault_decoy_destroy_mode),mode == Vault.DecoyMode.DESTROY) { if (!busy) mode = Vault.DecoyMode.DESTROY }
+                    }
+                    FieldBox { PrivateField(decoy,{ if (!busy) decoy = it },Modifier.fillMaxWidth(),hint = tr(R.string.vault_decoy_passphrase),kind = FieldKind.Password) }
+                    FieldBox { PrivateField(decoyConfirm,{ if (!busy) decoyConfirm = it },Modifier.fillMaxWidth(),hint = tr(R.string.vault_decoy_confirm),kind = FieldKind.Password) }
+                    Text(tr(R.string.vault_decoy_limit),style = T.caption,color = c.textDim)
+                    Text(tr(R.string.vault_decoy_biometric_warning),style = T.caption,color = c.textDim)
+                    Text(tr(R.string.vault_decoy_replace_warning),style = T.caption,color = c.textDim)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(enabled = !busy,onClick = { confirmation = 2 }) { Text(tr(R.string.vault_decoy_remove),color = c.danger) }
+                        TextButton(enabled = !busy,onClick = { if (mode == Vault.DecoyMode.DESTROY) confirmation = 1 else configure() }) {
+                            Text(tr(if (busy) R.string.ui_saving else R.string.ui_save),color = c.accent)
+                        }
+                    }
+                }
             }
         }
     }

@@ -35,6 +35,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     var audioExport: AudioExportFormat? = null
     var parts: List<Extent> = emptyList()
     var wrappedKey: ByteArray? = null
+    internal var privateSlot: Int = if (vault) 0 else -1
     @Volatile var authorized = true
     @Volatile var stopRecording = false
     var resumeRequested = false
@@ -50,7 +51,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
     val allParts get() = parts + tracks.flatMap { t -> t.segments.flatMap { it.parts } } + subtitles.flatMap { it.parts }
 
     fun toJson(wrapped: String): JSONObject = JSONObject().put("id", id).put("k", wrapped).put("a", added)
-        .put("n", name).put("s", state.name).put("u", resource.url).put("p", resource.page).put("t", resource.title)
+        .put("ps",privateSlot).put("n", name).put("s", state.name).put("u", resource.url).put("p", resource.page).put("t", resource.title)
         .put("m", resource.mime).put("kind", resource.kind.name).put("total", total).put("v", validator)
         .put("sel", selection).put("e", error).put("h", JSONObject(headers)).put("audio",resource.audioUrl).put("live",liveRecording)
         .put("manifest",if (state == DownloadState.COMPLETE) "" else resource.inlineManifest)
@@ -73,6 +74,7 @@ class DownloadTask(val id: String, val vault: Boolean, val key: ByteArray, val a
                     val h = origins.getJSONObject(key); h.keys().asSequence().associateWith { h.getString(it) }
                 } }.orEmpty(),audioUrl = o.optString("audio"),inlineManifest = o.optString("manifest"))
             return DownloadTask(o.getString("id"), vault, key, o.getLong("a"), r).apply {
+                privateSlot = if (vault) o.optInt("ps",0) else -1
                 name = o.getString("n"); total = o.optLong("total", -1); validator = o.optString("v"); selection = o.optString("sel")
                 liveRecording = o.optBoolean("live")
                 state = DownloadState.valueOf(o.getString("s")).let { if (it == DownloadState.RUNNING || it == DownloadState.RECORDING || it == DownloadState.QUEUED || it == DownloadState.WAITING_WIFI) DownloadState.PAUSED else it }

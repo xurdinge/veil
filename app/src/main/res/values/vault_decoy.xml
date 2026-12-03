@@ -1,0 +1,12 @@
+<resources>
+    <string name="vault_decoy_passphrase">Decoy passphrase</string>
+    <string name="vault_decoy_confirm">Confirm decoy passphrase</string>
+    <string name="vault_decoy_space_mode">Decoy space</string>
+    <string name="vault_decoy_destroy_mode">Destroy real space</string>
+    <string name="vault_decoy_remove">Remove decoy passphrase</string>
+    <string name="vault_decoy_limit">For situations where someone demands you unlock the space in person. Forensic analysis may still reveal the two-slot structure.</string>
+    <string name="vault_decoy_biometric_warning">Biometrics always unlock the real space. Setting a decoy passphrase turns biometric unlock off; keeping it off is recommended.</string>
+    <string name="vault_decoy_replace_warning">Use the real passphrase above. Saving or removing a decoy passphrase clears the previous decoy space and its downloads.</string>
+    <string name="vault_decoy_destroy_confirmation">Entering this passphrase will silently destroy the real space and all its private downloads, then show an empty space. This cannot be undone. Enable this mode?</string>
+    <string name="vault_decoy_invalid">Check the decoy passphrase and its confirmation.</string>
+</resources>

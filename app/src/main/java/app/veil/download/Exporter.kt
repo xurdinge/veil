@@ -21,6 +21,7 @@ class Exporter(private val context: Context, private val store: DownloadStore) {
     fun reserve(task: DownloadTask): DownloadTask {
         check(task.authorized && task.state == DownloadState.COMPLETE)
         return DownloadTask(task.id, task.vault, task.key.copyOf(), task.added, task.resource.copy(headers = emptyMap())).apply {
+            privateSlot = task.privateSlot
             name = task.name; state = DownloadState.COMPLETE; total = task.total; received = task.received
             headers = emptyMap(); tracks = task.tracks; parts = task.parts
             subtitles = task.subtitles

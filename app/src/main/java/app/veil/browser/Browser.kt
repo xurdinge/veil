@@ -28,7 +28,7 @@ import org.mozilla.geckoview.WebResponse
  * Tabs and everything Gecko asks of the embedder. Every session runs in private mode, so
  * history, cache and cookies stay in memory and vanish with the process.
  */
-class Browser(private val context: Context, val prefs: Prefs) {
+class Browser(private val context: Context, val prefs: Prefs,private val privateContext: () -> String = { VAULT_CONTEXT }) {
     var onPageTurn: (() -> Unit)? = null
     var onDocumentChange: ((Tab) -> Unit)? = null
     var host: Host? = null
@@ -125,7 +125,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
             // Veil installs no HistoryDelegate. Private-space tabs always stay in memory.
             .usePrivateMode(vault || ephemeral)
             .useTrackingProtection(true)
-            .apply { if (vault) contextId(VAULT_CONTEXT) }
+            .apply { if (vault) contextId(privateContext()) }
             .build()
         val session = GeckoSession(settings)
         val tab = Tab(nextTabId++, session, vault, parent?.id)
@@ -283,6 +283,7 @@ class Browser(private val context: Context, val prefs: Prefs) {
     fun closeVaultTabs() {
         tabs.filter { it.vault }.forEach { close(it) }
         Engine.runtime.storageController.clearDataForSessionContext(VAULT_CONTEXT)
+        Engine.runtime.storageController.clearDataForSessionContext("veil-v-cover")
     }
 
     /** Opens a URL in the current tab, or in a new one when on the empty home page. */

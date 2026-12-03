@@ -1,0 +1,12 @@
+<resources>
+    <string name="vault_decoy_passphrase">偽裝暗號</string>
+    <string name="vault_decoy_confirm">再次輸入偽裝暗號</string>
+    <string name="vault_decoy_space_mode">偽裝空間</string>
+    <string name="vault_decoy_destroy_mode">銷毀真實空間</string>
+    <string name="vault_decoy_remove">移除偽裝暗號</string>
+    <string name="vault_decoy_limit">僅用於當面被要求解鎖的情境。鑑識分析仍可能發現雙槽結構。</string>
+    <string name="vault_decoy_biometric_warning">生物辨識一律開啟真實空間。設定偽裝暗號時會關閉生物辨識解鎖，建議保持關閉。</string>
+    <string name="vault_decoy_replace_warning">請在上方輸入真實暗號。儲存或移除偽裝暗號會清空原偽裝空間及其下載。</string>
+    <string name="vault_decoy_destroy_confirmation">輸入此暗號將無聲銷毀真實空間及其全部私密下載，隨後顯示空空間。此操作無法復原。是否啟用？</string>
+    <string name="vault_decoy_invalid">請檢查偽裝暗號及確認輸入。</string>
+</resources>

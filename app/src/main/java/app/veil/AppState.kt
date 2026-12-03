@@ -36,7 +36,7 @@ class AppState(context: Context) {
     val menu = MenuLayoutStore(prefs)
     val bookmarks = Bookmarks(context)
     val vault = Vault(context)
-    val browser = Browser(context, prefs).also { browser -> browser.onDocumentChange = { tab ->
+    val browser = Browser(context, prefs,privateContext = { if (vault.inDecoy) "veil-v-cover" else Browser.VAULT_CONTEXT }).also { browser -> browser.onDocumentChange = { tab ->
         if (findOwner === tab) closeFind()
         tts.stop(tab.id)
     } }
@@ -426,6 +426,7 @@ class AppState(context: Context) {
      * in the Keystore. Only if it is not the code does it become a URL or a search.
      */
     fun submit(text: String) {
+        if (unlocking) return
         editing = false
         if (text.isBlank()) return
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -435,14 +436,17 @@ class AppState(context: Context) {
             if (BuildConfig.DEBUG) android.util.Log.d("VeilPerf", "code check ${android.os.SystemClock.elapsedRealtime() - t0} ms")
             if (isCode) {
                 if (privateAccessEpoch != epoch || shield) return@launch
-                if (vault.opened == null) {
-                    unlocking = true
-                    val ok = withContext(Dispatchers.Default) { vault.unlock(text) { privateAccessEpoch == epoch } }
-                    unlocking = false
-                    if (!ok || privateAccessEpoch != epoch) { vault.lock(); return@launch }
-                    downloads.privateOpened()
-                }
-                vaultFrom = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
+                val from = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
+                prepareVaultSwitch()
+                val access = privateAccessEpoch
+                unlocking = true
+                val ok = try { withContext(Dispatchers.Default) { vault.unlock(text) { privateAccessEpoch == access } } }
+                    catch (_: Exception) { false } finally { unlocking = false }
+                if (!ok || privateAccessEpoch != access) { vault.lock(); return@launch }
+                downloads.reapRevokedPrivate()
+                if (privateAccessEpoch != access) return@launch
+                downloads.privateOpened()
+                vaultFrom = from
                 vaultOpen = true
                 return@launch
             }
@@ -454,13 +458,14 @@ class AppState(context: Context) {
 
     fun openVaultBiometric(context: Context) {
         if (biometricBusy || !app.veil.vault.VaultBiometric.isEnrolled(context)) return
-        if (vault.opened != null) {
+        if (vault.opened != null && !vault.inDecoy) {
             vaultFrom = browser.current?.takeIf { !it.home && !it.vault && it.url.startsWith("http") }
             editing = false
             vaultOpen = true
             return
         }
         biometricBusy = true
+        prepareVaultSwitch()
         val epoch = privateAccessEpoch
         app.veil.vault.VaultBiometric.unlock(context, tr(R.string.ui_biometric_unlock), tr(R.string.ui_cancel)) { dek ->
             if (dek == null) { biometricBusy = false; return@unlock }
@@ -489,7 +494,7 @@ class AppState(context: Context) {
         return true
     }
 
-    fun lockVault() {
+    fun lockVault(keepSetup: Boolean = false) {
         privateAccessEpoch++; app.veil.vault.VaultBiometric.cancel()
         if (qr?.vault == true) nav.close(Screen.Qr)
         if (share?.vault == true) nav.close(Screen.Share)
@@ -501,10 +506,11 @@ class AppState(context: Context) {
         if (downloadsPrivate) downloadsOpen = false
         if (previewTask?.vault == true) previewTask = null
         if (previewResource?.resource?.vault == true) previewResource = null
+        captures.entries.removeAll { it.value.vault }
         downloads.lockPrivate()
         if (scan?.vault == true && scan?.pickingPhoto != true) closeScan()
         vaultOpen = false
-        vaultSetupOpen = false
+        if (!keepSetup) vaultSetupOpen = false
         vaultFrom = null
         if (vault.opened != null || browser.tabs.any { it.vault }) browser.closeVaultTabs()
         vault.lock()
@@ -557,13 +563,32 @@ class AppState(context: Context) {
     fun destroyVault() {
         scope.launch {
             try {
-                downloads.destroyPrivate()
-                lockVault()
+                val slot = vault.opened?.slot ?: return@launch
+                prepareVaultSwitch()
                 withContext(Dispatchers.IO) {
-                    app.veil.vault.VaultBiometric.disable(appContext)
-                    vault.destroy()
+                    vault.destroy(slot)
                 }
+                downloads.reapRevokedPrivate()
             } catch (_: Exception) { browser.host?.toast(tr(R.string.ui_could_not_delete)) }
         }
+    }
+
+    /** Authorize the real code, finish legacy download-key migration, then configure slot two. */
+    suspend fun configureDecoy(current: String,code: String?,mode: Vault.DecoyMode): Boolean {
+        prepareVaultSwitch(keepSetup = true); vaultSetupOpen = true
+        val epoch = privateAccessEpoch
+        return try {
+            if (!withContext(Dispatchers.Default) { vault.unlockPrimary(current) { privateAccessEpoch == epoch } }) return false
+            downloads.privateOpened(); downloads.awaitPrivateReady()
+            val ok = withContext(Dispatchers.Default) { vault.configureDecoy(current,code,mode) { privateAccessEpoch == epoch } }
+            downloads.reapRevokedPrivate()
+            ok && privateAccessEpoch == epoch
+        } catch (_: Exception) { false }
+    }
+
+    private fun prepareVaultSwitch(keepSetup: Boolean = false) {
+        cancelExports?.invoke()
+        downloads.openings.revokePrivate()
+        lockVault(keepSetup)
     }
 }

@@ -112,7 +112,7 @@ import java.io.ByteArrayOutputStream
         job = scope.launch {
             try {
                 manager.restore(doc,merge) { alive && isActive && document === doc }
-                val language = doc.language
+                val language = if (doc.privateOnly || app.vault.inDecoy) AppLanguage.tag else doc.language
                 clear(); message = R.string.backup_restored
                 if (language != AppLanguage.tag) AppLanguage.select(context,language)
             } catch (e: CancellationException) { throw e }
@@ -122,14 +122,17 @@ import java.io.ByteArrayOutputStream
     }
 
     val doc = document
+    val restricted = app.vault.inDecoy
     if (doc != null) {
         Group(tr(R.string.backup_preview)) {
+            if (!doc.privateOnly && !restricted) {
             ValueRow(tr(R.string.backup_bookmarks),doc.bookmarks.size.toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_groups),doc.bookmarks.map { it.folder }.filter { it.isNotBlank() }.distinct().size.toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_engines),JSONArray(doc.settings.getString("custom_engines")).length().toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_login_sites),LoginSites.read(doc.settings.getString("login_sites")).size.toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_menu),tr(R.string.ui_on),chevron = false) {}
             ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
+            }
             doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
         }
         Column(Modifier.padding(horizontal = D.s4),verticalArrangement = Arrangement.spacedBy(D.s2)) {
@@ -139,7 +142,7 @@ import java.io.ByteArrayOutputStream
             VeilTextButton(onClick = { clear(); error = null },enabled = !busy,modifier = Modifier.fillMaxWidth().heightIn(min = D.touch)) { Text(tr(R.string.ui_cancel)) }
         }
     } else {
-        if (file == null) {
+        if (file == null && !restricted) {
             Group {
                 SwitchRow(tr(R.string.backup_identity_sites),options.identitySites,caption = tr(R.string.backup_identity_hint),enabled = !busy) { options = options.copy(identitySites = it) }
                 SwitchRow(tr(R.string.backup_private),options.privateBookmarks && app.vault.opened != null,

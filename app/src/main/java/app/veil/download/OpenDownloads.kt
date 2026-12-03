@@ -74,6 +74,7 @@ class OpenDownloads(private val context: Context,private val store: DownloadStor
         context.revokeUriPermission(Uri.parse("content://${context.packageName}.downloads/$token"),Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     @Synchronized fun revokeTask(id: String) { tickets.filterValues { it.task.id == id }.keys.toList().forEach(::revoke) }
+    @Synchronized fun revokePrivate() { tickets.filterValues { it.task.vault }.keys.toList().forEach(::revoke) }
     @Synchronized fun clear() { timer.removeCallbacksAndMessages(null); tickets.keys.toList().forEach(::revoke) }
     companion object {
         private const val LIFETIME = 15*60*1000L

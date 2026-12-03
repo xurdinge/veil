@@ -10,11 +10,12 @@ import java.net.URI
 class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : AutoCloseable {
     var privateBookmarks: List<VaultItem>? = privateItems
         private set
-    val settings: JSONObject get() = root.getJSONObject("settings")
-    val bookmarks: List<Bookmark> get() = readBookmarks(root.getJSONArray("bookmarks"))
-    val cookies: JSONArray get() = root.getJSONArray("cookies")
-    val credentialSites: List<String> get() = strings(root.getJSONArray("credentialSites"))
-    val language: String get() = root.getString("language")
+    val privateOnly: Boolean get() = root.optString("scope") == "private"
+    val settings: JSONObject get() = if (privateOnly) JSONObject() else root.getJSONObject("settings")
+    val bookmarks: List<Bookmark> get() = if (privateOnly) emptyList() else readBookmarks(root.getJSONArray("bookmarks"))
+    val cookies: JSONArray get() = if (privateOnly) JSONArray() else root.getJSONArray("cookies")
+    val credentialSites: List<String> get() = if (privateOnly) emptyList() else strings(root.getJSONArray("credentialSites"))
+    val language: String get() = if (privateOnly) "" else root.getString("language")
     val customIcon: ByteArray? get() = if (root.isNull("icon")) null else java.util.Base64.getDecoder().decode(root.getString("icon"))
     override fun close() { privateBookmarks = null; root.keys().asSequence().toList().forEach(root::remove) }
 
@@ -60,6 +61,16 @@ class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : Aut
 
     fun validate(prefs: Prefs) {
         require(root.getInt("v") == 1)
+        privateBookmarks?.let { items ->
+            require(items.size <= 20000)
+            require(items.all { it.title.length <= 4096 && it.url.length <= 32768 && it.added >= 0 })
+        }
+        if (privateOnly) {
+            require(root.keys().asSequence().toSet() == setOf("v","scope"))
+            require(privateBookmarks != null)
+            return
+        }
+        require(!root.has("scope"))
         prefs.validateBackup(settings)
         require(Prefs.BACKUP_KEYS.all(settings::has))
         require(language in setOf("","en","zh-Hans","zh-Hant","ja","ru","ko"))
