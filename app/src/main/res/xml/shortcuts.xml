@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Each enabled launcher alias owns these static entries. Targets stay enabled across icon changes. -->
+    <shortcut android:shortcutId="veil-new-tab" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_tab" android:shortcutShortLabel="@string/system_new_tab">
+        <intent android:action="app.veil.action.NEW_TAB" android:targetPackage="app.veil" android:targetClass="app.veil.BrowserActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="veil-scan" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan" android:shortcutShortLabel="@string/system_scan">
+        <intent android:action="app.veil.action.SCAN" android:targetPackage="app.veil" android:targetClass="app.veil.BrowserActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="veil-search" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search" android:shortcutShortLabel="@string/system_search">
+        <intent android:action="app.veil.action.SEARCH" android:targetPackage="app.veil" android:targetClass="app.veil.BrowserActivity" />
+    </shortcut>
+</shortcuts>

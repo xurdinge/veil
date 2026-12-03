@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_new_tab">"新分頁"</string>
+    <string name="system_scan">"掃一掃"</string>
+    <string name="system_search">"搜尋"</string>
+    <string name="system_search_with_veil">"使用 Veil 搜尋"</string>
+</resources>

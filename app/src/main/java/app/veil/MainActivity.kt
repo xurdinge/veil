@@ -37,6 +37,7 @@ import app.veil.browser.Host
 import app.veil.core.Engine
 import app.veil.core.DefaultBrowser
 import app.veil.core.AppLanguage
+import app.veil.entry.SystemIntents
 import app.veil.ui.BrowserScreen
 import app.veil.ui.theme.VeilTheme
 import app.veil.ui.theme.BinaryDisplay
@@ -141,7 +142,6 @@ class BrowserActivity : ComponentActivity(), Host {
         if (android.os.Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         app.scope.launch { runCatching { app.icons.restore() } }
         Engine.init(this, app.prefs)
-        app.browser.ensureTab()
         androidx.core.content.ContextCompat.registerReceiver(this,screenOffReceiver,android.content.IntentFilter(Intent.ACTION_SCREEN_OFF),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         // The system grabs the recents thumbnail before our cover can draw, so on Android 13+
         // we opt out of live thumbnails entirely; recents then shows a plain Veil card.
@@ -226,7 +226,9 @@ class BrowserActivity : ComponentActivity(), Host {
         window.callback = object : android.view.Window.Callback by originalCallback {
             override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = handlePagingKey(event) || originalCallback.dispatchKeyEvent(event)
         }
-        handleIntent(intent)
+        if (savedInstanceState == null) handleIntent(intent)
+        else { SystemIntents.forget(intent); setIntent(Intent(Intent.ACTION_MAIN)) }
+        app.browser.ensureTab()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -235,14 +237,9 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("veil_downloads", false) == true) app.openDownloads()
-        if (intent?.action != Intent.ACTION_VIEW) return
-        val url = intent.dataString ?: return
-        if (url.startsWith("http://") || url.startsWith("https://")) {
-            app.editing = false
-            app.browser.newTab(url)
-        }
+        val request = SystemIntents.takeBrowser(intent)
         setIntent(Intent(Intent.ACTION_MAIN))
+        if (request != null) app.enterFromSystem(request)
     }
 
     // ---- background blur ---------------------------------------------------------------

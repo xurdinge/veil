@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_new_tab">"New tab"</string>
+    <string name="system_scan">"Scan"</string>
+    <string name="system_search">"Search"</string>
+    <string name="system_search_with_veil">"Search with Veil"</string>
+</resources>

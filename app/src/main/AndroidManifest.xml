@@ -71,34 +71,59 @@
         <activity-alias android:name=".MainActivity" android:targetActivity=".BrowserActivity"
             android:enabled="true" android:exported="true" android:icon="@mipmap/ic_launcher">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherWhite" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_white">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherIndigo" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_indigo">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherMist" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_mist">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherAmber" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_amber">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherAurora" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_aurora">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherRose" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_rose">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".LauncherOrbit" android:targetActivity=".BrowserActivity"
             android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_orbit">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity android:name=".entry.TextEntryActivity" android:exported="true"
+            android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name=".ProcessText" android:targetActivity=".entry.TextEntryActivity"
+            android:exported="true" android:label="@string/system_search_with_veil">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity-alias>
     </application>
 </manifest>

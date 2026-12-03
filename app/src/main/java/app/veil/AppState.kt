@@ -66,6 +66,20 @@ class AppState(context: Context) {
     /** Back, as the system gesture does it. */
     fun back(): Boolean = nav.back()
 
+    /** The single dispatch gate for system launches; future app-lock verification goes before it. */
+    fun enterFromSystem(entry: app.veil.entry.SystemEntry) {
+        nav.clear(); returnTab = null; editing = false; closeFind(); translations.tab = null
+        browser.closePopup(); closePreview()
+        when (entry) {
+            app.veil.entry.SystemEntry.NewTab -> browser.newTab(vault = false)
+            app.veil.entry.SystemEntry.Search -> { browser.newTab(vault = false); editing = true }
+            app.veil.entry.SystemEntry.Scan -> startScan(browser.newTab(vault = false))
+            app.veil.entry.SystemEntry.Downloads -> openDownloads(private = false)
+            is app.veil.entry.SystemEntry.Link -> browser.newTab(entry.url,vault = false)
+            is app.veil.entry.SystemEntry.Text -> browser.newTab(entry.url(Search.current(prefs)),vault = false)
+        }
+    }
+
     var readerSettingsOpen: Boolean get() = nav.has(Screen.ReaderSettings); set(v) = flag(Screen.ReaderSettings, v)
     var einkFlash by androidx.compose.runtime.mutableIntStateOf(0)
         private set

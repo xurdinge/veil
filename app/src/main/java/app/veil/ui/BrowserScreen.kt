@@ -213,7 +213,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
         if (tab?.reader?.active == true) Box(Modifier.align(Alignment.TopStart).statusBarsPadding().fillMaxWidth(tab.reader.progress.coerceIn(0f,1f)).height(2.dp).background(c.accent))
 
         SniffFloatingButton(app,imeVisible)
-        if (app.editing) AddressEditor(app)
+        if (app.editing) androidx.compose.runtime.key(app.browser.current?.id) { AddressEditor(app) }
         NavScreens(app, tab)
         if (b.popup != null) UboPanel(app)
         app.translations.tab?.takeIf { it in b.tabs }?.let { TranslationPanel(app,it) }

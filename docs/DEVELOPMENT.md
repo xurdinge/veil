@@ -191,6 +191,7 @@ python tools/publish_release.py --notes-file release-notes.md --draft
 | --- | --- |
 | `app/src/main/java/app/veil/browser/` | Gecko 会话、标签、资源发现与浏览器标识 |
 | `app/src/main/java/app/veil/core/` | 内核设置、搜索、菜单模型与多语言 |
+| `app/src/main/java/app/veil/entry/` | 系统快捷方式、文字选择与分享的一次性入口 |
 | `app/src/main/java/app/veil/ui/` | Compose 界面与播放器控件 |
 | `app/src/main/java/app/veil/scan/` | 相机与图片识别 |
 | `app/src/main/java/app/veil/download/` | 加密存储、媒体规划、下载与导出 |
@@ -200,6 +201,8 @@ python tools/publish_release.py --notes-file release-notes.md --draft
 | `app/src/main/res/values*/` | 六种界面语言资源 |
 | `app/src/test/`、`app/src/androidTest/` | JVM 与模拟器验证 |
 | `tools/` | 本地检查、素材生成与发布工具 |
+
+系统快捷方式的图标别名关联、文字交付边界及未来应用锁的接入约定见[系统级入口](SYSTEM-ENTRIES.md)。
 
 ## 8. 维护依赖与常见问题
 
