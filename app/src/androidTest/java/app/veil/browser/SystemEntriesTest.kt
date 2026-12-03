@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutManager
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +17,7 @@ import app.veil.*
 import app.veil.core.*
 import app.veil.entry.*
 import app.veil.download.FixtureServer
+import app.veil.ui.SettingsPage
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -169,6 +171,40 @@ class SystemEntriesTest {
             }
         }
         return walk(activity.window.decorView)
+    }
+    @Test fun backgroundWebLinksImmediatelyReplaceTheVisibleScreen() = runBlocking<Unit> {
+        val ordinary = withContext(Dispatchers.Main) { app.browser.newTab() }
+        val screens: List<Pair<String,() -> Unit>> = listOf(
+            "download settings stack" to {
+                app.openDownloads(); app.openSettings(SettingsPage.DOWNLOAD)
+                app.openSettings(SettingsPage.DOWNLOAD_RULES)
+            },
+            "identity sheet" to { app.identitySettings = true },
+            "address editor" to { app.editing = true },
+        )
+        for ((index,screen) in screens.withIndex()) {
+            val (name,show) = screen
+            val url = server.base+"/page/external-$index"
+            server.addPage("page/external-$index","<!doctype html><title>External entry</title>External entry")
+            withContext(Dispatchers.Main) { show() }
+            instrument.waitForIdleSync()
+            withContext(Dispatchers.Main) { assertTrue(activity.moveTaskToBack(true)) }
+            ready("Background from $name") { !activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.shield }
+            val count = withContext(Dispatchers.Main) { app.browser.tabs.size }
+            send(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(context.packageName))
+            ready("Incoming link from $name") {
+                activity.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED && app.browser.current?.url == url && !app.shield
+            }
+            withContext(Dispatchers.Main) {
+                assertTrue("External link is still behind $name: ${app.nav.snapshot()}",app.pageVisible)
+                assertTrue("The old navigation stack requires Back before showing the link",app.nav.isEmpty)
+                assertEquals(count+1,app.browser.tabs.size)
+                assertFalse(app.browser.current!!.vault)
+                assertSame(ordinary.session,app.browser.tabs.first { it.id == ordinary.id }.session)
+                assertFalse("Returning from an external link must not reopen an old screen",app.returnFromTab())
+                assertNull(activity.intent.data); assertNull(activity.intent.extras)
+            }
+        }
     }
     @Test fun launcherActionsCreateAnOrdinaryTabAndFocusTheEmptyAddressBar() = runBlocking<Unit> {
         withContext(Dispatchers.Main) { app.browser.newTab(vault = true) }
