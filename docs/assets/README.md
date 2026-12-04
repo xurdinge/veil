@@ -10,8 +10,8 @@
 | `home.png` | 深色首页，包含四个示例收藏 |
 | `sniffer.png` | 本地画廊的资源嗅探，标准深度与图片缩略图 |
 | `downloads.png` | 下载管理，示例视频、图片和文档 |
-| `menu.png` | 当前默认菜单第一页 |
-| `customize.png` | 当前默认菜单的编辑界面 |
+| `menu.png` | 1.0.1 版默认菜单第一页 |
+| `customize.png` | 1.0.1 版默认菜单的编辑界面 |
 | `personalization.png` | 浅色个性化设置 |
 | `menu-demo.gif` | 连续录屏：菜单翻页、进入编辑、拖动交换、撤销、返回 |
 
