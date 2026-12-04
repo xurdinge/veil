@@ -67,8 +67,16 @@ class BackupUiTest {
         throw AssertionError("Missing backup UI label: $label",e)
     }
     private suspend fun tap(label: String) {
-        var n = node(label); while (!n.isClickable) n = n.parent!!
-        assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK)); delay(200)
+        // Navigation may briefly expose the previous page's non-clickable heading.
+        withTimeout(15000) {
+            while (true) {
+                var n: AccessibilityNodeInfo? = node(label)
+                while (n != null && !n.isClickable) n = n.parent
+                if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) break
+                delay(50)
+            }
+        }
+        delay(200)
     }
     private suspend fun type(label: String,value: String) {
         val n = node(label)

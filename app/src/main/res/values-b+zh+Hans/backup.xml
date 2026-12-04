@@ -37,4 +37,5 @@
     <string name="login_site_remove">"移除 %1$s"</string>
     <string name="privacy_backup_title">"加密备份"</string>
     <string name="privacy_backup_body">"仅在你主动操作时创建备份，使用备份口令加密后写入所选位置。备份包含收藏与设置，可选包含记住的网站标识、已解锁的私密收藏和保留登录网站的登录 Cookie。其他 Cookie 和浏览记录不包含在内。恢复登录 Cookie 后可能直接登录账号；忘记备份口令将无法恢复。"</string>
+    <string name="backup_adblock">"广告拦截配置"</string>
 </resources>

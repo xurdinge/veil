@@ -46,4 +46,5 @@
     <string name="ubo_operation_failed">"Не удалось выполнить действие с фильтрами"</string>
     <string name="ubo_reload_rules">"Перезагрузить"</string>
     <string name="ubo_invalid_rules">"Ошибки в строках правил: %1$s"</string>
+    <string name="ubo_default_lists">"Рекомендуемые списки"</string>
 </resources>

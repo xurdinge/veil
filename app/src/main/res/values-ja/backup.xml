@@ -37,4 +37,5 @@
     <string name="login_site_remove">"%1$sを削除"</string>
     <string name="privacy_backup_title">"暗号化バックアップ"</string>
     <string name="privacy_backup_body">"バックアップは操作したときだけ作成し、指定のパスワードで暗号化してから選択先に書き込みます。ブックマークと設定を含み、保存したサイト識別情報、解除済みのプライベートブックマーク、ログイン保持サイトの認証Cookieは任意です。その他のCookieや閲覧記録は含みません。認証Cookieの復元でログインする場合があります。忘れたバックアップパスワードは復元できません。"</string>
+    <string name="backup_adblock">"広告ブロックの設定"</string>
 </resources>

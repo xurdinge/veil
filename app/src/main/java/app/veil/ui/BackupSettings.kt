@@ -127,6 +127,7 @@ import java.io.ByteArrayOutputStream
             ValueRow(tr(R.string.backup_engines),JSONArray(doc.settings.getString("custom_engines")).length().toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_login_sites),LoginSites.read(doc.settings.getString("login_sites")).size.toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_menu),tr(R.string.ui_on),chevron = false) {}
+            ValueRow(tr(R.string.backup_adblock),tr(if (doc.ubo != null) R.string.ui_on else R.string.ui_off),chevron = false) {}
             ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
             }
             doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }

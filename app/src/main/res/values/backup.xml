@@ -37,4 +37,5 @@
     <string name="login_site_remove">"Remove %1$s"</string>
     <string name="privacy_backup_title">"Encrypted backups"</string>
     <string name="privacy_backup_body">"Backups are created only when you choose them and are encrypted with your backup password before being written to the selected location. They include bookmarks and settings, with optional remembered website identities, unlocked private bookmarks and login cookies from retained-login websites. Other cookies and browsing records are excluded. Restored login cookies may sign you in; a forgotten backup password cannot be recovered."</string>
+    <string name="backup_adblock">"Ad blocking configuration"</string>
 </resources>

@@ -1,6 +1,7 @@
 """Offline regression checks for the fail-closed upstream uBO bridge contract."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -15,11 +16,21 @@ class UboBuildContractTest(unittest.TestCase):
         # Only interface-bearing sources, never download or copy filter-list caches.
         names = ['manifest.json','background.html','js/veil-native.js','js/messaging.js','js/vapi-background.js',
                  'js/assets.js','js/background.js','js/start.js','js/static-filtering-parser.js','js/static-net-filtering.js',
-                 'js/trusted-sites.js','js/trusted-tokens.js','js/storage.js']
+                 'js/trusted-sites.js','js/trusted-tokens.js','js/storage.js','js/vapi-common.js','assets/assets.json']
         for name in names:
             target = self.root / name
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(Path(build.OUT) / name,target)
+        # The contract validates packaged paths, without reading filter bodies.
+        catalog = json.loads((self.root / 'assets/assets.json').read_text(encoding='utf-8'))
+        for entry in catalog.values():
+            urls = entry.get('contentURL',[])
+            if isinstance(urls,str): urls = [urls]
+            for url in urls:
+                if '://' in url: continue
+                target = self.root / url.lstrip('/')
+                target.parent.mkdir(parents=True,exist_ok=True)
+                if not target.exists(): target.write_text('',encoding='utf-8')
 
     def tearDown(self):
         self.folder.cleanup()

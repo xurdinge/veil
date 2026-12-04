@@ -46,4 +46,5 @@
     <string name="ubo_operation_failed">"无法完成规则操作"</string>
     <string name="ubo_reload_rules">"重新载入"</string>
     <string name="ubo_invalid_rules">"规则语法有误，行号：%1$s"</string>
+    <string name="ubo_default_lists">"默认推荐规则"</string>
 </resources>

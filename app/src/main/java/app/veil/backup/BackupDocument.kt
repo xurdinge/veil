@@ -16,6 +16,7 @@ class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : Aut
     val cookies: JSONArray get() = if (privateOnly) JSONArray() else root.getJSONArray("cookies")
     val credentialSites: List<String> get() = if (privateOnly) emptyList() else strings(root.getJSONArray("credentialSites"))
     val language: String get() = if (privateOnly) "" else root.getString("language")
+    val ubo: JSONObject? get() = if (privateOnly || !root.has("ubo")) null else root.getJSONObject("ubo")
     val customIcon: ByteArray? get() = if (root.isNull("icon")) null else java.util.Base64.getDecoder().decode(root.getString("icon"))
     fun omitPrivate() { require(!privateOnly); privateBookmarks = null }
     override fun close() { privateBookmarks = null; root.keys().asSequence().toList().forEach(root::remove) }
@@ -72,6 +73,7 @@ class BackupDocument(val root: JSONObject, privateItems: List<VaultItem>?) : Aut
             return
         }
         require(!root.has("scope"))
+        ubo?.let(app.veil.adblock.UboConfig::validate)
         prefs.validateBackup(settings)
         require(Prefs.BACKUP_KEYS.all(settings::has))
         require(language in setOf("","en","zh-Hans","zh-Hant","ja","ru","ko"))

@@ -2,6 +2,7 @@ package app.veil.backup
 
 import app.veil.AppState
 import app.veil.core.*
+import app.veil.adblock.UboConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -28,6 +29,7 @@ class BackupManager(private val app: AppState) {
                 icon = withContext(Dispatchers.IO) { app.icons.backupCustom() }
                 root.put("icon",icon?.let { java.util.Base64.getEncoder().encodeToString(it) } ?: JSONObject.NULL)
                 root.put("cookies",Engine.backupCookies(options.credentials))
+                root.put("ubo",UboConfig.capture(app.prefs))
             }
             check(app.vault.opened === source)
             BackupDocument(root,privateItems).validate(app.prefs)
@@ -116,11 +118,19 @@ class BackupManager(private val app: AppState) {
         if (app.prefs.exportFolder.isBlank()) next.put("auto_export",false)
         val scope = (LoginSites.read(beforeSettings.getString("login_sites"))+credentialSites).distinct()
         var beforeIcon: ByteArray? = null
+        var beforeUbo: JSONObject? = null
+        var uboTouched = false
         try {
             beforeIcon = withContext(Dispatchers.IO) { app.icons.backupCustom() }
             val beforeCookies = Engine.backupCookies(true,scope)
+            if (document.ubo != null) beforeUbo = UboConfig.capture(app.prefs)
             check(allowed() && app.vault.opened === source)
             try {
+                document.ubo?.let {
+                    uboTouched = true
+                    UboConfig.restore(app.prefs,it,merge)
+                    check(allowed() && app.vault.opened === source)
+                }
                 Engine.restoreCookies(incomingCookies,credentialSites,!merge)
                 if (!merge || icon != null) withContext(Dispatchers.IO) { app.icons.restoreCustom(icon) }
                 app.icons.select(AppIconPreset.entries.first { it.id == next.getString("app_icon") })
@@ -142,6 +152,7 @@ class BackupManager(private val app: AppState) {
                 // Best-effort rollback also covers a provider/helper failure during the restore.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                     runCatching { app.prefs.restoreSettings(beforeSettings) }
+                    if (uboTouched && beforeUbo != null) runCatching { UboConfig.restore(app.prefs,beforeUbo,false) }
                     runCatching { app.bookmarks.restore(beforeBookmarks) }
                     if (handle != null && beforePrivate != null && app.vault.opened === handle) runCatching { app.vault.restoreBookmarks(handle,beforePrivate) }
                     runCatching { withContext(Dispatchers.IO) { app.icons.restoreCustom(beforeIcon) } }
@@ -156,7 +167,7 @@ class BackupManager(private val app: AppState) {
                 }
                 throw e
             }
-        } finally { beforeIcon?.fill(0); icon?.fill(0) }
+        } finally { beforeIcon?.fill(0); icon?.fill(0); beforeUbo?.keys()?.asSequence()?.toList()?.forEach { beforeUbo.remove(it) } }
     }
 
     private fun refresh() {

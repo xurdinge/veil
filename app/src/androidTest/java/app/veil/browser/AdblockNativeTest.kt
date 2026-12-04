@@ -153,6 +153,36 @@ class AdblockNativeTest {
         @Suppress("UNREACHABLE_CODE") error(label)
     }
     private suspend fun tap(label: String) { var n = node(label); while (!n.isClickable) n = n.parent!!; assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK)); delay(180) }
+    @Test fun listSwitchesRemainAvailableDuringReloadAndKeepTheLastTap() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { app.openSettings(SettingsPage.ADBLOCK) }
+        node(tr(R.string.ubo_default_lists))
+        tap(tr(R.string.ubo_group_builtin))
+        val lists = original.lists.filter { it.group == "default" }.sortedBy { it.title }.take(2)
+        assertEquals(2,lists.size)
+        val labels = lists.map { tr(R.string.ubo_toggle_list,it.title) }
+        var first = node(labels[0]); var second = node(labels[1])
+        while (!first.isClickable) first = first.parent!!
+        while (!second.isClickable) second = second.parent!!
+        assertTrue(first.isEnabled); assertTrue(second.isEnabled)
+        assertTrue(first.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        // No idle or filter-loading wait between the user's consecutive taps.
+        instrument.waitForIdleSync()
+        var next = node(labels[1])
+        while (!next.isClickable) next = next.parent!!
+        assertTrue("The next list was disabled by a previous reload",next.isEnabled)
+        assertTrue(next.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        ready { UboBridge.listOverrides.isEmpty() && !UboBridge.compiling }
+        delay(600)
+        val selected = UboSettings.read(UboBridge.command("snapshot"))
+        for (list in lists) assertEquals(!list.enabled,selected.lists.first { it.key == list.key }.enabled)
+        tap(tr(R.string.ubo_default_lists))
+        ready { UboBridge.listOverrides.isEmpty() }
+        val recommended = UboSettings.read(UboBridge.command("snapshot"))
+        assertTrue(recommended.lists.filter { it.key in recommended.defaults }.all { it.enabled })
+        assertTrue(recommended.lists.filter { it.key !in recommended.defaults }.all { list ->
+            original.lists.first { it.key == list.key }.enabled == list.enabled
+        })
+    }
     @Test fun settingsSearchFocusReachesAnUncomposedNativeSection() = runBlocking<Unit> {
         assertEquals(UboSettings.read(UboBridge.command("snapshot")).blocked,UboBridge.command("stats").getLong("blocked"))
         withContext(Dispatchers.Main) {

@@ -35,7 +35,7 @@ NATIVE_INTERFACE_HASHES = {
     'js/static-net-filtering.js': 'd9bec1596ab3c507755aa4a96be41d380accd2ce836d2d94f2d220d822c8e0d2',
     'js/trusted-sites.js': '2b7c1622c63e4909e79dbf25ac7c327ba87fc8288879838329f2dd25c19f9314',
     'js/trusted-tokens.js': 'b1ee17da79e9829bbdb65711c84f659496c0b9100db03371be512540fa5319c7',
-    'js/storage.js': 'a3a1c4e88a6923b1182ef3e78f1d91af194b99f80af1f12c48786678e57130af',
+    'js/storage.js': 'a04f998c48c30407bd03f522879e055ac3498dc8dd99f937ebb0a2ca98673559',
 }
 
 # Veil additions remain here so the GPLv3 derivative can be reproduced from upstream.
@@ -59,6 +59,8 @@ let updating = false;
 let updateKeys = new Set();
 let completed = new Set();
 let failed = new Set();
+let selectionTimer;
+let selectionDirty = false;
 const MAX_TEXT = 2 * 1024 * 1024;
 const failure = code => Object.assign(new Error(code), { code });
 const send = message => { try { port?.postMessage(message); } catch (_) {} };
@@ -77,6 +79,11 @@ function dashboard(request) {
     });
 }
 async function ready() { await µb.isReadyPromise; }
+async function reloadLocalFirst() {
+    µb.veilPreferLocalAssets = true;
+    try { await dashboard({ what:'reloadAllFilters' }); }
+    finally { µb.veilPreferLocalAssets = false; }
+}
 async function revision(content) {
     const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));
     return [...new Uint8Array(hash)].map(v => v.toString(16).padStart(2,'0')).join('');
@@ -111,8 +118,9 @@ async function checkedRules(expected) {
     return value;
 }
 async function snapshot() {
-    const [lists,user,whitelist,hidden] = await Promise.all([
+    const [lists,user,whitelist,hidden,catalog] = await Promise.all([
         dashboard({ what:'getLists' }),rules(),dashboard({ what:'getWhitelist' }),dashboard({ what:'readHiddenSettings' }),
+        io.metadata(),
     ]);
     const rows = Object.entries(lists.available).filter(([,v]) => v.content === 'filters').map(([key,v]) => ({
         key,title:v.title || key,group:v.group2 || v.group || 'unknown',parent:v.parent || '',
@@ -121,6 +129,7 @@ async function snapshot() {
         custom:µb.userSettings.importedLists.includes(key),
     }));
     return { lists:rows,user,whitelist:whitelist.whitelist,whitelistDefault:whitelist.whitelistDefault,
+        defaults:µb.autoSelectRegionalFilterLists(structuredClone(catalog)),
         blocked:µb.requestStats.blockedCount,autoUpdate:lists.autoUpdate,
         interval: hidden.current.autoUpdatePeriod, intervalLocked:Object.hasOwn(hidden.admin,'autoUpdatePeriod'),
         lastUpdate:Math.max(0,...rows.filter(r => r.enabled).map(r => r.updated)),
@@ -133,16 +142,103 @@ function listURL(raw) {
     if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.hash) throw failure('url');
     return url.href;
 }
+// Persist selections immediately, but compile one engine for a burst of taps.
+// The timer lives in the extension, so navigating away cannot lose an accepted change.
+function scheduleSelectionReload() {
+    selectionDirty = true;
+    clearTimeout(selectionTimer);
+    selectionTimer = setTimeout(() => {
+        queue = queue.then(async () => {
+            if (!selectionDirty) return;
+            selectionDirty = false;
+            send({ event:'selection',loading:true });
+            try { await reloadLocalFirst(); send({ event:'changed' }); }
+            catch (_) { send({ event:'selection',loading:false,failed:true }); }
+            finally { send({ event:'selection',loading:false }); }
+        });
+    },350);
+}
+function strings(value,max = 10000) {
+    if (!Array.isArray(value) || value.length > max || value.some(v => typeof v !== 'string' || v.length > 8192)) throw failure('request');
+    return value;
+}
+function checkedConfig(value) {
+    if (!value || value.v !== 1) throw failure('request');
+    strings(value.selectedFilterLists,2048); strings(value.importedLists,2048).forEach(listURL);
+    strings(value.whitelist); strings(value.permanentRules);
+    for (const [field,defaults] of [['userSettings',µb.userSettingsDefault],['hiddenSettings',µb.hiddenSettingsDefault]]) {
+        const settings = value[field];
+        if (!settings || Array.isArray(settings) || typeof settings !== 'object') throw failure('request');
+        for (const [key,v] of Object.entries(settings)) {
+            if (!Object.hasOwn(defaults,key) || ['importedLists','externalLists'].includes(key) ||
+                typeof v !== typeof defaults[key] || !['string','boolean','number'].includes(typeof v) ||
+                typeof v === 'number' && !Number.isFinite(v) || typeof v === 'string' && (v.length > 8192 || /[\r\n]/.test(v))) throw failure('request');
+        }
+    }
+    const validation = inspectRules(value.userFilters,value.userSettings.userFiltersTrusted === true);
+    if (validation.errors.length) throw failure('rules');
+    return value;
+}
+async function backupConfig() {
+    const [user,trust,dynamic] = await Promise.all([
+        dashboard({ what:'readUserFilters' }),dashboard({ what:'getWhitelist' }),dashboard({ what:'getRules' }),
+    ]);
+    const userSettings = { ...µb.userSettings };
+    delete userSettings.importedLists; delete userSettings.externalLists;
+    return { v:1,userSettings,hiddenSettings:µb.getModifiedSettings(µb.hiddenSettings,µb.hiddenSettingsDefault),
+        importedLists:[...µb.userSettings.importedLists],selectedFilterLists:[...µb.selectedFilterLists],
+        whitelist:trust.whitelist,userFilters:user.content,permanentRules:dynamic.permanentRules };
+}
+async function restoreConfig({ config,merge = false }) {
+    const incoming = checkedConfig(config);
+    const current = await backupConfig();
+    const union = (a,b) => [...new Set([...a,...b])];
+    const next = merge ? { ...incoming,
+        importedLists:union(current.importedLists,incoming.importedLists),
+        selectedFilterLists:union(current.selectedFilterLists,incoming.selectedFilterLists),
+        whitelist:union(current.whitelist,incoming.whitelist),permanentRules:union(current.permanentRules,incoming.permanentRules),
+        userFilters:union(current.userFilters.split('\n'),incoming.userFilters.split('\n')).join('\n'),
+        hiddenSettings:{ ...current.hiddenSettings,...incoming.hiddenSettings },
+    } : incoming;
+    checkedConfig(next); // Validate merged sizes and syntax before the first write.
+    for (const [name,value] of Object.entries({ ...µb.userSettingsDefault,...next.userSettings })) {
+        if (name !== 'importedLists' && name !== 'externalLists') await dashboard({ what:'userSettings',name,value });
+    }
+    const hidden = { ...µb.hiddenSettingsDefault,...next.hiddenSettings };
+    await dashboard({ what:'writeHiddenSettings',content:Object.entries(hidden).map(([k,v]) => `${k} ${v}`).join('\n') });
+    await dashboard({ what:'applyFilterListSelection',toRemove:current.importedLists.filter(k => !next.importedLists.includes(k)),
+        toImport:next.importedLists.join('\n'),merge:true });
+    await dashboard({ what:'writeUserFilters',content:next.userFilters,
+        enabled:next.selectedFilterLists.includes(µb.userFiltersPath),trusted:next.userSettings.userFiltersTrusted === true });
+    await dashboard({ what:'applyFilterListSelection',toSelect:next.selectedFilterLists });
+    await dashboard({ what:'setWhitelist',whitelist:next.whitelist.join('\n') });
+    const rules = await dashboard({ what:'getRules' });
+    await dashboard({ what:'modifyRuleset',permanent:true,toRemove:rules.permanentRules.join('\n'),toAdd:next.permanentRules.join('\n') });
+    await dashboard({ what:'modifyRuleset',permanent:false,toRemove:rules.sessionRules.join('\n'),toAdd:next.permanentRules.join('\n') });
+    // Await durable writes: the extension may be disabled again after restoring the app switch.
+    await vAPI.storage.set({ ...µb.getModifiedSettings(µb.userSettings,µb.userSettingsDefault),
+        selectedFilterLists:µb.selectedFilterLists });
+    selectionDirty = false; clearTimeout(selectionTimer);
+    await reloadLocalFirst();
+    await µb.scheduleAssetUpdater();
+    return {};
+}
 const operations = {
     snapshot,
+    backupConfig,
+    restoreConfig,
     async stats() { return { blocked:µb.requestStats.blockedCount,progress:progress() }; },
-    async select({ key,enabled }) {
+    async select({ key,enabled,changes }) {
         const lists = await dashboard({ what:'getLists' });
-        if (!Object.hasOwn(lists.available,key) || typeof enabled !== 'boolean') throw failure('request');
-        const selected = Object.keys(lists.available).filter(k => !lists.available[k].off && k !== key);
-        if (enabled) selected.push(key);
-        await dashboard({ what:'applyFilterListSelection',toSelect:selected });
-        await dashboard({ what:'reloadAllFilters' });
+        const edits = changes || { [key]:enabled };
+        const selected = new Set(Object.keys(lists.available).filter(k => !lists.available[k].off));
+        for (const [k,v] of Object.entries(edits)) {
+            if (!Object.hasOwn(lists.available,k) || typeof v !== 'boolean') throw failure('request');
+            if (v) selected.add(k); else selected.delete(k);
+        }
+        await dashboard({ what:'applyFilterListSelection',toSelect:[...selected] });
+        await vAPI.storage.set({ selectedFilterLists:[...selected] });
+        scheduleSelectionReload();
         return snapshot();
     },
     async importList({ url }) {
@@ -255,7 +351,7 @@ def check_native_interfaces(directory):
     dashboard = dashboard[:dashboard.index('// <<<<< end of local scope')]
     default = messaging[:messaging.index('//      popupPanel')]
     required = {
-        'dashboard': (dashboard, ['getLists','readUserFilters','writeUserFilters','listsUpdateNow','readHiddenSettings','writeHiddenSettings']),
+        'dashboard': (dashboard, ['getLists','readUserFilters','writeUserFilters','listsUpdateNow','readHiddenSettings','writeHiddenSettings','getRules','modifyRuleset']),
         'default': (default, ['applyFilterListSelection','reloadAllFilters','getWhitelist','setWhitelist','userSettings']),
     }
     for channel, (source, operations) in required.items():
@@ -272,7 +368,7 @@ def check_native_interfaces(directory):
         'js/static-net-filtering.js': ['MAX_TOKEN_LENGTH'],
         'js/trusted-sites.js': ['export class TrustedSiteParser', 'static fromLine(line)'],
         'js/trusted-tokens.js': ['export function getTrustedTokens'],
-        'js/storage.js': ['µb.scheduleAssetUpdater = async function', 'µb.applyFilterListSelection = function(details)', 'entry.entryCount ='],
+        'js/storage.js': ['µb.scheduleAssetUpdater = async function', 'µb.applyFilterListSelection = function(details)', 'entry.entryCount =', 'µb.autoSelectRegionalFilterLists = function(lists)'],
     }
     for name, tokens in contracts.items():
         source = read(name)
@@ -311,7 +407,7 @@ def install_native_bridge(directory, check=False):
         if permission not in manifest['permissions']:
             manifest['permissions'].append(permission)
     base = '.'.join(manifest['version'].split('.')[:3])
-    manifest['version'] = base+'.8'
+    manifest['version'] = base+'.9'
     manifest.pop('version_name',None)
     if tag not in html:
         html = html.replace('</body>',tag+'\n</body>')
@@ -355,6 +451,12 @@ def repair_asset_bootstrap(directory, check=False):
                 "                        entry.contentURL = [path, ...urls.filter(url => url !== path)];\n                        entry.hasLocalURL = true;\n                    }"
             if after not in source:
                 if check or source.count(before) != 1: raise RuntimeError('Review uBO bundled registry migration')
+                source = source.replace(before,after)
+        if name == 'js/storage.js':
+            before = 'favorLocal: this.readyToFilter !== true,'
+            after = 'favorLocal: this.readyToFilter !== true || this.veilPreferLocalAssets === true,'
+            if after not in source:
+                if check or source.count(before) != 1: raise RuntimeError('Review uBO local-first reload')
                 source = source.replace(before,after)
         if not check:
             with open(path,'w',encoding='utf-8',newline='\n') as handle: handle.write(source)

@@ -61,7 +61,9 @@ private val uboGroups = listOf(
     var form by remember { mutableStateOf<String?>(null) }
     var interval by remember { mutableStateOf(false) }
     val enabled = app.prefs.adblock
-    val available = enabled && UboBridge.connected && !busy
+    val available = enabled && UboBridge.connected && !busy && UboBridge.listOverrides.isEmpty() && !UboBridge.compiling
+    val listAvailable = enabled && UboBridge.connected && data != null
+    val overrides = UboBridge.listOverrides
     val language = AppLanguage.tag
     val locale = AppLanguage.locale
     val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
@@ -72,6 +74,7 @@ private val uboGroups = listOf(
     var position = 1+if (error != null) 1 else 0
     data?.let { current ->
         positions[R.string.ubo_filter_lists] = position++
+        position++ // Recommended-list switch
         for (group in uboGroups) {
             val count = current.lists.count { if (group.key == "unknown") it.group !in uboGroups.map { g -> g.key } || it.group == "unknown" else it.group == group.key }
             if (count > 0) { position++; if (group.key in expanded) position += count }
@@ -90,7 +93,7 @@ private val uboGroups = listOf(
     }
     fun timestamp(time: Long) = if (time <= 0) tr(R.string.ubo_not_updated) else dates.format(Date(time))
     fun receive(reply: JSONObject) {
-        data = UboSettings.read(reply); update = data!!.progress
+        data = UboSettings.read(reply); update = data!!.progress; error = null
     }
     fun operate(command: String,args: JSONObject = JSONObject()) {
         if (!available) return
@@ -102,6 +105,8 @@ private val uboGroups = listOf(
             finally { busy = false }
         }
     }
+    LaunchedEffect(UboBridge.selectionSnapshot) { UboBridge.selectionSnapshot?.let(::receive) }
+    LaunchedEffect(UboBridge.selectionError) { UboBridge.selectionError?.let { error = uboError(it) } }
     LaunchedEffect(active,enabled,UboBridge.connected,refresh,language) {
         if (!active || !enabled) return@LaunchedEffect
         if (!UboBridge.connected) { delay(15000); error = R.string.ubo_operation_failed; return@LaunchedEffect }
@@ -134,13 +139,13 @@ private val uboGroups = listOf(
     LazyColumn(Modifier.weight(1f),state = listState,contentPadding = PaddingValues(bottom = D.s6)) {
         item {
             Group(tr(R.string.ubo_overview)) {
-                SwitchRow(tr(R.string.ui_block_ads_and_trackers),enabled,enabled = !busy) {
+                SwitchRow(tr(R.string.ui_block_ads_and_trackers),enabled,enabled = !busy && overrides.isEmpty() && !UboBridge.compiling) {
                     app.prefs.adblock = it; Engine.setAdblock(it)
                     if (!it) { update = FilterUpdate(); error = null }
                 }
                 Metric(tr(R.string.ubo_blocked_total),data?.blocked?.let(numbers::format) ?: "—")
                 Metric(tr(R.string.ubo_last_update),data?.lastUpdate?.let(::timestamp) ?: "—")
-                if (busy || enabled && !UboBridge.connected && error == null) VeilLinearProgress(Modifier.fillMaxWidth().padding(horizontal = D.s4))
+                if (busy || overrides.isNotEmpty() || UboBridge.compiling || enabled && !UboBridge.connected && error == null) VeilLinearProgress(Modifier.fillMaxWidth().padding(horizontal = D.s4))
                 if (update.updating || update.failed > 0) Column(Modifier.fillMaxWidth().padding(horizontal = D.s4,vertical = D.s2)) {
                     Text(if (update.failed > 0) tr(R.string.ubo_update_failed,update.failed) else tr(R.string.ubo_update_progress,update.done,update.total),
                         style = T.caption,color = if (update.failed > 0) C.c.danger else C.c.textDim)
@@ -158,6 +163,15 @@ private val uboGroups = listOf(
             trailing = { Text(tr(R.string.ui_retry),color = C.c.accent) }) } } }
         if (data != null) {
             item { Box(Modifier.settingTarget(tr(R.string.ubo_filter_lists))) { SectionLabel(tr(R.string.ubo_filter_lists)) } }
+            item {
+                val defaults = data!!.lists.filter { it.key in data!!.defaults }
+                Group {
+                    SwitchRow(tr(R.string.ubo_default_lists),defaults.isNotEmpty() && defaults.all { overrides[it.key] ?: it.enabled },
+                        enabled = listAvailable && defaults.isNotEmpty()) { checked ->
+                        UboBridge.selectLists(defaults.associate { it.key to checked })
+                    }
+                }
+            }
             for (group in uboGroups) {
                 val lists = data!!.lists.filter { if (group.key == "unknown") it.group !in uboGroups.map { g -> g.key } || it.group == "unknown" else it.group == group.key }
                 if (lists.isEmpty()) continue
@@ -165,19 +179,20 @@ private val uboGroups = listOf(
                     Group {
                         ListRow(tr(group.title),onClick = { expanded = if (group.key in expanded) expanded-group.key else expanded+group.key },
                             trailing = { Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr(R.string.ubo_list_selection,lists.count { it.enabled },lists.size),style = T.caption,color = C.c.textDim)
+                                Text(tr(R.string.ubo_list_selection,lists.count { overrides[it.key] ?: it.enabled },lists.size),style = T.caption,color = C.c.textDim)
                                 Icon(if (group.key in expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,null,tint = C.c.textDim,modifier = Modifier.size(D.icon))
                             } })
                     }
                 }
-                if (group.key in expanded) items(lists.sortedWith(compareByDescending<FilterList> { it.enabled }.thenBy { it.title }),key = { "list:${it.key}" }) { list ->
+                if (group.key in expanded) items(lists.sortedBy { it.title },key = { "list:${it.key}" }) { list ->
                     val title = if (list.key == "user-filters") tr(R.string.ubo_group_user) else list.title
+                    val checked = overrides[list.key] ?: list.enabled
                     Group {
                         ListRow(title,
                             caption = tr(R.string.ubo_list_details,if (list.count < 0) "—" else numbers.format(list.count),timestamp(list.updated)),
-                            onClick = if (available) ({ operate("select",JSONObject().put("key",list.key).put("enabled",!list.enabled)) }) else null,
-                            trailing = { UboSwitch(list.enabled,tr(R.string.ubo_toggle_list,title),available) {
-                                operate("select",JSONObject().put("key",list.key).put("enabled",it))
+                            onClick = if (listAvailable) ({ UboBridge.selectLists(mapOf(list.key to !checked)) }) else null,
+                            trailing = { UboSwitch(checked,tr(R.string.ubo_toggle_list,title),listAvailable) {
+                                UboBridge.selectLists(mapOf(list.key to it))
                             } })
                         if (list.custom) ListRow(tr(R.string.ui_delete),titleColor = C.c.danger,onClick = if (available) ({ operate("removeList",JSONObject().put("key",list.key)) }) else null)
                     }

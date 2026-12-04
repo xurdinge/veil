@@ -13,7 +13,8 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root,'assets/assets.json'),
 const lists = () => Object.fromEntries([...new Set(['user-filters',...Object.keys(catalog),...imported])].map(key => [key,
     {...(catalog[key] || {content:'filters',group:key==='user-filters'?'user':'custom'}),title:key,off:!selected.includes(key),entryCount:5}]));
 const µb = { isReadyPromise:Promise.resolve(), requestStats:{blockedCount:42}, userSettings:{importedLists:imported},selectedFilterLists:['user-filters','easylist'],userFiltersPath:'user-filters',
-    canFilterResponseData:true, scheduleAssetUpdater:async()=>{}, };
+    canFilterResponseData:true, scheduleAssetUpdater:async()=>{},
+    autoSelectRegionalFilterLists:entries=>['user-filters',...Object.keys(entries).filter(k=>entries[k].content==='filters'&&entries[k].off!==true)], };
 const settings = () => ({ default:{autoUpdatePeriod:1},admin:{},current:{autoUpdatePeriod:hours,otherSetting:7} });
 function handler(request,sender,callback) {
     assert.equal(sender.privileged,true);calls.push(request.what);
@@ -36,9 +37,9 @@ function handler(request,sender,callback) {
     default:return 'unhandled';
     }
 }
-const vAPI = { getURL:p=>'moz-extension://fixture'+p,webextFlavor:{env:['native_css_has','html_filtering']},
+const vAPI = { storage:{set:async()=>{}},getURL:p=>'moz-extension://fixture'+p,webextFlavor:{env:['native_css_has','html_filtering']},
     messaging:{listeners:new Map([['dashboard',{fn:handler}]]),defaultHandler:handler,UNHANDLED:'unhandled'} };
-const context = vm.createContext({console,URL,TextEncoder,TextDecoder,crypto:webcrypto,setTimeout:()=>{},vAPI,
+const context = vm.createContext({console,URL,TextEncoder,TextDecoder,crypto:webcrypto,setTimeout:()=>{},clearTimeout:()=>{},structuredClone,vAPI,
     browser:{runtime:{connectNative:name=>{assert.equal(name,'veil_ubo');return {
         onMessage:{addListener:fn=>listener=fn},onDisconnect:{addListener(){}},postMessage:message=>{
             replies.push(message);if(message.id){const callback=pending.get(message.id);pending.delete(message.id);callback(message);}
@@ -51,7 +52,7 @@ async function load(file) {
     if(cache.has(file))return cache.get(file);
     const basename=path.basename(file);
     const stubs = {
-        'messaging.js':{},'storage.js':{},'assets.js':{default:{addObserver:fn=>observer=fn}},
+        'messaging.js':{},'storage.js':{},'assets.js':{default:{addObserver:fn=>observer=fn,metadata:async()=>catalog}},
         'background.js':{default:µb},'trusted-tokens.js':{getTrustedTokens:()=>new Set()},
         'static-net-filtering.js':{default:{MAX_TOKEN_LENGTH:7}},
         'uri-utils.js':{hostnameFromURI:url=>new URL(url).hostname},

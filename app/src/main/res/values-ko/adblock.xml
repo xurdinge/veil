@@ -46,4 +46,5 @@
     <string name="ubo_operation_failed">"필터 작업을 완료할 수 없습니다"</string>
     <string name="ubo_reload_rules">"다시 불러오기"</string>
     <string name="ubo_invalid_rules">"규칙 구문 오류가 있는 줄: %1$s"</string>
+    <string name="ubo_default_lists">"기본 권장 필터"</string>
 </resources>

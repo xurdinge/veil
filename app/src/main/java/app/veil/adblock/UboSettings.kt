@@ -11,7 +11,7 @@ data class FilterUpdate(val updating: Boolean = false,val done: Int = 0,val tota
     companion object { fun read(o: JSONObject) = FilterUpdate(o.optBoolean("updating"),o.optInt("done"),o.optInt("total"),o.optInt("failed")) }
 }
 data class UboSettings(val lists: List<FilterList>,val rules: FilterRules,val trusted: List<String>,val blocked: Long,
-    val lastUpdate: Long,val autoUpdate: Boolean,val interval: Int,val intervalLocked: Boolean,val progress: FilterUpdate) {
+    val lastUpdate: Long,val autoUpdate: Boolean,val interval: Int,val intervalLocked: Boolean,val progress: FilterUpdate,val defaults: List<String>) {
     companion object {
         fun read(o: JSONObject): UboSettings {
             val rules = o.getJSONObject("user")
@@ -22,7 +22,7 @@ data class UboSettings(val lists: List<FilterList>,val rules: FilterRules,val tr
                     objects(rules.getJSONArray("elements")).map { BlockedElement(it.getInt("line"),it.getString("rule")) }),
                 strings(o.getJSONArray("whitelist")).filter { it.isNotBlank() && !it.startsWith('#') && it !in defaults },
                 o.getLong("blocked"),o.getLong("lastUpdate"),o.getBoolean("autoUpdate"),o.getInt("interval"),o.getBoolean("intervalLocked"),
-                FilterUpdate.read(o.getJSONObject("progress")))
+                FilterUpdate.read(o.getJSONObject("progress")),strings(o.getJSONArray("defaults")))
         }
         private fun strings(a: JSONArray) = (0 until a.length()).map(a::getString)
         private fun objects(a: JSONArray) = (0 until a.length()).map(a::getJSONObject)
