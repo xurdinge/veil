@@ -48,7 +48,7 @@ class Prefs(context: Context) {
     var volumeKeyPaging by bool("volume_key_paging",false)
     private var pipChoice by bool("pip_enabled",true)
     var pipEnabled: Boolean get() = !extremePrivacy && pipChoice; set(value) { pipChoice = value }
-    private var audioChoice by bool("background_audio",false)
+    private var audioChoice by bool("background_audio",true)
     var backgroundAudio: Boolean get() = !extremePrivacy && audioChoice; set(value) { audioChoice = value }
     var playerGestures by bool("player_gestures",true)
     var subtitleSize by int("subtitle_size",18)
@@ -58,7 +58,7 @@ class Prefs(context: Context) {
     var playerSwipeVolume by bool("player_swipe_volume",true)
     var playerSwipeBrightness by bool("player_swipe_brightness",true)
     var appIcon by string("app_icon", "black")
-    var engineId by string("engine", "yandex")
+    var engineId by string("engine", "bing")
     /** JSON array of {id,name,template} */
     var customEngines by string("custom_engines", "[]")
     var searchShortcuts by string("search_shortcuts", "{}")
@@ -70,7 +70,7 @@ class Prefs(context: Context) {
     var httpsStrict by bool("https_strict", false)
     var safeBrowsing by bool("safe_browsing", false)
     /** index into Engine.DOH_PROVIDERS; 0 = off */
-    var doh by int("doh", 0)
+    var doh by int("doh", 3)
     private var screenshotChoice by bool("no_screenshots", false)
     var noScreenshots: Boolean get() = extremePrivacy || screenshotChoice; set(value) { screenshotChoice = value }
     var scanCameraAsked by bool("scan_camera_asked", false)
@@ -83,10 +83,10 @@ class Prefs(context: Context) {
     var autoExport: Boolean get() = !extremePrivacy && exportChoice; set(value) { exportChoice = value }
     var downloadWifiOnly by bool("download_wifi_only",false)
     var downloadSimultaneous by int("download_simultaneous",2)
-    var downloadConnections by int("download_connections",4)
+    var downloadConnections by int("download_connections",5)
     var downloadMegabytes by int("download_megabytes",0)
-    private var legacyKeepCookies by bool("keep_cookies", true)
-    private var cookieModeValue by int("cookie_mode",if (sp.contains("keep_cookies")) CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal else CookieMode.ASK.ordinal)
+    private var legacyKeepCookies by bool("keep_cookies", false)
+    private var cookieModeValue by int("cookie_mode",if (sp.contains("keep_cookies")) CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal else CookieMode.NONE.ordinal)
     var cookieMode: CookieMode
         get() = if (extremePrivacy) CookieMode.NONE else CookieMode.from(cookieModeValue)
         set(value) { cookieModeValue = value.ordinal; legacyKeepCookies = value == CookieMode.ALL }
@@ -100,7 +100,7 @@ class Prefs(context: Context) {
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
     private var autoClearChoice by bool("auto_clear", false)
     var autoClear: Boolean get() = extremePrivacy || autoClearChoice; set(value) { autoClearChoice = value }
-    private var leaveChoice by bool("clear_unretained_on_leave",false)
+    private var leaveChoice by bool("clear_unretained_on_leave",true)
     var clearUnretainedOnLeave: Boolean get() = extremePrivacy || leaveChoice; set(value) { leaveChoice = value }
     /** Wipe search engines' cookies at every start and exit, so searches can't be tied together. */
     private var searchCookieChoice by bool("clear_search_cookies", true)
@@ -117,7 +117,7 @@ class Prefs(context: Context) {
     var browserIdentity by string("browser_identity", "{}")
     /** Browsing traces: cleared by panic; private-space selections never enter this map. */
     var identitySites by string("identity_sites", "{}")
-    private var delayChoice by int("auto_clear_delay", 3)
+    private var delayChoice by int("auto_clear_delay", 0)
     var autoClearDelay: Int get() = if (extremePrivacy) 0 else delayChoice; set(value) { delayChoice = value }
     private var screenChoice by bool("clear_on_screen_off",false)
     var clearOnScreenOff: Boolean get() = extremePrivacy || screenChoice; set(value) { screenChoice = value }
