@@ -44,18 +44,23 @@
     <td align="center"><a href="docs/assets/customize.png"><img src="docs/assets/customize.png" width="240" alt="自定义菜单：分页格子、固定行与可添加区域"></a><br><b>菜单由你安排</b><br>拖动交换，空位保留</td>
     <td align="center"><a href="docs/assets/personalization.png"><img src="docs/assets/personalization.png" width="240" alt="个性化设置：语言、主题、菜单与软件图标"></a><br><b>统一的个性化设置</b><br>语言、主题、菜单与图标</td>
   </tr>
+  <tr>
+    <td align="center"><a href="docs/assets/adblock.png"><img src="docs/assets/adblock.png" width="240" alt="1.2.9 广告拦截设置：总开关、规则更新和默认推荐规则批量开关"></a><br><b>原生广告拦截</b><br>推荐规则一键启用</td>
+    <td align="center"><a href="docs/assets/privacy.png"><img src="docs/assets/privacy.png" width="240" alt="1.2.9 数据与清理设置：极致隐私、Cookie 保存模式、网站数据和备份入口"></a><br><b>隐私与清理</b><br>Cookie、备份与极致隐私</td>
+    <td align="center"><a href="docs/assets/download-rules.png"><img src="docs/assets/download-rules.png" width="240" alt="1.2.9 下载规则：Wi-Fi 开关、两个同时下载任务、五个连接和总限速"></a><br><b>下载规则</b><br>并发、连接数与总限速</td>
+  </tr>
 </table>
 
 <details open>
 <summary><b>操作演示 · 调整菜单位置并撤销</b></summary>
 
 <p align="center">
-  <img src="docs/assets/menu-demo.gif" width="300" alt="实录：打开菜单第二页、进入自定义菜单、拖动交换位置、撤销并返回">
+  <img src="docs/assets/menu-demo.gif" width="360" alt="1.2.9 连续实录：打开菜单第二页、进入自定义菜单、拖动交换复制链接与分享、撤销并返回网页">
 </p>
 
 </details>
 
-以上为 **1.0.1 版** Android 模拟器实拍与操作录屏，使用本地示例资源；当前版的设置分类及部分控件已有调整，点击截图可看大图。[素材说明](docs/assets/README.md)
+以上为 **Veil 1.2.9** 的 Android 模拟器实拍与连续操作录屏，拍摄于 **2026-12-04**，使用本地示例网页与文件；点击截图可看大图。[素材说明](docs/assets/README.md)
 
 ## 功能一览
 
