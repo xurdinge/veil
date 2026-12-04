@@ -27,7 +27,7 @@ fun PrivacySettings(app: AppState, chooseDns: () -> Unit) {
         SwitchRow(tr(R.string.ui_https_only),p.httpsStrict) { p.httpsStrict = it; Engine.applyHttps(it) }
         SwitchRow(tr(R.string.ui_safe_browsing),p.safeBrowsing) { p.safeBrowsing = it; Engine.applySafeBrowsing(it) }
         ValueRow(tr(R.string.ui_encrypted_dns),Engine.DOH_PROVIDERS[p.doh.coerceIn(0,Engine.DOH_PROVIDERS.lastIndex)].name,onClick = chooseDns)
-        SwitchRow(tr(R.string.ui_block_screenshots),p.noScreenshots) { p.noScreenshots = it }
+        SwitchRow(tr(R.string.ui_block_screenshots),p.noScreenshots,enabled = !p.extremePrivacy) { p.noScreenshots = it }
     }
     Group {
         ListRow(tr(R.string.ui_usage_guide),onClick = { expanded = !expanded },

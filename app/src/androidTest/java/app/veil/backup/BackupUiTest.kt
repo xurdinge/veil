@@ -121,6 +121,13 @@ class BackupUiTest {
             assertTrue(app.browser.tabs.any { it === private })
             assertEquals(Screen.Settings(SettingsPage.BACKUP),app.nav.top)
         }
+        withTimeout(15000) {
+            while (true) {
+                instrument.uiAutomation.clearCache()
+                if (instrument.uiAutomation.rootInActiveWindow?.packageName?.toString()?.endsWith(".documentsui") == true) break
+                delay(50)
+            }
+        }
         instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         withTimeout(10000) { while (withContext(Dispatchers.Main) { app.pickingFiles }) delay(50) }
         node(tr(R.string.backup_password))
@@ -185,7 +192,7 @@ class BackupUiTest {
         }
     }
 
-    @Test fun ordinaryRestoreDoesNotRevealOrCreatePrivateSpace() = runBlocking<Unit> {
+    @Test fun encryptedPrivateBackupCanCreateANewSpaceAfterReset() = runBlocking<Unit> {
         assertFalse(app.vault.exists())
         val password = "private portable backup 123"
         val manager = BackupManager(app)
@@ -206,10 +213,14 @@ class BackupUiTest {
             finally { instrument.removeMonitor(monitor) }
             type(tr(R.string.backup_password),password)
             tap(tr(R.string.backup_preview))
-            assertNull(find(tr(R.string.backup_private))); assertNull(find(tr(R.string.backup_unlock_private)))
-            tap(tr(R.string.backup_merge)); node(tr(R.string.backup_restored))
+            node(tr(R.string.backup_private))
+            tap(tr(R.string.backup_merge))
+            type(tr(R.string.ui_new_passphrase_at_least_characters,Vault.MIN_LEN.toString()),"new private code 123")
+            type(tr(R.string.ui_enter_new_passphrase_again),"new private code 123")
+            tap(tr(R.string.ui_save)); node(tr(R.string.backup_restored))
             withContext(Dispatchers.Main) {
-                assertFalse(app.vault.exists()); assertFalse(app.vaultSetupOpen); assertNull(app.vault.opened)
+                assertTrue(app.vault.exists()); assertFalse(app.vaultSetupOpen)
+                assertEquals("https://example.com/private-import",app.vault.opened!!.items.single().url)
             }
         } finally {
             bytes.fill(0); android.provider.DocumentsContract.deleteDocument(instrument.context.contentResolver,uri)

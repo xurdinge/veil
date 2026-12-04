@@ -260,6 +260,20 @@ class AppState(context: Context) {
     var cancelExports: (() -> Unit)? = null
 
     init {
+        Engine.onCookieSaveRequested = { site ->
+            val tab = browser.current
+            if (prefs.cookieMode == app.veil.core.CookieMode.ASK && !shield && tab != null && !tab.vault &&
+                app.veil.core.LoginSites.normalize(tab.url) == site) {
+                val request = app.veil.browser.UiRequest.Message(browser.nextId(),tr(R.string.cookies_save_title),
+                    tr(R.string.cookies_save_site,site),confirm = tr(R.string.ui_save),cancel = tr(R.string.cookies_session_only)) { save ->
+                    if (save && prefs.cookieMode == app.veil.core.CookieMode.ASK) {
+                        try { app.veil.core.LoginSites.set(prefs,site,true) }
+                        catch (_: IllegalArgumentException) { browser.host?.toast(tr(R.string.login_site_invalid)) }
+                    }
+                }
+                browser.ask(tab,request) {}
+            }
+        }
         downloads.confirmRecording = ::confirmRecordingStart
         browser.onPageTurn = ::onPageTurn
         downloads.onStopCapture = { task -> captures.entries.firstOrNull { it.value === task }?.key?.let { id ->
@@ -595,5 +609,32 @@ class AppState(context: Context) {
     fun clearUnretainedAfterLeaving() {
         if (!prefs.clearUnretainedOnLeave || !Engine.isReady) return
         Engine.clearUnretainedSites()
+    }
+
+    private var privacyCleanup: kotlinx.coroutines.Job? = null
+    fun setExtremePrivacy(enabled: Boolean) {
+        prefs.extremePrivacy = enabled
+        if (Engine.isReady) Engine.updateLoginSites(prefs)
+        if (enabled) clearExtremeSession(keepSettings = true)
+    }
+    /** Keeps user-created collections and completed encrypted downloads; clears browsing work. */
+    fun clearExtremeSession(keepSettings: Boolean = false): kotlinx.coroutines.Job {
+        val previous = privacyCleanup
+        playback.pause(); playback.syncService(false); inPip = false
+        translations.tab = null; readerSettingsOpen = false; closePreview(); closeScan(); closeFind()
+        cancelExports?.invoke(); downloads.openings.clear(); lockVault(); tts.stop()
+        editing = false
+        if (keepSettings) nav.closeIf { it !is Screen.Settings } else nav.clear()
+        returnTab = null; shieldImage = null
+        prefs.identitySites = "{}"; Engine.updateBrowserIdentity(prefs)
+        browser.closeAll(keepHome = false)
+        return scope.launch {
+            try {
+                previous?.join()
+                downloads.clearIncomplete()
+                Engine.clearLeftovers(cookies = true,preserveLogin = false)
+                Engine.awaitSiteClearing()
+            } catch (_: Exception) { android.util.Log.e("VeilEngine","Private session cleanup failed") }
+        }.also { privacyCleanup = it }
     }
 }

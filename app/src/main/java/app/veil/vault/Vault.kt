@@ -57,12 +57,13 @@ class Vault(context: Context) {
 
     @Synchronized fun unlock(input: String,allowed: () -> Boolean = { true }): Boolean = authenticate(input,false,allowed)
     @Synchronized fun unlockPrimary(input: String,allowed: () -> Boolean = { true }): Boolean = authenticate(input,true,allowed)
-    private fun authenticate(input: String,primaryOnly: Boolean,allowed: () -> Boolean): Boolean {
+    @Synchronized fun unlockForRestore(input: String,allowed: () -> Boolean = { true }): Boolean = authenticate(input,false,allowed,allowDestroy = false)
+    private fun authenticate(input: String,primaryOnly: Boolean,allowed: () -> Boolean,allowDestroy: Boolean = true): Boolean {
         val code = input.trim()
         val head = slots() ?: return migrate(code,allowed)
         val auth = VaultHeader.authenticate(code,head) ?: return false
         return auth.use {
-            if (!allowed() || primaryOnly && auth.slot != 0) return@use false
+            if (!allowed() || primaryOnly && auth.slot != 0 || !allowDestroy && auth.mode == VaultHeader.DESTROY) return@use false
             if (auth.mode == VaultHeader.DESTROY) destroyPrimary(code,auth.dek)
             open(auth.dek,auth.slot,allowed)
         }

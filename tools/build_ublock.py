@@ -28,14 +28,14 @@ KEEP_LOCALES = {"en", "zh_CN", "zh_TW", "ja", "ru", "ko"}
 NATIVE_INTERFACE_HASHES = {
     'js/messaging.js': 'b59599553e0e5ff8d397bd9cff71c4e6eea0a4754f897265196e3879e9d8e6d4',
     'js/vapi-background.js': 'c0059ef23ccd76e54b336c817fd5988df122520c8c7125b641bd624eef0bb3d3',
-    'js/assets.js': 'dca451cfa586c2b7784afa14446d7a0cdd1b1648be08f3bff6b9051b952d6ffb',
+    'js/assets.js': '048ef177c8f6fb67ce8382637efdbb17236edcb970761129e52f0ea4ca89c3ae',
     'js/background.js': '5789898dac0d43635f4c6deeb2c99ccd3a14ebf2d99709d322a01d3637b4962f',
     'js/start.js': 'e3131ad6023c7e6fd2ef34f5938a63c4b48b224c270c68340e33bd67cb1bce34',
     'js/static-filtering-parser.js': '416bc7edaa97d920ca18c862d6082bdbac2566d9f3c9bcfc7f4f7b66549dd296',
     'js/static-net-filtering.js': 'd9bec1596ab3c507755aa4a96be41d380accd2ce836d2d94f2d220d822c8e0d2',
     'js/trusted-sites.js': '2b7c1622c63e4909e79dbf25ac7c327ba87fc8288879838329f2dd25c19f9314',
     'js/trusted-tokens.js': 'b1ee17da79e9829bbdb65711c84f659496c0b9100db03371be512540fa5319c7',
-    'js/storage.js': '09516af77b7337ffb7bcb636f304a6badba2531449e2c7985bed1cc5f67caea5',
+    'js/storage.js': 'a3a1c4e88a6923b1182ef3e78f1d91af194b99f80af1f12c48786678e57130af',
 }
 
 # Veil additions remain here so the GPLv3 derivative can be reproduced from upstream.
@@ -285,6 +285,8 @@ def check_native_interfaces(directory):
 
 
 def install_native_bridge(directory, check=False):
+    install_bundled_catalog(directory,check)
+    repair_asset_bootstrap(directory,check)
     check_native_interfaces(directory)
     manifest_path = os.path.join(directory,'manifest.json')
     html_path = os.path.join(directory,'background.html')
@@ -296,6 +298,8 @@ def install_native_bridge(directory, check=False):
     tag = '<script src="js/veil-native.js" type="module"></script>'
     permissions = ['geckoViewAddons','nativeMessaging']
     if check:
+        if 'version_name' in manifest or not re.fullmatch(r'\d+\.\d+\.\d+\.\d+',manifest['version']):
+            raise RuntimeError('Use the Gecko-supported stable revision format')
         with open(bridge_path,encoding='utf-8') as handle:
             if handle.read() != NATIVE_BRIDGE:
                 raise RuntimeError('Regenerate the uBO native bridge with --bridge-only')
@@ -307,13 +311,53 @@ def install_native_bridge(directory, check=False):
         if permission not in manifest['permissions']:
             manifest['permissions'].append(permission)
     base = '.'.join(manifest['version'].split('.')[:3])
-    manifest['version'] = base+'.2'
+    manifest['version'] = base+'.8'
+    manifest.pop('version_name',None)
     if tag not in html:
         html = html.replace('</body>',tag+'\n</body>')
     for path, content in [(bridge_path,NATIVE_BRIDGE),(html_path,html),(manifest_path,json.dumps(manifest,indent=2,sort_keys=True,ensure_ascii=False)+'\n')]:
         with open(path,'w',encoding='utf-8',newline='\n') as handle:
             handle.write(content)
 
+
+def repair_asset_bootstrap(directory, check=False):
+    # A previous local four-part version selected a missing dev catalogue. Recover only that
+    # malformed registry; a valid catalogue with intentionally disabled lists is left alone.
+    patches = {
+        'js/vapi-common.js': (
+            '    const version = manifest.version_name || manifest.version;',
+            r"    const version = (manifest.version_name || manifest.version).replace(/^(\d+\.\d+\.\d+)\.\d+$/, '$1');"),
+        'js/assets.js': (
+            'if ( bin.assetSourceRegistry instanceof Object ) {',
+            "if ( bin.assetSourceRegistry instanceof Object &&\n                    bin.assetSourceRegistry['ublock-filters']?.content === 'filters' ) {"),
+        'js/storage.js': (
+            '        this.selectedFilterLists = bin.selectedFilterLists;\n        return;',
+            "        const lists = await io.metadata();\n        this.selectedFilterLists = bin.selectedFilterLists;\n        if ( this.veilRecoveredAssetRegistry === true ) {\n            await this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists), true);\n        }\n        return;"),
+    }
+    for name,(before,after) in patches.items():
+        path = os.path.join(directory,*name.split('/'))
+        with open(path,encoding='utf-8') as handle: source = handle.read()
+        if after not in source:
+            if check or source.count(before) != 1: raise RuntimeError('Review uBO bootstrap patch: '+name)
+            source = source.replace(before,after)
+        if name == 'js/assets.js':
+            before = '            return assets.fetchText(\n                µb.assetsBootstrapLocation || µb.assetsJsonPath'
+            after = "            if ( bin?.assetSourceRegistry instanceof Object ) { µb.veilRecoveredAssetRegistry = true; }\n"+before
+            if after not in source:
+                if check or source.count(before) != 1: raise RuntimeError('Review uBO registry recovery')
+                source = source.replace(before,after)
+            before = '                    assetSourceRegistry = bin.assetSourceRegistry;'
+            mapping = json.dumps(PACKAGED_FALLBACKS,separators=(',',':'))
+            after = before+"\n                    // Veil: retain selection while adding packaged fallbacks to older registries.\n"+\
+                '                    for ( const [key,path] of Object.entries('+mapping+') ) {\n'+\
+                "                        const entry = assetSourceRegistry[key];\n                        if ( entry === undefined ) { continue; }\n"+\
+                "                        const urls = Array.isArray(entry.contentURL) ? entry.contentURL : [entry.contentURL].filter(Boolean);\n"+\
+                "                        entry.contentURL = [path, ...urls.filter(url => url !== path)];\n                        entry.hasLocalURL = true;\n                    }"
+            if after not in source:
+                if check or source.count(before) != 1: raise RuntimeError('Review uBO bundled registry migration')
+                source = source.replace(before,after)
+        if not check:
+            with open(path,'w',encoding='utf-8',newline='\n') as handle: handle.write(source)
 # Extra lists bundled offline and enabled by default (asset key -> source URL).
 EXTRA_LISTS = {
     "CHN-0": "https://filters.adtidy.org/extension/ublock/filters/224.txt",
@@ -321,6 +365,41 @@ EXTRA_LISTS = {
     # "Open in app" banners, very common on Chinese mobile sites.
     "adguard-mobile-app-banners": "https://filters.adtidy.org/extension/ublock/filters/20.txt",
 }
+
+# Default malware protection and automatically selected regions must work before any update.
+# Regional entries keep their upstream off/language flags.
+BUNDLED_LISTS = {
+    'urlhaus-1': ('https://cdn.jsdelivr.net/gh/curbengh/malware-filter@gh-pages/urlhaus-filter-vivaldi-online.txt',
+                  'assets/thirdparties/urlhaus-filter/urlhaus-filter-online.txt'),
+    'JPN-1': ('https://filters.adtidy.org/extension/ublock/filters/7.txt','assets/thirdparties/veil/JPN-1.txt'),
+    'KOR-1': ('https://cdn.jsdelivr.net/npm/@filteringdev/filterslists-ko@latest/dist/filterslist-uBlockOrigin-classic.txt','assets/thirdparties/veil/KOR-1.txt'),
+    'RUS-0': ('https://cdn.jsdelivr.net/gh/dimisa-RUAdList/RUAdListCDN@main/lists/ruadlist.ubo.min.txt','assets/thirdparties/veil/RUS-0.txt'),
+}
+PACKAGED_FALLBACKS = {key:target for key,(_,target) in BUNDLED_LISTS.items()}
+PACKAGED_FALLBACKS['plowe-0'] = 'assets/thirdparties/pgl.yoyo.org/as/serverlist'
+
+
+def install_bundled_catalog(directory,check=False):
+    path = os.path.join(directory,'assets','assets.json')
+    with open(path,encoding='utf-8') as handle: assets = json.load(handle)
+    for key,local in PACKAGED_FALLBACKS.items():
+        entry = assets[key]
+        urls = entry.get('contentURL',[])
+        urls = [urls] if isinstance(urls,str) else urls
+        expected = [local]+[url for url in urls if url != local]
+        if check and urls != expected: raise RuntimeError('Missing packaged list fallback: '+key)
+        entry['contentURL'] = expected
+        if not os.path.isfile(os.path.join(directory,local)):
+            raise RuntimeError('Missing bundled rule asset: '+local)
+    for key,entry in assets.items():
+        if entry.get('content') not in ('filters','internal') or entry.get('off') is True: continue
+        urls = entry.get('contentURL',[])
+        urls = [urls] if isinstance(urls,str) else urls
+        local = [url for url in urls if not re.match(r'https?://',url)]
+        if not local or not os.path.isfile(os.path.join(directory,local[0].lstrip('/'))):
+            raise RuntimeError('Default list requires the network during startup: '+key)
+    if not check:
+        with open(path,'w',encoding='utf-8',newline='\n') as handle: json.dump(assets,handle,indent=1,ensure_ascii=False);handle.write('\n')
 
 
 def fetch(url: str) -> bytes:
@@ -390,7 +469,7 @@ def main() -> int:
 
     main_files = set(flat_list("uBlockOrigin/uAssets", "master"))
     for path in main_files:
-        # urlhaus-filter (12 MB) is not bundled: uBO downloads it on its first list update.
+        # Larger/default and regional lists are added explicitly below.
         for d in ("pgl.yoyo.org", "publicsuffix.org"):
             if path.startswith(f"/thirdparties/{d}/"):
                 jobs.append((f"{JSD}/uBlockOrigin/uAssets@master{path}", "assets" + path))
@@ -405,6 +484,8 @@ def main() -> int:
         jobs.append((f"{JSD}/uBlockOrigin/uAssets@gh-pages{src}", dest))
     for key, url in EXTRA_LISTS.items():
         jobs.append((url, f"assets/thirdparties/veil/{key}.txt"))
+    for url,target in BUNDLED_LISTS.values():
+        jobs.append((url,target))
 
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)

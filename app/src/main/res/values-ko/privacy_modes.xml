@@ -1,0 +1,7 @@
+<resources>
+    <string name="privacy_extreme">최대 개인정보 보호</string>
+    <string name="cookies_ask_to_save">보존 전 확인</string>
+    <string name="cookies_save_title">사이트 Cookie를 보존할까요?</string>
+    <string name="cookies_save_site">%1$s</string>
+    <string name="cookies_session_only">이번 세션만</string>
+</resources>

@@ -72,11 +72,11 @@ import kotlinx.coroutines.launch
     LazyColumn(Modifier.weight(1f),contentPadding = PaddingValues(bottom = D.s2)) {
         item {
             Group {
-                SwitchRow(tr(R.string.site_data_clear_on_leave),app.prefs.clearUnretainedOnLeave) { app.prefs.clearUnretainedOnLeave = it }
+                SwitchRow(tr(R.string.site_data_clear_on_leave),app.prefs.clearUnretainedOnLeave,enabled = !app.prefs.extremePrivacy) { app.prefs.clearUnretainedOnLeave = it }
                 Box(Modifier.padding(D.s4)) { FieldBox {
                     PrivateField(query,{ query = it },Modifier.fillMaxWidth().heightIn(min = D.touch),hint = tr(R.string.site_data_search))
                 } }
-                ListRow(tr(R.string.site_data_clear_unretained),titleColor = C.c.danger,
+                ListRow(tr(R.string.site_data_clear_unretained),titleColor = C.c.danger,centered = true,
                     onClick = { clear(sites.filter { it.site !in retained }) })
             }
         }
@@ -104,7 +104,7 @@ import kotlinx.coroutines.launch
                     }
                     VeilSwitch(site.site in retained,{ keep ->
                         if (!keep || retained.size < LoginSites.MAX_SITES) LoginSites.set(app.prefs,site.site,keep)
-                    },Modifier.semantics { contentDescription = tr(R.string.site_data_keep,site.site) },colors = SwitchDefaults.colors(
+                    },Modifier.semantics { contentDescription = tr(R.string.site_data_keep,site.site) },enabled = !app.prefs.extremePrivacy && app.prefs.cookieMode != CookieMode.NONE,colors = SwitchDefaults.colors(
                         checkedThumbColor = if (S.current.material.glass) Color.White else C.c.onAccent,
                         checkedTrackColor = S.current.controls.switchColor,uncheckedThumbColor = C.c.textDim,
                         uncheckedTrackColor = C.c.pill,uncheckedBorderColor = C.c.line))
@@ -112,5 +112,5 @@ import kotlinx.coroutines.launch
             }
         }
     }
-    Group { ListRow(tr(R.string.site_data_clear_all),titleColor = C.c.danger,onClick = { clear(sites) }) }
+    Group { ListRow(tr(R.string.site_data_clear_all),titleColor = C.c.danger,centered = true,onClick = { clear(sites) }) }
 }

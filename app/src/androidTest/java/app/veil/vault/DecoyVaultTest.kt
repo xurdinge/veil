@@ -80,6 +80,7 @@ class DecoyVaultTest {
         assertFalse(vault.unlock("wrong code 123"))
         assertFalse(vault.unlock(cover) { false })
         assertFalse(vault.unlockPrimary(cover))
+        assertFalse(vault.unlockForRestore(cover))
         assertTrue(vault.unlock(real)); assertEquals("Keep",vault.opened!!.items.single().title)
         assertTrue(vault.matches(cover))
     }

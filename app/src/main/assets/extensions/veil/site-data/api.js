@@ -33,9 +33,70 @@ function checkedSites(input) {
   return new Set(input);
 }
 
+// ASK uses Gecko's default private jar. Context-bearing vault cookies are never copied.
+function temporary(c) {
+  const a = c.originAttributes;
+  return a.privateBrowsingId === 1 && !a.geckoViewSessionContextId && !a.userContextId && !a.partitionKey && !a.firstPartyDomain;
+}
+function copyCookie(c,attrs) {
+  if (c.expiry && c.expiry <= Date.now() && !c.isSession) return;
+  // Gecko marks every private cookie as session-only. An explicit keep decision gives the
+  // copied login a bounded lifetime; never extend a usable server expiry beyond 30 days.
+  const persist = !attrs.privateBrowsingId, now = Date.now(), cap = now+30*86400000;
+  const expiry = persist ? (c.expiry > now ? Math.min(c.expiry,cap) : cap) : c.expiry;
+  const validation = Services.cookies.add(c.host,c.path,c.name,c.value,c.isSecure,c.isHttpOnly,persist ? false : c.isSession,
+    expiry,attrs,c.sameSite,c.schemeMap,c.isPartitioned);
+  if (validation && validation.result !== Ci.nsICookieValidation.eOK) throw new Error('Cookie copy validation failed: '+validation.result);
+}
+
 this.veilSiteData = class extends ExtensionCommon.ExtensionAPI {
-  getAPI() {
+  getAPI(context) {
+    let consent = false, retained = new Set(), asked = new Set();
+    const callbacks = new Set();
+    const privateCookies = () => Services.cookies.getCookiesWithOriginAttributes('{"privateBrowsingId":1}').filter(temporary);
+    const observer = subject => {
+      const n = subject.QueryInterface(Ci.nsICookieNotification);
+      if (!consent || !n.cookie || !temporary(n.cookie) || n.isThirdParty) return;
+      const site = siteOf(n.cookie.rawHost);
+      if (n.action === Ci.nsICookieNotification.COOKIE_DELETED) {
+        // Gecko's last-private-context flush has an empty baseDomain, while a website
+        // deleting a cookie supplies its domain. Some Gecko versions omit the context id.
+        if (retained.has(site) && n.baseDomain && siteOf(n.baseDomain) === site) Services.cookies.remove(n.cookie.host,n.cookie.name,n.cookie.path,{});
+        return;
+      }
+      if (![Ci.nsICookieNotification.COOKIE_ADDED,Ci.nsICookieNotification.COOKIE_CHANGED].includes(n.action)) return;
+      if (retained.has(site)) { copyCookie(n.cookie,{}); return; }
+      if (!asked.has(site)) { asked.add(site); for (const fire of callbacks) fire.async(site); }
+    };
+    Services.obs.addObserver(observer,'private-cookie-changed');
+    context.callOnClose({ close() { Services.obs.removeObserver(observer,'private-cookie-changed'); callbacks.clear(); } });
     return { veilSiteData: {
+      onSaveRequested: new ExtensionCommon.EventManager({ context,name:'veilSiteData.onSaveRequested',
+        register(fire) { callbacks.add(fire); return () => callbacks.delete(fire); } }).api(),
+      async configureConsent(enabled,sites) {
+        const next = checkedSites(sites), changed = [...next].filter(s => !retained.has(s));
+        const removed = enabled && consent ? [...retained].filter(s => !next.has(s)) : [];
+        if (removed.length) for (const c of [...Services.cookies.cookies]) {
+          const a = c.originAttributes;
+          if (!a.privateBrowsingId && !a.geckoViewSessionContextId && !a.userContextId &&
+              !a.partitionKey && !a.firstPartyDomain && removed.includes(siteOf(c.rawHost))) {
+            Services.cookies.remove(c.host,c.name,c.path,a);
+          }
+        }
+        if (!enabled) asked.clear();
+        consent = enabled; retained = next;
+        if (consent && changed.length) for (const c of privateCookies()) {
+          if (changed.includes(siteOf(c.rawHost))) copyCookie(c,{});
+        }
+      },
+      async seedConsent() {
+        if (!consent) return;
+        for (const c of Services.cookies.cookies) {
+          const a = c.originAttributes;
+          if (a.privateBrowsingId || a.geckoViewSessionContextId || a.userContextId || a.partitionKey || a.firstPartyDomain) continue;
+          if (retained.has(siteOf(c.rawHost))) copyCookie(c,{privateBrowsingId:1});
+        }
+      },
       async list() {
         const principals = await new PrincipalsCollector().getAllPrincipals();
         const sites = new Set(principals.filter(ordinary).map(owner).filter(Boolean));

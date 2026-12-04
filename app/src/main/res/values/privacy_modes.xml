@@ -1,0 +1,7 @@
+<resources>
+    <string name="privacy_extreme">Maximum privacy</string>
+    <string name="cookies_ask_to_save">Ask before keeping</string>
+    <string name="cookies_save_title">Keep website cookies?</string>
+    <string name="cookies_save_site">%1$s</string>
+    <string name="cookies_session_only">This session only</string>
+</resources>

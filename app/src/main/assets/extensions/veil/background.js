@@ -2,6 +2,7 @@
 
 // Veil asks for cookie work over this port. Exports are encrypted before leaving the app.
 const port = browser.runtime.connectNative("veil");
+browser.veilSiteData.onSaveRequested?.addListener(site => port.postMessage({event:'saveCookie',site}));
 
 const DEFAULT_STORE = "firefox-default";
 const PRIVATE_STORE = "firefox-private";
@@ -9,6 +10,7 @@ const PRIVATE_STORE = "firefox-private";
 /** domain -> cookie names holding a site's own settings (e.g. Yandex search preferences). */
 let keepMap = {};
 let keepSites = [];
+let consentMode = false;
 
 function unpartitioned(c) { return !(c.partitionKey && c.partitionKey.topLevelSite) && !c.firstPartyDomain; }
 function inSites(c, sites) {
@@ -132,14 +134,17 @@ const handlers = {
   },
 
   /** Every saved cookie of every site, except settings cookies. */
-  async clearAll({ preserveLogin = true }) {
+  async clearAll({ preserveLogin = true, clearPrivate = false }) {
     // Enumerate before removing cookies so cookie-only principals remain available to clearing.
     const storage = await browser.veilSiteData.clearExcept(preserveLogin ? keepSites : [],[]);
+    if (clearPrivate) await removeAll(await getAll({storeId:PRIVATE_STORE}),false);
     return { ...await removeAll(await getAll({ storeId: DEFAULT_STORE }),preserveLogin), ...storage };
   },
 
   /** Private tabs start with an empty in-memory jar: give them the saved settings cookies. */
   async seedPrivate() {
+    await browser.veilSiteData.seedConsent?.();
+    if (consentMode) return { seeded:0 };
     let seeded = 0;
     for (const c of await getAll({ storeId: DEFAULT_STORE })) {
       if (!keptBy(c)) continue;
@@ -200,7 +205,7 @@ handlers.privateSync = async ({ on }) => { privateSync = !!on; };
 
 // Settings changed while browsing privately are saved, so they survive the session.
 browser.cookies.onChanged.addListener(({ removed, cookie }) => {
-  if (removed || !privateSync || cookie.storeId !== PRIVATE_STORE || !keptBy(cookie)) return;
+  if (removed || !privateSync || consentMode || cookie.storeId !== PRIVATE_STORE || !keptBy(cookie)) return;
   copyTo(cookie, DEFAULT_STORE).catch(() => {});
 });
 
@@ -210,7 +215,9 @@ port.onMessage.addListener((msg) => {
   queue = queue.then(async () => {
     if (msg.keep) keepMap = msg.keep;
     if (msg.keepSites) keepSites = msg.keepSites;
+    consentMode = !!msg.consentMode;
     try {
+      await browser.veilSiteData.configureConsent?.(!!msg.consentMode,keepSites);
       const fn = handlers[msg.cmd];
       const r = fn ? await fn(msg) : {};
       port.postMessage({ id: msg.id, cmd: msg.cmd, ok: true, ...r });

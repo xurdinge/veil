@@ -12,7 +12,7 @@ Cookie retention has three explicit modes: all, selected sites, and none. Select
 
 Download rules (`download_wifi_only`, `download_simultaneous`, `download_connections`, `download_megabytes`) are optional v1 settings with validated ranges. Older backups remain valid without these fields. Site-data inventories and size estimates are never backed up.
 
-Private bookmarks require an unlocked space and a separate opt-in; the ordinary backup page and settings search omit this option while locked. No private keys or downloads are included. Ordinary restores ignore the private section while locked and never reveal the hidden setup sheet. To import private bookmarks on a new installation, first create and unlock a space through the existing hidden entry. Private-only backups fail with a generic error when locked.
+Private bookmarks require an unlocked space and a separate opt-in when creating a backup; the ordinary backup page and settings search omit this option while locked. No private keys or downloads are included. After successful backup-password verification, preview includes private bookmark counts even on a fresh installation. Restore then opens the existing hidden setup sheet to create or unlock a destination space. Decrypted private content is never silently discarded because the destination is locked or missing.
 
 `clear_unretained_on_leave` is an optional v1 boolean setting. Missing fields keep the current local preference, so older backups remain readable.
 

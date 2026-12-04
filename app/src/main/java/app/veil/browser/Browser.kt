@@ -119,7 +119,7 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
     ): Tab {
         // A retained-site exception needs the ordinary persistent jar. Startup/exit clearing
         // removes all other cookies; vault tabs always use their separate private context.
-        val ephemeral = prefs.cookieMode == app.veil.core.CookieMode.NONE
+        val ephemeral = prefs.cookieMode in listOf(app.veil.core.CookieMode.NONE,app.veil.core.CookieMode.ASK)
         val settings = GeckoSessionSettings.Builder()
             // Normal tabs keep cookies when you allow it. History is never recorded either way:
             // Veil installs no HistoryDelegate. Private-space tabs always stay in memory.
@@ -139,7 +139,7 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
         Engine.helper?.let { tab.reader.attach(session,it) }
         Engine.ublock?.let { wireExtension(tab, it) }
         if (open) session.open(Engine.runtime)
-        if (!vault && ephemeral) Engine.seedPrivateCookies()
+        if (!vault && prefs.cookieMode == app.veil.core.CookieMode.ASK) Engine.seedPrivateCookies()
         val at = parent?.let { tabs.indexOf(it) + 1 }?.takeIf { it > 0 } ?: tabs.size
         tabs.add(at, tab)
         syncVaultTabs()
@@ -246,6 +246,19 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
         closePopup()
     }
 
+    /** Rebuild ordinary sessions when changing persistent / in-memory cookie storage. */
+    fun refreshCookieSessions() {
+        val selected = current
+        val ordinary = tabs.filter { !it.vault }.toList()
+        var target: Tab? = null
+        for (old in ordinary) {
+            val fresh = newTab(old.url.takeUnless { old.home || it.isBlank() },select = false)
+            if (old === selected) target = fresh
+            close(old,keepHome = false)
+        }
+        (target ?: selected?.takeIf { it in tabs })?.let(::select)
+    }
+
     fun closeOthers(keep: Tab) {
         tabs.filter { it !== keep && it.vault == keep.vault }.forEach { close(it, keepHome = false) }
         select(keep)
@@ -299,6 +312,22 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
             applyIdentity(tab, url)
             navigate(tab,url)
         }
+    }
+
+    fun stop(tab: Tab) {
+        if (tab !in tabs) return
+        tab.navigationGeneration++
+        tab.session.stop()
+        tab.loading = false
+        tab.progress = 0
+    }
+
+    fun reload(tab: Tab) {
+        if (tab !in tabs) return
+        if (tab.covering && tab.url.isNotBlank()) {
+            tab.loading = true
+            navigate(tab,tab.url)
+        } else tab.session.reload()
     }
 
     private fun navigate(tab: Tab,url: String) {

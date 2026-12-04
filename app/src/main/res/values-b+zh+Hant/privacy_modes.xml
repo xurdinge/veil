@@ -1,0 +1,7 @@
+<resources>
+    <string name="privacy_extreme">極致隱私</string>
+    <string name="cookies_ask_to_save">詢問是否保留</string>
+    <string name="cookies_save_title">保留網站 Cookie？</string>
+    <string name="cookies_save_site">%1$s</string>
+    <string name="cookies_session_only">僅本次使用</string>
+</resources>

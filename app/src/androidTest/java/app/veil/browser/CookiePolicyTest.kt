@@ -3,6 +3,7 @@ package app.veil.browser
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import app.veil.*
+import app.veil.adblock.UboBridge
 import app.veil.core.*
 import app.veil.download.FixtureServer
 import app.veil.ui.SettingsPage
@@ -58,9 +59,18 @@ class CookiePolicyTest {
         server.addPage("page/sw.js","self.addEventListener('install',()=>self.skipWaiting());")
         server.type("page/sw.js","application/javascript")
         withContext(Dispatchers.Main) {
-            saved=app.prefs.backupSettings(true); app.prefs.cookieMode=CookieMode.ALL
+            saved=app.prefs.backupSettings(true)
             seen=app.prefs.cookieSelectionPromptSeen
             app.prefs.autoClear=false; app.prefs.clearSearchCookies=false; app.prefs.noScreenshots=false
+        }
+        if(app.prefs.adblock){
+            val started=android.os.SystemClock.elapsedRealtime()
+            withTimeout(60000){while(!UboBridge.connected)delay(50)}
+            UboBridge.command("stats")
+            println("Storage fixture: filter engine ready in ${android.os.SystemClock.elapsedRealtime()-started} ms")
+        }
+        withContext(Dispatchers.Main) {
+            app.prefs.cookieMode=CookieMode.ALL
             app.nav.clear(); app.browser.closeAll(); LoginSites.write(app.prefs,emptyList())
             Engine.awaitSiteClearing()
         }
@@ -74,14 +84,30 @@ class CookiePolicyTest {
     }
     private suspend fun ready(message:String="state",check:()->Boolean) {
         try { withTimeout(20000) { while(!withContext(Dispatchers.Main){check()}) delay(50) } }
-        catch(e:TimeoutCancellationException){throw AssertionError("Cookie fixture timed out: $message",e)}
+        catch(e:TimeoutCancellationException){
+            val folder=java.io.File(activity.getExternalFilesDir(null),"cookie-validation").apply{mkdirs()}
+            instrument.uiAutomation.takeScreenshot()?.let{bitmap->
+                java.io.File(folder,"failure.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+            }
+            throw AssertionError("Cookie fixture timed out: $message",e)
+        }
     }
     private suspend fun open(host:String="127.0.0.1",private:Boolean=false):Tab {
         val address=server.base.replace("127.0.0.1",host)+"/page/storage"
         val tab=withContext(Dispatchers.Main){app.browser.newTab(address,vault=private)}
+        var dataReady=false;var uboReady=false
+        withContext(Dispatchers.Main){
+            Engine.afterSiteClearing({dataReady=true},{dataReady=true})
+            Engine.afterUblock(5000){uboReady=true}
+        }
         fixturePages[tab.id] = address
         // Initial about:blank can finish before the requested page: wait for the fixture itself.
-        ready("load $host (private=$private)"){tab.url==address && tab.title=="Cookie fixture" && !tab.loading && !tab.covering}; return tab
+        try { ready("load $host (private=$private)"){tab.url==address && tab.title=="Cookie fixture" && !tab.loading && !tab.covering} }
+        catch(e:AssertionError){
+            val details=withContext(Dispatchers.Main){"Fixture open: url=${tab.url}, title=${tab.title}, loading=${tab.loading}, covering=${tab.covering}, dataReady=$dataReady, uboReady=$uboReady, sessionOpen=${tab.session.isOpen}, requests=${server.requests.map{it.path}}"}
+            throw AssertionError(details,e)
+        }
+        return tab
     }
     private suspend fun seed(tab:Tab,value:String) {
         val result=command(tab,"seed",value)
@@ -94,14 +120,15 @@ class CookiePolicyTest {
         val target=fixturePages.getValue(tab.id)+"?command=$command&value=$value&disk=${!tab.vault}&id=$id"
         loadActive(tab,target)
         try { ready("page $command"){tab.title.startsWith(prefix+"{")} }
-        catch(e:AssertionError){throw AssertionError("Fixture command=$command, private=${tab.vault}, loading=${tab.loading}, title=${tab.title}",e)}
+        catch(e:AssertionError){throw AssertionError("Fixture command=$command, private=${tab.vault}, url=${tab.url}, loading=${tab.loading}, title=${tab.title}, requests=${server.requests.map{it.path}}",e)}
         return JSONObject(withContext(Dispatchers.Main){tab.title.removePrefix(prefix)})
     }
     private suspend fun loadActive(tab: Tab,url: String) {
         withContext(Dispatchers.Main) { app.browser.select(tab) }
-        // Let GeckoView finish attaching before the fixture starts its script / worker work.
+        // Follow normal navigation so a pending load from the previous attachment cannot
+        // overwrite the fixture command, and site clearing completes before scripts run.
         instrument.waitForIdleSync()
-        withContext(Dispatchers.Main) { tab.session.loadUri(url) }
+        withContext(Dispatchers.Main) { app.browser.open(url,vault=tab.vault) }
     }
     private suspend fun clear(force:Boolean=false) = withContext(Dispatchers.Main) {
         Engine.clearLeftovers(true,preserveLogin=!force); Engine.awaitSiteClearing()

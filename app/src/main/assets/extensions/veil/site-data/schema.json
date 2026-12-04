@@ -62,6 +62,42 @@
         "returns": {
           "type": "any"
         }
+      },
+      {
+        "name": "configureConsent",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "sites",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      {
+        "name": "seedConsent",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      }
+    ],
+    "events": [
+      {
+        "name": "onSaveRequested",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "site",
+            "type": "string"
+          }
+        ]
       }
     ]
   }

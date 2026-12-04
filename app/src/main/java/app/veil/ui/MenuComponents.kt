@@ -63,7 +63,7 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
     val saved = onPage && tab?.let { if (it.vault) app.vault.contains(it.url) else app.bookmarks.contains(it.url) } == true
     fun done(action: () -> Unit): () -> Unit = { app.menuOpen = false; action() }
     return linkedMapOf(
-        "refresh" to MenuAction(Icons.Rounded.Refresh,tr(R.string.ui_reload),onPage,run = done { tab?.session?.reload() }),
+        "refresh" to MenuAction(Icons.Rounded.Refresh,tr(R.string.ui_reload),onPage,run = done { tab?.let(app.browser::reload) }),
         "forward" to MenuAction(Icons.AutoMirrored.Rounded.ArrowForward,tr(R.string.ui_forward),onPage && tab?.canForward == true,run = done { tab?.session?.goForward() }),
         "bookmark" to MenuAction(if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,if (saved) tr(R.string.ui_bookmarked) else tr(R.string.ui_bookmark),onPage,active = saved,run = done {
             tab?.let { t -> if (t.vault) {

@@ -85,7 +85,15 @@ class AdblockNativeTest {
             server.requests.clear(); page(private)
             assertFalse("Saved native rules were not applied in private=$private",server.requests.any { it.path == "/page/native-blocked.js" })
         }
-        val now = UboSettings.read(UboBridge.command("snapshot"))
+        // uBO journals requests and aggregates the global count on its own timer.
+        val now = withTimeout(15000) {
+            var snapshot = UboSettings.read(UboBridge.command("snapshot"))
+            while (snapshot.blocked < before.blocked+2) {
+                delay(100)
+                snapshot = UboSettings.read(UboBridge.command("snapshot"))
+            }
+            snapshot
+        }
         assertTrue(now.blocked >= before.blocked+2)
         val element = now.rules.elements.first { it.rule == "127.0.0.1##.native-ad" }
         UboBridge.command("removeElement",JSONObject().put("line",element.line).put("rule",element.rule).put("expected",now.rules.revision))

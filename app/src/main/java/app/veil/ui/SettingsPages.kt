@@ -119,8 +119,8 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     }
                     SettingsPage.READING -> ReaderAppearanceControls(app)
                     SettingsPage.MEDIA -> Group {
-                        SwitchRow(tr(R.string.ui_system_pip_on_leave),p.pipEnabled) { p.pipEnabled = it }
-                        SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
+                        SwitchRow(tr(R.string.ui_system_pip_on_leave),p.pipEnabled,enabled = !p.extremePrivacy) { p.pipEnabled = it }
+                        SwitchRow(tr(R.string.ui_background_audio),p.backgroundAudio,enabled = !p.extremePrivacy) { p.backgroundAudio = it; if (!it) app.playback.stopBackground() }
                         ValueRow(tr(R.string.player_gestures),"") { app.openSettings(SettingsPage.PLAYER_GESTURES) }
                     }
                     SettingsPage.PLAYER_GESTURES -> PlayerGestureSettings(app)
@@ -131,14 +131,15 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     SettingsPage.SNIFF -> SniffSettings(app)
                     SettingsPage.ICONS -> AppIconSettings(app)
                     SettingsPage.DATA -> Group {
+                        SwitchRow(tr(R.string.privacy_extreme),p.extremePrivacy) { app.setExtremePrivacy(it) }
                         CookieSettings(app)
                         ValueRow(tr(R.string.site_data_title),"") { app.openSettings(SettingsPage.SITE_DATA) }
                         ValueRow(tr(R.string.backup_title),"") { app.openSettings(SettingsPage.BACKUP) }
-                        SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
-                        SwitchRow(tr(R.string.ui_auto_clear_after_leaving),p.autoClear) { p.autoClear = it; app.downloads.onChanged?.invoke(); if (!it && app.downloads.activeCount > 0) requestDownloadNotifications(app) }
-                        if (p.autoClear) ValueRow(tr(R.string.ui_delay),if (p.autoClearDelay == 0) tr(R.string.ui_immediate) else tr(R.string.ui_s,p.autoClearDelay.toString())) { picker = "delay" }
-                        SwitchRow(tr(R.string.ui_clear_on_screen_off),p.clearOnScreenOff) { p.clearOnScreenOff = it }
-                        ListRow(tr(R.string.ui_clear_all),titleColor = c.danger,onClick = { app.panic(); app.browser.host?.toast(tr(R.string.ui_cleared)) })
+                        SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies,enabled = !p.extremePrivacy && p.cookieMode != CookieMode.NONE) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
+                        SwitchRow(tr(R.string.ui_auto_clear_after_leaving),p.autoClear,enabled = !p.extremePrivacy) { p.autoClear = it; app.downloads.onChanged?.invoke(); if (!it && app.downloads.activeCount > 0) requestDownloadNotifications(app) }
+                        if (p.autoClear) ValueRow(tr(R.string.ui_delay),if (p.autoClearDelay == 0) tr(R.string.ui_immediate) else tr(R.string.ui_s,p.autoClearDelay.toString())) { if (!p.extremePrivacy) picker = "delay" }
+                        SwitchRow(tr(R.string.ui_clear_on_screen_off),p.clearOnScreenOff,enabled = !p.extremePrivacy) { p.clearOnScreenOff = it }
+                        ListRow(tr(R.string.ui_clear_all),titleColor = c.danger,centered = true,onClick = { app.panic(); app.browser.host?.toast(tr(R.string.ui_cleared)) })
                     }
                     SettingsPage.BACKUP -> BackupSettings(app,active)
                     SettingsPage.SITE_DATA -> SiteDataSettings(app,active)
@@ -152,7 +153,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                                 catch (_: Exception) { app.browser.host?.toast(tr(R.string.ui_could_not_choose_folder)) }
                             } })
                             SwitchRow(tr(R.string.ui_ask_where_to_export_each_time),p.askExportLocation) { p.askExportLocation = it }
-                            if (p.exportFolder.isNotBlank()) SwitchRow(tr(R.string.ui_auto_export),p.autoExport) { p.autoExport = it }
+                            if (p.exportFolder.isNotBlank()) SwitchRow(tr(R.string.ui_auto_export),p.autoExport,enabled = !p.extremePrivacy) { p.autoExport = it }
                             if (p.exportFolder.isNotBlank()) ListRow(tr(R.string.ui_reset_export_location),onClick = { p.exportFolder = ""; p.exportFolderName = ""; p.autoExport = false })
                         }
                         Group { ListRow(tr(R.string.ui_open_downloads),onClick = { app.openDownloads() }) }

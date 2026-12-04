@@ -35,6 +35,7 @@ import java.io.ByteArrayOutputStream
     var outgoing by remember { mutableStateOf<ByteArray?>(null) }
     var document by remember { mutableStateOf<BackupDocument?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var waitingForSpace by remember { mutableStateOf(false) }
     val isActive by rememberUpdatedState(active)
     var alive by remember { mutableStateOf(true) }
 
@@ -42,6 +43,7 @@ import java.io.ByteArrayOutputStream
         secret.clear(); confirm.clear()
         file?.fill(0); file = null; outgoing?.fill(0); outgoing = null
         document?.close(); document = null
+        app.backupVaultReady = null; waitingForSpace = false
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -56,6 +58,7 @@ import java.io.ByteArrayOutputStream
     }
     LaunchedEffect(active,app.vaultSetupOpen) {
         if (!active && !app.vaultSetupOpen) { job?.cancel(); clear() }
+        if (waitingForSpace && !app.vaultSetupOpen) { waitingForSpace = false; app.backupVaultReady = null }
     }
 
     fun reportFailure(id: Int) { error = id; message = null }
@@ -94,7 +97,11 @@ import java.io.ByteArrayOutputStream
 
     fun restore(doc: BackupDocument,merge: Boolean) {
         if (doc.privateBookmarks != null && app.vault.opened == null) {
-            reportFailure(R.string.backup_restore_failed)
+            waitingForSpace = true
+            app.backupVaultReady = {
+                scope.launch { withFrameNanos { }; if (alive && document === doc) restore(doc,merge) }
+            }
+            app.vaultSetupOpen = true
             return
         }
         busy = true; error = null
@@ -122,10 +129,9 @@ import java.io.ByteArrayOutputStream
             ValueRow(tr(R.string.backup_menu),tr(R.string.ui_on),chevron = false) {}
             ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
             }
-            if (app.vault.opened != null) doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
+            doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
         }
         Column(Modifier.padding(horizontal = D.s4),verticalArrangement = Arrangement.spacedBy(D.s2)) {
-            Text(tr(R.string.backup_merge_hint),style = T.caption,color = C.c.textDim)
             VeilButton(onClick = { restore(doc,true) },enabled = !busy,modifier = Modifier.fillMaxWidth().heightIn(min = D.touch)) { Text(tr(R.string.backup_merge)) }
             VeilOutlinedButton(onClick = { restore(doc,false) },enabled = !busy,modifier = Modifier.fillMaxWidth().heightIn(min = D.touch)) { Text(tr(R.string.backup_replace)) }
             VeilTextButton(onClick = { clear(); error = null },enabled = !busy,modifier = Modifier.fillMaxWidth().heightIn(min = D.touch)) { Text(tr(R.string.ui_cancel)) }
@@ -133,9 +139,9 @@ import java.io.ByteArrayOutputStream
     } else {
         if (file == null && !restricted) {
             Group {
-                SwitchRow(tr(R.string.backup_identity_sites),options.identitySites,caption = tr(R.string.backup_identity_hint),enabled = !busy) { options = options.copy(identitySites = it) }
+                SwitchRow(tr(R.string.backup_identity_sites),options.identitySites,enabled = !busy) { options = options.copy(identitySites = it) }
                 if (app.vault.opened != null) SwitchRow(tr(R.string.backup_private),options.privateBookmarks,enabled = !busy) { options = options.copy(privateBookmarks = it) }
-                SwitchRow(tr(R.string.backup_credentials),options.credentials,caption = tr(R.string.backup_credentials_hint),enabled = !busy) { options = options.copy(credentials = it) }
+                SwitchRow(tr(R.string.backup_credentials),options.credentials,enabled = !busy) { options = options.copy(credentials = it) }
             }
         }
         Group {
@@ -161,10 +167,6 @@ import java.io.ByteArrayOutputStream
                                     catch (e: Exception) { app.pickingFiles = false; outgoing?.fill(0); outgoing = null; throw e }
                                 } else {
                                     val loaded = manager.read(selected,password)
-                                    if (app.vault.opened == null) {
-                                        if (loaded.privateOnly) { loaded.close(); error("Unsupported backup scope") }
-                                        loaded.omitPrivate()
-                                    }
                                     document = loaded
                                     selected.fill(0); file = null
                                 }

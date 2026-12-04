@@ -79,7 +79,7 @@ fun IdentitySheet(app: AppState, tab: Tab? = null) {
                     val next = choice.copy(enhanced = it)
                     if (choice.id !in listOf("default","custom")) apply(next,false) else choice = next
                 }
-                if (tab != null && !tab.vault) SwitchRow(tr(R.string.ui_remember_this_site),keep) {
+                if (tab != null && !tab.vault) SwitchRow(tr(R.string.ui_remember_this_site),keep,enabled = !app.prefs.extremePrivacy) {
                     keep = it; BrowserIdentity.remember(app.prefs,host,if (it) tab.identity else null); Engine.updateBrowserIdentity(app.prefs)
                 }
             }

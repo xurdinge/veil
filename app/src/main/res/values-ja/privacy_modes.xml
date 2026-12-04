@@ -1,0 +1,7 @@
+<resources>
+    <string name="privacy_extreme">最大限のプライバシー</string>
+    <string name="cookies_ask_to_save">保持する前に確認</string>
+    <string name="cookies_save_title">サイトの Cookie を保持しますか？</string>
+    <string name="cookies_save_site">%1$s</string>
+    <string name="cookies_session_only">今回のみ</string>
+</resources>

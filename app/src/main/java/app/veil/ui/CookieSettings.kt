@@ -20,7 +20,8 @@ import kotlinx.coroutines.launch
     var existing by remember { mutableStateOf(emptyList<String>()) }
     fun apply(mode: CookieMode) {
         p.cookieMode = mode; Engine.updateLoginSites(p)
-        app.browser.host?.toast(tr(R.string.ui_applies_to_new_tabs))
+        if (mode != CookieMode.ALL) Engine.clearUnretainedSites()
+        app.browser.refreshCookieSessions()
     }
     fun fetch() {
         loading = true; failed = false
@@ -31,7 +32,7 @@ import kotlinx.coroutines.launch
             finally { loading = false }
         }
     }
-    ValueRow(tr(R.string.ui_keep_cookies),p.cookieMode.label) { picking = true }
+    ValueRow(tr(R.string.ui_keep_cookies),p.cookieMode.label) { if (!p.extremePrivacy) picking = true }
     if (picking) PickDialog(tr(R.string.ui_keep_cookies),CookieMode.entries.map { it.label },p.cookieMode.ordinal,{ picking = false }) { index ->
         picking = false
         val mode = CookieMode.entries[index]

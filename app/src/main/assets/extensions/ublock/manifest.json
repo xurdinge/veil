@@ -129,7 +129,7 @@
     "nativeMessaging"
   ],
   "short_name": "uBlock₀",
-  "version": "1.76.4.2",
+  "version": "1.76.4.8",
   "web_accessible_resources": [
     "/web_accessible_resources/*"
   ]

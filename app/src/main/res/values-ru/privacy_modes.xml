@@ -1,0 +1,7 @@
+<resources>
+    <string name="privacy_extreme">Максимальная приватность</string>
+    <string name="cookies_ask_to_save">Спрашивать о сохранении</string>
+    <string name="cookies_save_title">Сохранить Cookie сайта?</string>
+    <string name="cookies_save_site">%1$s</string>
+    <string name="cookies_session_only">Только на этот сеанс</string>
+</resources>

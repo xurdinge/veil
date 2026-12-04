@@ -116,6 +116,7 @@ fun ListRow(
     trailing: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    centered: Boolean = false,
 ) {
     val c = C.c
     Row(
@@ -137,7 +138,8 @@ fun ListRow(
             Spacer(Modifier.width(D.s4))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(title, style = T.body, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = T.body, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (centered) TextAlign.Center else TextAlign.Start,modifier = Modifier.fillMaxWidth())
             if (caption != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(caption, style = T.caption, color = c.textDim, maxLines = 3, overflow = TextOverflow.Ellipsis)

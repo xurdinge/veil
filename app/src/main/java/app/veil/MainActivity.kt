@@ -251,7 +251,7 @@ class BrowserActivity : ComponentActivity(), Host {
         // arrives in time. The system's recents thumbnail is taken after this frame.
         val showPage = app.pageVisible
         app.shield = !app.inPip
-        if (showPage && !app.prefs.eink && !app.inPip) {
+        if (showPage && !app.prefs.extremePrivacy && !app.prefs.eink && !app.inPip) {
             app.browser.capture()?.accept({ bmp ->
                 if (bmp != null && app.shield) {
                     val small = bmp.scale((bmp.width / 4).coerceAtLeast(1), (bmp.height / 4).coerceAtLeast(1))
@@ -310,6 +310,10 @@ class BrowserActivity : ComponentActivity(), Host {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        if (app.prefs.extremePrivacy && app.scan?.pickingPhoto != true && !app.pickingFiles && !app.pickingExportFolder && !app.pickingAppIcon && !app.choosingDefaultBrowser) {
+            app.clearExtremeSession()
+            return
+        }
         VaultBiometric.cancel()
         if (!app.inPip && !app.playback.canContinueAudio) app.playback.stopBackground()
         if (!app.inPip && !app.playback.canContinueAudio) app.browser.current?.session?.setActive(false)
@@ -352,6 +356,7 @@ class BrowserActivity : ComponentActivity(), Host {
     private val screenOffReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?,intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF && app.prefs.clearOnScreenOff) {
+                if (app.prefs.extremePrivacy) { app.clearExtremeSession(); return }
                 app.panic()
                 app.scope.launch {
                     try { Engine.awaitSiteClearing() }

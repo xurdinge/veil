@@ -450,7 +450,11 @@ onBroadcast(msg => {
 µb.loadSelectedFilterLists = async function() {
     const bin = await vAPI.storage.get('selectedFilterLists');
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
+        const lists = await io.metadata();
         this.selectedFilterLists = bin.selectedFilterLists;
+        if ( this.veilRecoveredAssetRegistry === true ) {
+            await this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists), true);
+        }
         return;
     }
 

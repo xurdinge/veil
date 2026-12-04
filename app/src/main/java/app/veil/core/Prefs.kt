@@ -12,6 +12,7 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("veil", Context.MODE_PRIVATE)
     private class Slot(val read: () -> Any, val update: (Any) -> Unit)
     private val slots = mutableMapOf<String,Slot>()
+    var extremePrivacy by bool("extreme_privacy",false)
 
     /** 0 = system, 1 = light, 2 = dark */
     var theme by int("theme", 0)
@@ -45,8 +46,10 @@ class Prefs(context: Context) {
     var tabSwipe by bool("tab_swipe",true)
     var edgeGestures by bool("edge_gestures",true)
     var volumeKeyPaging by bool("volume_key_paging",false)
-    var pipEnabled by bool("pip_enabled",true)
-    var backgroundAudio by bool("background_audio",false)
+    private var pipChoice by bool("pip_enabled",true)
+    var pipEnabled: Boolean get() = !extremePrivacy && pipChoice; set(value) { pipChoice = value }
+    private var audioChoice by bool("background_audio",false)
+    var backgroundAudio: Boolean get() = !extremePrivacy && audioChoice; set(value) { audioChoice = value }
     var playerGestures by bool("player_gestures",true)
     var subtitleSize by int("subtitle_size",18)
     var subtitleBackground by int("subtitle_background",1)
@@ -68,22 +71,24 @@ class Prefs(context: Context) {
     var safeBrowsing by bool("safe_browsing", false)
     /** index into Engine.DOH_PROVIDERS; 0 = off */
     var doh by int("doh", 0)
-    var noScreenshots by bool("no_screenshots", false)
+    private var screenshotChoice by bool("no_screenshots", false)
+    var noScreenshots: Boolean get() = extremePrivacy || screenshotChoice; set(value) { screenshotChoice = value }
     var scanCameraAsked by bool("scan_camera_asked", false)
     var downloadNotificationAsked by bool("download_notification_asked", false)
     // Preserve the folder already selected before this setting was named "export location".
     var exportFolder by string("download_folder", "")
     var exportFolderName by string("download_folder_name", "")
     var askExportLocation by bool("ask_download_location", false)
-    var autoExport by bool("auto_export",false)
+    private var exportChoice by bool("auto_export",false)
+    var autoExport: Boolean get() = !extremePrivacy && exportChoice; set(value) { exportChoice = value }
     var downloadWifiOnly by bool("download_wifi_only",false)
     var downloadSimultaneous by int("download_simultaneous",2)
     var downloadConnections by int("download_connections",4)
     var downloadMegabytes by int("download_megabytes",0)
     private var legacyKeepCookies by bool("keep_cookies", true)
-    private var cookieModeValue by int("cookie_mode",CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal)
+    private var cookieModeValue by int("cookie_mode",if (sp.contains("keep_cookies")) CookieMode.legacy(legacyKeepCookies,sp.getString("login_sites","[]") ?: "[]").ordinal else CookieMode.ASK.ordinal)
     var cookieMode: CookieMode
-        get() = CookieMode.from(cookieModeValue)
+        get() = if (extremePrivacy) CookieMode.NONE else CookieMode.from(cookieModeValue)
         set(value) { cookieModeValue = value.ordinal; legacyKeepCookies = value == CookieMode.ALL }
     /** Compatibility for older callers and v1 backups. New code uses [cookieMode]. */
     var keepCookies: Boolean
@@ -93,10 +98,13 @@ class Prefs(context: Context) {
     /** Explicit ordinary-site exceptions when general cookie retention is disabled. */
     var loginSites by string("login_sites", "[]")
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
-    var autoClear by bool("auto_clear", false)
-    var clearUnretainedOnLeave by bool("clear_unretained_on_leave",false)
+    private var autoClearChoice by bool("auto_clear", false)
+    var autoClear: Boolean get() = extremePrivacy || autoClearChoice; set(value) { autoClearChoice = value }
+    private var leaveChoice by bool("clear_unretained_on_leave",false)
+    var clearUnretainedOnLeave: Boolean get() = extremePrivacy || leaveChoice; set(value) { leaveChoice = value }
     /** Wipe search engines' cookies at every start and exit, so searches can't be tied together. */
-    var clearSearchCookies by bool("clear_search_cookies", true)
+    private var searchCookieChoice by bool("clear_search_cookies", true)
+    var clearSearchCookies: Boolean get() = extremePrivacy || searchCookieChoice; set(value) { searchCookieChoice = value }
     /** Show labels under the menu icons. */
     var menuLabels by bool("menu_labels", true)
     var menuLayout by string("menu_layout", "")
@@ -109,8 +117,10 @@ class Prefs(context: Context) {
     var browserIdentity by string("browser_identity", "{}")
     /** Browsing traces: cleared by panic; private-space selections never enter this map. */
     var identitySites by string("identity_sites", "{}")
-    var autoClearDelay by int("auto_clear_delay", 3)
-    var clearOnScreenOff by bool("clear_on_screen_off",false)
+    private var delayChoice by int("auto_clear_delay", 3)
+    var autoClearDelay: Int get() = if (extremePrivacy) 0 else delayChoice; set(value) { delayChoice = value }
+    private var screenChoice by bool("clear_on_screen_off",false)
+    var clearOnScreenOff: Boolean get() = extremePrivacy || screenChoice; set(value) { screenChoice = value }
 
     init {
         // Freeze the migration: removing the last selected site must not turn SELECTED into NONE.
@@ -120,8 +130,8 @@ class Prefs(context: Context) {
     /** Deliberately excludes browsing traces, OS grants, prompts and update timestamps. */
     fun backupSettings(includeSites: Boolean): org.json.JSONObject = org.json.JSONObject().apply {
         BACKUP_KEYS.forEach { key -> put(key,slots.getValue(key).read()) }
-        put("keep_cookies",cookieMode == CookieMode.ALL)
-        put("cookie_mode",cookieMode.ordinal)
+        put("keep_cookies",CookieMode.from(cookieModeValue) == CookieMode.ALL)
+        put("cookie_mode",CookieMode.from(cookieModeValue).ordinal)
         DOWNLOAD_RULE_KEYS.forEach { put(it,slots.getValue(it).read()) }
         SUBTITLE_KEYS.forEach { put(it,slots.getValue(it).read()) }
         SITE_CLEAR_KEYS.forEach { put(it,slots.getValue(it).read()) }
@@ -160,7 +170,7 @@ class Prefs(context: Context) {
         // Optional v1 backup fields, so backups made before download rules remain readable.
         val DOWNLOAD_RULE_KEYS = setOf("download_wifi_only","download_simultaneous","download_connections","download_megabytes")
         val SUBTITLE_KEYS = setOf("subtitle_size","subtitle_background")
-        val SITE_CLEAR_KEYS = setOf("clear_unretained_on_leave")
+        val SITE_CLEAR_KEYS = setOf("clear_unretained_on_leave","extreme_privacy")
         val BACKUP_KEYS = setOf("theme","interface_style","glass_tint","eink","eink_binary","eink_contrast",
             "eink_reduced_motion","eink_paging","eink_refresh","reader_font_size","reader_line_height","reader_width",
             "reader_font","reader_justify","reader_palette","reader_images","reader_paging","page_zoom","tab_swipe",

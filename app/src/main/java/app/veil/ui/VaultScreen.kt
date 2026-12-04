@@ -276,6 +276,8 @@ fun VaultSetupSheet(app: AppState) {
     var confirmation by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .75f }
+    val restoring = app.backupVaultReady != null
+    val unlockingBackup = restoring && app.vault.exists()
     fun configure(remove: Boolean = false) {
         if (busy) return
         if (!remove && (decoy.trim().length < Vault.MIN_LEN || decoy != decoyConfirm)) {
@@ -301,8 +303,10 @@ fun VaultSetupSheet(app: AppState) {
         Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = D.s4), verticalArrangement = Arrangement.spacedBy(D.s2)) {
             Text(tr(R.string.ui_passphrase), style = T.title, color = c.text, modifier = Modifier.padding(vertical = D.s1))
             FieldBox { PrivateField(current, { current = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_current_passphrase_leave_empty_for_first_setup), kind = FieldKind.Password) }
-            FieldBox { PrivateField(next, { next = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_new_passphrase_at_least_characters ,(Vault.MIN_LEN).toString()), kind = FieldKind.Password) }
-            FieldBox { PrivateField(confirm, { confirm = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_enter_new_passphrase_again), kind = FieldKind.Password) }
+            if (!unlockingBackup) {
+                FieldBox { PrivateField(next, { next = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_new_passphrase_at_least_characters ,(Vault.MIN_LEN).toString()), kind = FieldKind.Password) }
+                FieldBox { PrivateField(confirm, { confirm = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_enter_new_passphrase_again), kind = FieldKind.Password) }
+            }
             Text(
                 message ?: tr(R.string.ui_enter_the_passphrase_in_the_address_bar_to_open_this_space_avoid_com),
                 style = T.caption, color = if (message != null) c.accent else c.textDim,
@@ -310,18 +314,18 @@ fun VaultSetupSheet(app: AppState) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                 TextButton(enabled = !busy, onClick = {
                     when {
-                        next.trim().length < Vault.MIN_LEN -> message = tr(R.string.ui_use_at_least_characters_for_the_new_passphrase ,(Vault.MIN_LEN).toString())
-                        next != confirm -> message = tr(R.string.ui_the_new_passphrases_do_not_match)
+                        !unlockingBackup && next.trim().length < Vault.MIN_LEN -> message = tr(R.string.ui_use_at_least_characters_for_the_new_passphrase ,(Vault.MIN_LEN).toString())
+                        !unlockingBackup && next != confirm -> message = tr(R.string.ui_the_new_passphrases_do_not_match)
                         else -> {
                             busy = true
                             scope.launch {
                                 val continueBackup = app.backupVaultReady
                                 var ok = withContext(Dispatchers.Default) {
                                     val creating = !app.vault.exists()
-                                    if (continueBackup != null && !creating) false
+                                    if (continueBackup != null && !creating) app.vault.unlockForRestore(current) { app.backupVaultReady === continueBackup }
                                     else app.vault.setCode(current,next)
                                 }
-                                if (ok && continueBackup != null) ok = withContext(Dispatchers.Default) {
+                                if (ok && continueBackup != null && !unlockingBackup) ok = withContext(Dispatchers.Default) {
                                     app.vault.unlock(next) { app.backupVaultReady === continueBackup }
                                 }
                                 busy = false

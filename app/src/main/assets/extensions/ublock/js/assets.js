@@ -528,12 +528,22 @@ function getAssetSourceRegistry() {
             'assetSourceRegistry'
         ).then(bin => {
             if ( bin instanceof Object ) {
-                if ( bin.assetSourceRegistry instanceof Object ) {
+                if ( bin.assetSourceRegistry instanceof Object &&
+                    bin.assetSourceRegistry['ublock-filters']?.content === 'filters' ) {
                     assetSourceRegistry = bin.assetSourceRegistry;
+                    // Veil: retain selection while adding packaged fallbacks to older registries.
+                    for ( const [key,path] of Object.entries({"urlhaus-1":"assets/thirdparties/urlhaus-filter/urlhaus-filter-online.txt","JPN-1":"assets/thirdparties/veil/JPN-1.txt","KOR-1":"assets/thirdparties/veil/KOR-1.txt","RUS-0":"assets/thirdparties/veil/RUS-0.txt","plowe-0":"assets/thirdparties/pgl.yoyo.org/as/serverlist"}) ) {
+                        const entry = assetSourceRegistry[key];
+                        if ( entry === undefined ) { continue; }
+                        const urls = Array.isArray(entry.contentURL) ? entry.contentURL : [entry.contentURL].filter(Boolean);
+                        entry.contentURL = [path, ...urls.filter(url => url !== path)];
+                        entry.hasLocalURL = true;
+                    }
                     ubolog('Loaded assetSourceRegistry');
                     return assetSourceRegistry;
                 }
             }
+            if ( bin?.assetSourceRegistry instanceof Object ) { µb.veilRecoveredAssetRegistry = true; }
             return assets.fetchText(
                 µb.assetsBootstrapLocation || µb.assetsJsonPath
             ).then(details => {

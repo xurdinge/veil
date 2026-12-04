@@ -49,6 +49,7 @@ object BrowserIdentity {
         JSONObject(prefs.identitySites).optJSONObject(host)?.let(AgentChoice::fromJson)
     }.getOrNull()
     fun remember(prefs: Prefs, host: String, choice: AgentChoice?) {
+        if (prefs.extremePrivacy) return
         if (host.isBlank()) return
         val entries = runCatching { JSONObject(prefs.identitySites) }.getOrDefault(JSONObject())
         if (choice == null) entries.remove(host) else entries.put(host, choice.json())

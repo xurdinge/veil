@@ -332,7 +332,7 @@ private fun BottomBar(app: AppState, tab: Tab?) {
                     },
                 ) { _, amount -> drag += amount }
             },
-            if (tab?.reader?.available == true || tab?.reader?.active == true) D.touch else D.pill,
+            D.touch,
             onClick = { app.editing = true },
         ) {
             val leading = when {
@@ -361,8 +361,8 @@ private fun BottomBar(app: AppState, tab: Tab?) {
                 IconBtn(
                     if (tab.reader.active || tab.loading) Icons.Rounded.Close else Icons.Rounded.Refresh,
                     if (tab.reader.active) tr(R.string.reader_exit) else if (tab.loading) tr(R.string.ui_stop) else tr(R.string.ui_reload),
-                    onClick = { if (tab.reader.active) tab.reader.exit() else if (tab.loading) tab.session.stop() else tab.session.reload() },
-                    size = if (tab.reader.available || tab.reader.active) D.touch else D.pill,
+                    onClick = { if (tab.reader.active) tab.reader.exit() else if (tab.loading) app.browser.stop(tab) else app.browser.reload(tab) },
+                    size = D.touch,
                     tint = c.textDim,
                 )
             } else {

@@ -133,6 +133,11 @@ class BackupManager(private val app: AppState) {
                 app.bookmarks.restore(bookmarks)
                 app.prefs.restoreSettings(next)
                 refresh()
+                if (app.prefs.extremePrivacy) app.clearExtremeSession(keepSettings = true)
+                else if (beforeSettings.getInt("cookie_mode") != app.prefs.cookieMode.ordinal) {
+                    if (app.prefs.cookieMode != CookieMode.ALL) Engine.clearUnretainedSites()
+                    app.browser.refreshCookieSessions()
+                }
             } catch (e: Exception) {
                 // Best-effort rollback also covers a provider/helper failure during the restore.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {

@@ -19,6 +19,7 @@ import app.veil.AppState
 import app.veil.R
 import app.veil.browser.Tab
 import app.veil.core.tr
+import app.veil.core.CookieMode
 import app.veil.core.LoginSites
 import app.veil.ui.theme.*
 
@@ -47,7 +48,7 @@ internal fun SiteInfoSheet(app: AppState, tab: Tab) {
             }
             Group {
                 if (!tab.vault) LoginSites.normalize(tab.url)?.let { site ->
-                    SwitchRow(tr(R.string.cookies_stay_signed_in),site in LoginSites.read(app.prefs.loginSites)) { keep ->
+                    SwitchRow(tr(R.string.cookies_stay_signed_in),site in LoginSites.read(app.prefs.loginSites),enabled = !app.prefs.extremePrivacy && app.prefs.cookieMode != CookieMode.NONE) { keep ->
                         try { LoginSites.set(app.prefs,site,keep) }
                         catch (_: IllegalArgumentException) { b.host?.toast(tr(R.string.login_site_invalid)) }
                     }

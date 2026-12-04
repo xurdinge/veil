@@ -23,6 +23,7 @@ import org.mozilla.geckoview.WebExtensionController
  * Created lazily from the Activity: GeckoView child processes also run Application.onCreate.
  */
 object Engine {
+    var onCookieSaveRequested: ((String) -> Unit)? = null
     private lateinit var appContext: Context
     private const val TAG = "VeilEngine"
     private var retentionPrefs: Prefs? = null
@@ -198,7 +199,7 @@ object Engine {
 
     private fun clearSiteData(preserveLogin: Boolean) {
         val result = GeckoResult<Void>(); siteClearing = result
-        toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin),reply = { reply ->
+        toHelper(JSONObject().put("cmd", "clearAll").put("preserveLogin",preserveLogin).put("clearPrivate",retentionPrefs?.extremePrivacy == true),reply = { reply ->
             if (reply.optBoolean("ok")) result.complete(null)
             else result.completeExceptionally(IllegalStateException("Site clearing failed"))
         },fallback = { result.completeExceptionally(IllegalStateException("Site helper unavailable")) })
@@ -256,9 +257,16 @@ object Engine {
         toHelper(JSONObject().put("cmd", "clearSearch").put("domains", JSONArray(domains))) { Log.e(TAG,"Search data helper unavailable") }
     }
 
-    /** A new private tab: copy the saved settings cookies into the in-memory jar. */
+    /** A new ASK tab waits for saved cookies before sending its first request. */
     fun seedPrivateCookies() {
-        toHelper(JSONObject().put("cmd", "seedPrivate")) { }
+        val previous = siteClearing
+        val seeded = GeckoResult<Void>(); siteClearing = seeded
+        previous.accept({
+            toHelper(JSONObject().put("cmd","seedPrivate"),reply = { reply ->
+                if (reply.optBoolean("ok")) seeded.complete(null)
+                else seeded.completeExceptionally(IllegalStateException("Cookie seeding failed"))
+            },fallback = { seeded.completeExceptionally(IllegalStateException("Cookie helper unavailable")) })
+        },{ error -> seeded.completeExceptionally(error ?: IllegalStateException("Site clearing failed")) })
     }
 
     fun updateLoginSites(prefs: Prefs) {
@@ -341,6 +349,10 @@ object Engine {
                         helperPort = port
                         port.setDelegate(object : WebExtension.PortDelegate {
                             override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                                if ((message as? JSONObject)?.optString("event") == "saveCookie") {
+                                    LoginSites.normalize(message.optString("site"))?.let { onCookieSaveRequested?.invoke(it) }
+                                    return
+                                }
                                 // Replies may contain credentials. Never log their payloads, even in debug.
                                 (message as? JSONObject)?.let { reply -> helperPending.remove(reply.optInt("id"))?.let {
                                     it.reply?.invoke(reply); it.complete()
@@ -371,9 +383,9 @@ object Engine {
     private fun toHelper(msg: JSONObject, complete: () -> Unit = {}, reply: ((JSONObject) -> Unit)? = null, fallback: () -> Unit) {
         if (helperFailed) return fallback()
         val keep = JSONObject()
-        Search.SETTINGS_COOKIES.forEach { (d, names) -> keep.put(d, JSONArray(names)) }
+        if (retentionPrefs?.cookieMode in listOf(CookieMode.ALL,CookieMode.SELECTED)) Search.SETTINGS_COOKIES.forEach { (d, names) -> keep.put(d, JSONArray(names)) }
         val id = nextHelperId++
-        msg.put("id", id).put("keep", keep).put("keepSites",JSONArray(retentionPrefs?.let {
+        msg.put("id", id).put("keep", keep).put("consentMode",retentionPrefs?.cookieMode == CookieMode.ASK).put("keepSites",JSONArray(retentionPrefs?.let {
             if (it.cookieMode == CookieMode.NONE) emptyList() else LoginSites.read(it.loginSites)
         } ?: emptyList<String>()))
         helperPending[id] = HelperCommand(msg,fallback,complete,reply)
@@ -391,6 +403,8 @@ object Engine {
             .then { ext ->
                 if (ext != null && !prefs.adblock && ext.metaData.enabled) {
                     controller.disable(ext, WebExtensionController.EnableSource.USER)
+                } else if (ext != null && prefs.adblock && !ext.metaData.enabled) {
+                    controller.enable(ext, WebExtensionController.EnableSource.USER)
                 } else {
                     org.mozilla.geckoview.GeckoResult.fromValue(ext)
                 }

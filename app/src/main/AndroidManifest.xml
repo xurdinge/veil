@@ -120,7 +120,7 @@
         </activity>
         <activity-alias android:name=".ProcessText" android:targetActivity=".entry.TextEntryActivity"
             android:exported="true" android:icon="@mipmap/ic_launcher" android:label="@string/system_search_with_veil">
-            <intent-filter>
+            <intent-filter android:icon="@mipmap/ic_launcher" android:label="@string/system_search_with_veil">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
