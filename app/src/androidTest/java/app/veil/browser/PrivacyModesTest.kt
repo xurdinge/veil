@@ -43,10 +43,34 @@ class PrivacyModesTest {
             app.prefs.extremePrivacy = false; app.prefs.autoClear = false
             app.nav.clear(); app.browser.requests.clear(); app.browser.closeAll(); app.lockVault()
             if (createdVault) app.vault.destroy(0)
-            app.bookmarks.restore(bookmarks); app.prefs.restoreSettings(saved); Engine.updateLoginSites(app.prefs); activity.finish()
+            app.bookmarks.restore(bookmarks); app.prefs.restoreSettings(saved); app.menu.reload(); Engine.updateLoginSites(app.prefs); activity.finish()
         }; server.close()
     }
     private suspend fun ready(check: () -> Boolean) = withTimeout(25000) { while (!withContext(Dispatchers.Main) { check() }) delay(50) }
+    private suspend fun shortcut(): android.view.accessibility.AccessibilityNodeInfo = withTimeout(10000) {
+        while (true) {
+            instrument.uiAutomation.clearCache()
+            fun walk(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (n == null || !n.isVisibleToUser) return null
+                if (n.contentDescription?.toString() == tr(R.string.privacy_extreme)) {
+                    var control: android.view.accessibility.AccessibilityNodeInfo = n
+                    while (!control.isClickable && control.parent != null) control = control.parent!!
+                    return control
+                }
+                return (0 until n.childCount).firstNotNullOfOrNull { walk(n.getChild(it)) }
+            }
+            walk(instrument.uiAutomation.rootInActiveWindow)?.let { return@withTimeout it }
+            delay(50)
+        }
+        @Suppress("UNREACHABLE_CODE") error("Privacy shortcut missing")
+    }
+    private suspend fun tapShortcut(enabled: Boolean) {
+        var n = shortcut()
+        assertEquals(tr(if (enabled) R.string.ui_on else R.string.ui_off),n.stateDescription?.toString())
+        while (!n.isClickable) n = checkNotNull(n.parent)
+        assertTrue(n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        ready { app.prefs.extremePrivacy != enabled && !app.menuOpen }
+    }
     private suspend fun open(seed: String,vault: Boolean = false): Tab {
         val tab = withContext(Dispatchers.Main) { app.browser.newTab(server.base+"/page/consent?seed=$seed",vault = vault) }
         ready { tab.title == "Consent fixture" && !tab.loading && !tab.covering }; return tab
@@ -118,7 +142,11 @@ class PrivacyModesTest {
         withContext(Dispatchers.Default) { assertFalse(app.vault.exists()); check(app.vault.setCode("",code)); createdVault = true; check(app.vault.unlock(code)); app.vault.add("Saved private","https://private.example/") }
         withContext(Dispatchers.Main) {
             app.prefs.cookieMode = CookieMode.ALL; app.prefs.pipEnabled = true; app.prefs.backgroundAudio = true
-            app.setExtremePrivacy(true); app.clearExtremeSession().join()
+            app.menu.change(app.menu.layout.place("extreme_privacy",MenuSlot(0,4))); app.menuOpen = true
+        }
+        tapShortcut(false)
+        withContext(Dispatchers.Main) {
+            app.clearExtremeSession().join()
             assertEquals(CookieMode.NONE,app.prefs.cookieMode); assertTrue(app.prefs.autoClear); assertEquals(0,app.prefs.autoClearDelay)
             val backup = app.prefs.backupSettings(true)
             assertEquals(CookieMode.ALL.ordinal,backup.getInt("cookie_mode")); app.prefs.restoreSettings(backup)
@@ -138,7 +166,11 @@ class PrivacyModesTest {
             val fresh = app.browser.newTab(server.base+"/page/consent?report=1")
             ready { fresh.title.startsWith("CONSENT:") }
             assertFalse(report(fresh).getString("cookie").contains("veil_consent=temporary"))
-            app.prefs.extremePrivacy = false; assertEquals(CookieMode.ALL,app.prefs.cookieMode)
+            app.menuOpen = true
+        }
+        tapShortcut(true)
+        withContext(Dispatchers.Main) {
+            assertEquals(CookieMode.ALL,app.prefs.cookieMode)
             assertTrue(app.prefs.pipEnabled); assertTrue(app.prefs.backgroundAudio)
             app.downloads.delete(file)
         }
@@ -171,6 +203,15 @@ class PrivacyModesTest {
                     assertSame(normal.session,app.browser.tabs.first { it === normal }.session)
                     assertSame(private.session,app.browser.tabs.first { it === private }.session)
                     assertEquals(CookieMode.ASK,Prefs(activity).cookieMode)
+                    if ("extreme_privacy" !in app.menu.layout.used) app.menu.change(app.menu.layout.place("extreme_privacy",MenuSlot(0,4)))
+                    app.nav.clear(); app.prefs.menuLabels = index%2 == 0; app.menuOpen = true
+                }
+                assertEquals(tr(R.string.ui_off),shortcut().stateDescription?.toString())
+                withContext(Dispatchers.Main) {
+                    assertSame(normal.session,app.browser.tabs.first { it === normal }.session)
+                    assertSame(private.session,app.browser.tabs.first { it === private }.session)
+                    assertTrue("extreme_privacy" in MenuLayout.read(Prefs(activity).menuLayout).used)
+                    app.menuOpen = false
                 }
             }
         } finally { withContext(Dispatchers.Main) { AppLanguage.select(activity,language) } }

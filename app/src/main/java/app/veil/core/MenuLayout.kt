@@ -13,7 +13,7 @@ data class MenuFeature(val id: String, @param:androidx.annotation.StringRes priv
 }
 
 object MenuCatalog {
-    const val VERSION = 10
+    const val VERSION = 11
     val features = listOf(
         MenuFeature("refresh",R.string.ui_web), MenuFeature("forward",R.string.ui_web,1), MenuFeature("bookmark",R.string.ui_web),
         MenuFeature("share",R.string.ui_web), MenuFeature("copy_link",R.string.ui_web), MenuFeature("desktop",R.string.ui_web),
@@ -23,6 +23,7 @@ object MenuCatalog {
         MenuFeature("adblock",R.string.ui_tools), MenuFeature("scan",R.string.ui_tools),
         MenuFeature("qrcode",R.string.ui_tools,10),
         MenuFeature("theme",R.string.ui_display_and_privacy), MenuFeature("eink",R.string.ui_display_and_privacy,7),
+        MenuFeature("extreme_privacy",R.string.ui_display_and_privacy,11),
         MenuFeature("autoclear",R.string.ui_display_and_privacy), MenuFeature("panic",R.string.ui_display_and_privacy),
         MenuFeature("new_tab",R.string.ui_other,1), MenuFeature("menu_edit",R.string.ui_other,2), MenuFeature("collapse",R.string.ui_other), MenuFeature("settings",R.string.ui_other),
         MenuFeature("exit",R.string.ui_other,5),

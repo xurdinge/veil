@@ -44,7 +44,7 @@ import app.veil.ui.theme.*
 import kotlinx.coroutines.launch
 
 internal data class MenuAction(val icon: ImageVector, val label: String, val enabled: Boolean = true,
-    val active: Boolean = false, val danger: Boolean = false, val count: Int = 0, val run: () -> Unit)
+    val active: Boolean = false, val danger: Boolean = false, val count: Int = 0, val toggle: Boolean = false, val run: () -> Unit)
 
 internal object MenuMetrics {
     val maxWidth = 640.dp
@@ -88,6 +88,8 @@ internal fun menuActions(app: AppState): Map<String,MenuAction> {
         "eink" to MenuAction(Icons.Rounded.Contrast,tr(R.string.eink_mode),active = app.prefs.eink,run = {
             app.prefs.eink = !app.prefs.eink; app.prefs.einkPromptSeen = true; app.applyAppearance()
         }),
+        "extreme_privacy" to MenuAction(Icons.Rounded.PrivacyTip,tr(R.string.privacy_extreme),active = app.prefs.extremePrivacy,toggle = true,
+            run = done { app.setExtremePrivacy(!app.prefs.extremePrivacy) }),
         "autoclear" to MenuAction(Icons.Rounded.AutoDelete,tr(R.string.ui_auto_clear),active = app.prefs.autoClear,run = {
             app.prefs.autoClear = !app.prefs.autoClear; app.downloads.onChanged?.invoke()
             if (!app.prefs.autoClear && app.downloads.activeCount > 0) requestDownloadNotifications(app)
@@ -130,6 +132,11 @@ internal fun MenuTile(item: MenuAction?, labels: Boolean, modifier: Modifier = M
         .then(if (onClick != null || onLongClick != null) Modifier.combinedClickable(onClick = { onClick?.invoke() },onLongClick = onLongClick) else Modifier)
         .then(if (edit) Modifier.clearAndSetSemantics { } else Modifier.semantics(mergeDescendants = true) {
             if (item != null) { contentDescription = item.label; if (item.count > 0) stateDescription = tr(R.string.ui_items ,(item.count).toString()) }
+            if (item?.toggle == true) {
+                role = Role.Switch
+                toggleableState = androidx.compose.ui.state.ToggleableState(item.active)
+                stateDescription = tr(if (item.active) R.string.ui_on else R.string.ui_off)
+            }
             if (!edit && item?.enabled == false) disabled()
         })
         .alpha(if (!edit && item?.enabled == false && !S.current.binary) 0.35f else 1f).padding(top = inset),horizontalAlignment = Alignment.CenterHorizontally) {
