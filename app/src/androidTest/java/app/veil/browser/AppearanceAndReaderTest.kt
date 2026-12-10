@@ -92,6 +92,16 @@ class AppearanceAndReaderTest {
         if (!capture) return
         delay(600)
         val folder = File(activity.getExternalFilesDir(null),"appearance-validation").apply { mkdirs() }
+        if (InstrumentationRegistry.getArguments().getString("capture_web_pixels") == "true") {
+            val rendered = CompletableDeferred<Bitmap?>()
+            withContext(Dispatchers.Main) {
+                app.browser.capture()?.accept({ rendered.complete(it) },{ rendered.completeExceptionally(it ?: IllegalStateException("Capture failed")) })
+                    ?: rendered.complete(null)
+            }
+            withTimeout(5000) { rendered.await() }?.let { bitmap ->
+                File(folder,"$name-content.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }; bitmap.recycle()
+            }
+        }
         instrument.uiAutomation.takeScreenshot()?.let { bitmap ->
             File(folder,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }; bitmap.recycle()
         }
@@ -226,10 +236,19 @@ class AppearanceAndReaderTest {
             try { await { tab.reader.available } }
             catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 android.util.Log.e("VeilReaderProbe","Live failure: url=${tab.url}, title=${tab.title}, available=${tab.reader.available}, loading=${tab.loading}")
+                val structure = evaluate(tab,"""({paragraphs:[...document.querySelectorAll('p')].slice(0,32).map(n=>({length:n.textContent.trim().length,
+                    parent:n.parentElement?.tagName,group:n.parentElement?.className,grandparent:n.parentElement?.parentElement?.className,
+                    opacity:getComputedStyle(n).opacity,display:getComputedStyle(n).display})),
+                    chapters:[...document.querySelectorAll('.readerChapterContent,.preRenderContainer,.renderTargetContent,article,main')].map(n=>({tag:n.tagName,
+                    group:n.className,length:n.textContent.length,paragraphs:n.querySelectorAll('p').length,canvas:n.querySelectorAll('canvas').length}))})""")
+                android.util.Log.e("VeilReaderProbe","Live document structure: $structure")
                 screenshot("live-failed-$index"); throw e
             }
             withContext(Dispatchers.Main) { tab.reader.toggle() }
             await { tab.reader.active }
+            val chunks = CompletableDeferred<List<String>>()
+            withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+            assertTrue("Live reader has no visible article: $url",withTimeout(3000) { chunks.await() }.joinToString("\n").length >= 200)
             screenshot("live-reader-$index")
             withContext(Dispatchers.Main) { tab.reader.exit() }
             await { !tab.reader.active }
@@ -277,6 +296,135 @@ class AppearanceAndReaderTest {
         withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
     }
 
+    @Test fun shortNovelParagraphsAndRenderedChapterTextCanEnterWithoutCopyingNavigation() = runBlocking<Unit> {
+        val paragraph = "钟声在山谷间回荡，窗外的风掠过树梢，新的故事从这里开始。"
+        val short = (1..32).joinToString("") { "<p>$paragraph</p>" }
+        val rendered = (1..28).joinToString("") { "<div class='reader-line'><span>$paragraph</span></div>" }
+        val cases = listOf(
+            "novel" to "<h1>短段落章节</h1><div id='chaptercontent' class='Readarea ReadAjax_content'>$short</div><a href='/page/novel-next' rel='next'>下一页</a>",
+            "rendered" to "<div class='readerChapterContent'><h1>动态排版章节</h1><div class='renderTargetContent'>$rendered</div></div>",
+            "canvas" to "<div class='readerChapterContent'><div class='preRenderContainer' style='opacity:0'><div class='preRenderContent' style='opacity:0'>$short</div></div><div class='renderTargetContainer'><canvas width='300' height='400'></canvas></div></div>",
+            "transient-canvas" to """<div class='readerChapterContent'><div class='preRenderContainer' style='opacity:0'></div><div class='renderTargetContainer'><canvas width='300' height='400'></canvas></div></div>
+                <script>setTimeout(() => { const source=document.querySelector('.preRenderContainer'); source.innerHTML=${JSONObject.quote("<div class='preRenderContent' style='opacity:0'>$short</div>")};
+                setTimeout(() => { source.remove(); },80); },300);</script>""",
+        )
+        for ((name,content) in cases) {
+            server.addPage("page/compat-$name","""<!doctype html><html lang='zh'><meta charset='utf-8'><title>Reader compatibility</title>
+                <style>.reader-line{margin:8px 0}aside{display:none}</style><nav><a href='/page/catalog'>不应复制的目录</a></nav>
+                $content<aside>${"隐藏内容不应读取。".repeat(100)}</aside></html>""")
+            val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/compat-$name") }
+            await { !tab.loading }
+            assertTrue("Reader did not recognize $name",withTimeoutOrNull(4000) { while (!withContext(Dispatchers.Main) { tab.reader.available }) delay(50); true } == true)
+            withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+            val chunks = CompletableDeferred<List<String>>()
+            withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+            val text = withTimeout(3000) { chunks.await() }.joinToString("\n")
+            assertTrue(text.contains(paragraph)); assertFalse(text.contains("隐藏内容")); assertFalse(text.contains("不应复制的目录"))
+            withContext(Dispatchers.Main) { tab.reader.exit() }; await { !tab.reader.active }
+            withContext(Dispatchers.Main) { app.browser.close(tab) }
+        }
+    }
+
+    @Test fun canvasTextIsNotReusedForAnotherChapterAndHiddenCatalogsStayUnavailable() = runBlocking<Unit> {
+        val short = (1..24).joinToString("") { "<p>窗外的风掠过树梢，故事从这里开始，也将随着章节继续展开。</p>" }
+        server.addPage("page/canvas-current","""<!doctype html><meta charset='utf-8'><title>Current chapter</title>
+            <div class='readerChapterContent'><div class='preRenderContainer' style='opacity:0'>$short</div>
+            <div class='renderTargetContainer'><canvas width='300' height='400'></canvas></div></div>""")
+        val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/canvas-current") }
+        await { !tab.loading && tab.reader.available }
+        evaluate(tab,"({changed:(document.querySelector('.preRenderContainer').textContent='',history.replaceState({},'', '/page/empty-chapter'),true)})")
+        await { !tab.reader.available }
+        withContext(Dispatchers.Main) { tab.reader.toggle() }; delay(500)
+        assertFalse(tab.reader.active)
+        val catalog = (1..32).joinToString("") { "<p><a href='/page/chapter-$it'>第 $it 章：故事继续，目录中只有链接，不应当提取成阅读正文。</a></p>" }
+        val feed = (1..20).joinToString("") { "<article><h2><a href='/page/story-$it'>Story $it</a></h2><p>A short summary belongs to a list of separate stories. This page is a feed, rather than a complete article.</p><a href='/page/story-$it'>Read more</a></article>" }
+        for ((name,content) in listOf("hidden" to "<aside style='display:none'><article>$short</article></aside>",
+            "catalog" to "<div id='content'>$catalog</div>","editor" to "<div contenteditable='true'>$short</div>","feed" to feed,
+            "canvas-only" to "<div class='readerChapterContent'><canvas width='300' height='400'></canvas></div>")) {
+            server.addPage("page/no-reader-$name","<!doctype html><meta charset='utf-8'><title>Not an article</title>$content")
+            withContext(Dispatchers.Main) { tab.session.loadUri("${server.base}/page/no-reader-$name") }
+            await { !tab.loading && tab.url.endsWith("no-reader-$name") }; delay(1200)
+            assertFalse("Misidentified $name as article text",tab.reader.available)
+        }
+    }
+
+    @Test fun readerRecognizesUnbrandedLayoutsAcrossLanguages() = runBlocking<Unit> {
+        val languages = listOf(
+            "zh-Hans" to "清晨的风吹过街道，远处的钟声响起。这段故事会在下一行继续。",
+            "zh-Hant" to "清晨的風吹過街道，遠處的鐘聲響起。這段故事會在下一行繼續。",
+            "en" to "A quiet morning begins. The story continues in the next paragraph, beyond the old bridge.",
+            "ja" to "朝の風が通りを吹き抜け、遠くで鐘が鳴りました。物語は次の段落へと続きます。",
+            "ru" to "Утро начинается тихо. История продолжается в следующем абзаце, за старым мостом.",
+            "ko" to "아침 바람이 거리를 지나가고 멀리서 종소리가 들렸습니다. 이야기는 다음 문단에서도 이어집니다.",
+        )
+        val failures = mutableListOf<String>()
+        for ((language,paragraph) in languages) {
+            val lines = (1..24).joinToString("") { "<div><span>$paragraph</span></div>" }
+            server.addPage("page/unbranded-$language","""<!doctype html><html lang='$language'><meta charset='utf-8'>
+                <title>Independent article</title><body><nav>${"<a href='/page/index'>Navigation</a>".repeat(10)}</nav>
+                <div class='a9f20'><h1>Independent article</h1><div class='x71bc'>$lines</div></div>
+                <aside aria-label='Related'>${"<p>Unrelated recommendations must not enter the reader.</p>".repeat(20)}</aside></body></html>""")
+            val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/unbranded-$language") }
+            await { !tab.loading }
+            if (withTimeoutOrNull(3000) { while (!withContext(Dispatchers.Main) { tab.reader.available }) delay(50); true } != true) failures += language
+            else {
+                withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+                val chunks = CompletableDeferred<List<String>>()
+                withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+                val text = withTimeout(3000) { chunks.await() }.joinToString("\n")
+                assertTrue(language,text.contains(paragraph)); assertFalse(language,text.contains("Unrelated recommendations"))
+            }
+            withContext(Dispatchers.Main) { app.browser.close(tab) }
+        }
+        assertTrue("Unrecognized layouts: $failures",failures.isEmpty())
+    }
+
+    @Test fun readerHandlesLoadedFramesShadowContentAndDelayedTextWithoutNewRequests() = runBlocking<Unit> {
+        val paragraph = "A chapter can use unfamiliar markup. Readers should find its prose without depending on the website name or stylesheet."
+        val lines = (1..12).joinToString("") { "<div>$paragraph</div>" }
+        server.addPage("page/embedded-article","<!doctype html><meta charset='utf-8'><title>Embedded chapter</title><div>$lines</div>")
+        val cases = listOf(
+            "breaks" to "<section>${(1..16).joinToString("<br><br>") { paragraph }}</section>",
+            "delayed" to "<div id='root'></div><script>setTimeout(()=>{document.querySelector('#root').innerHTML=${JSONObject.quote(lines)}},350)</script>",
+            "shadow" to "<story-view></story-view><script>document.querySelector('story-view').attachShadow({mode:'open'}).innerHTML=${JSONObject.quote("<div>$lines</div>")}</script>",
+            "shadow-late" to "<story-view></story-view><script>setTimeout(()=>{document.querySelector('story-view').attachShadow({mode:'open'}).innerHTML=${JSONObject.quote("<div>$lines</div>")}},1300)</script>",
+            "frame" to "<iframe title='Chapter' src='/page/embedded-article' style='width:100%;height:900px;border:0'></iframe>",
+        )
+        val failures = mutableListOf<String>()
+        for ((name,content) in cases) {
+            server.addPage("page/general-$name","<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Independent reader</title><body>$content</body>")
+            val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/general-$name") }
+            await { !tab.loading }
+            if (withTimeoutOrNull(4000) { while (!withContext(Dispatchers.Main) { tab.reader.available }) delay(50); true } != true) failures += name
+            else {
+                val before = server.requests.size
+                withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+                val chunks = CompletableDeferred<List<String>>()
+                withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+                assertTrue(name,withTimeout(3000) { chunks.await() }.joinToString("\n").contains(paragraph))
+                assertEquals("Reader fetched extra resources for $name",before,server.requests.size)
+                withContext(Dispatchers.Main) { tab.reader.exit() }; await { !tab.reader.active }
+                assertFalse(evaluate(tab,"({inert:document.body.inert})").getBoolean("inert"))
+            }
+            withContext(Dispatchers.Main) { app.browser.close(tab) }
+        }
+        assertTrue("Unrecognized content sources: $failures",failures.isEmpty())
+    }
+
+    @Test fun readerKeepsTheArticleWhenTheDiscussionIsLonger() = runBlocking<Unit> {
+        val paragraph = "The main article describes a quiet morning and the journey that follows. Its paragraphs belong together, even when the discussion below is longer."
+        val article = (1..12).joinToString("") { "<p>$paragraph</p>" }
+        val comments = (1..80).joinToString("") { "<p>Discussion marker. Comments below the story should not replace the main article just because there are more of them.</p>" }
+        server.addPage("page/article-with-discussion","<!doctype html><title>Main article</title><article><h1>Main article</h1>$article</article><div class='comments'>$comments</div>")
+        val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/article-with-discussion") }
+        await { !tab.loading && tab.reader.available }
+        withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+        val chunks = CompletableDeferred<List<String>>()
+        withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+        val text = withTimeout(3000) { chunks.await() }.joinToString("\n")
+        assertTrue(text.contains(paragraph)); assertFalse(text.contains("Discussion marker"))
+    }
+
     @Test fun readerDoesNotWaitForDeferredNetworkResources() = runBlocking<Unit> {
         server.throttle = true; server.throttleMs = 25
         server.type("bytes/16777216/slow.js","application/javascript")
@@ -301,6 +449,75 @@ class AppearanceAndReaderTest {
         withContext(Dispatchers.Main) { tab.session.goBack() }
         await { !tab.url.contains("next=1") && tab.reader.available }
         withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+    }
+
+    @Test fun nextChapterDoesNotLeaveReadingModeWhileItsTextLoads() = runBlocking<Unit> {
+        val arguments = InstrumentationRegistry.getArguments()
+        withContext(Dispatchers.Main) {
+            app.prefs.interfaceStyle = arguments.getString("reader_transition_style")?.toIntOrNull() ?: 0
+            app.prefs.theme = arguments.getString("reader_transition_theme")?.toIntOrNull() ?: 1
+            app.prefs.eink = arguments.getString("reader_transition_eink") == "true"
+            app.applyAppearance()
+        }
+        val prose = "下一页的正文应延续当前阅读样式，加载期间不能露出原站点的配色或首页。".repeat(25)
+        server.addPage("page/steady-reader-one","""<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+            <title>Chapter one</title><article><p>$prose</p></article><a href='/page/steady-reader-hop' rel='next'>下一章</a>""")
+        server.redirect("page/steady-reader-hop","${server.base}/page/steady-reader-two")
+        server.addPage("page/steady-reader-two","""<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+            <title>Chapter two</title><style>body{background:#ff0000;color:#00ff00}</style><div id='story'></div>
+            <script>setTimeout(()=>{document.querySelector('#story').innerHTML=${JSONObject.quote("<article><p>$prose</p></article>")}},1100)</script>""")
+        val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/steady-reader-one") }
+        await { !tab.loading && tab.reader.available }
+        withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+        repeat(18) { withContext(Dispatchers.Main) { tab.reader.page(1) }; delay(30) }
+        val link = withTimeout(5000) { var found: AccessibilityNodeInfo? = null; while (found == null) { found=find("下一章"); if (found == null) delay(50) }; found }
+        assertTrue(link.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        await { tab.url.endsWith("steady-reader-two") }
+        // Cancelling the previous connection during a retry can report a failed page-stop late.
+        withContext(Dispatchers.Main) { tab.session.progressDelegate!!.onPageStop(tab.session,false) }
+        assertTrue("A cancelled connection must not end the next chapter's reading handoff",tab.reader.active)
+        assertEquals("Reader navigation lost the document referrer", "${server.base}/page/steady-reader-one",
+            server.requests.first { it.path == "/page/steady-reader-hop" }.headers["referer"])
+        assertTrue("The previous reading frame was not kept for the handoff",withContext(Dispatchers.Main) { tab.reader.transitionFrame != null })
+        if (arguments.getString("reader_transition_background") == "true") {
+            val other = withContext(Dispatchers.Main) { app.browser.newTab() }
+            assertNull(tab.reader.transitionFrame)
+            // Gecko may throttle document timers while the tab is inactive.
+            delay(1400)
+            withContext(Dispatchers.Main) { app.browser.close(other); app.browser.select(tab) }
+        } else {
+            repeat(6) {
+                assertTrue("Reading chrome disappeared while the next chapter was loading",withContext(Dispatchers.Main) { tab.reader.active })
+                delay(100)
+            }
+            val image = requireNotNull(instrument.uiAutomation.takeScreenshot())
+            val colors = (1..4).flatMap { y -> (1..4).map { x -> image.getPixel(image.width*x/5,image.height*y/5) } }
+            image.recycle()
+            assertFalse("The original site's red background leaked during chapter loading",colors.any { android.graphics.Color.red(it)>180 && android.graphics.Color.green(it)<80 && android.graphics.Color.blue(it)<80 })
+        }
+        await { tab.reader.active && tab.reader.available && !tab.reader.transitioning }
+        assertNull(tab.reader.transitionFrame)
+        val chunks = CompletableDeferred<List<String>>()
+        withContext(Dispatchers.Main) { tab.reader.requestText { text,_ -> chunks.complete(text) } }
+        assertTrue(withTimeout(3000) { chunks.await() }.joinToString("\n").contains("下一页的正文应延续"))
+    }
+
+    @Test fun unreadableNextPageReleasesTheHandoffAndCanBeUsedNormally() = runBlocking<Unit> {
+        val prose = "阅读模式只用于正文，跳到没有正文的页面时应当恢复原网页，并释放临时显示帧。".repeat(25)
+        server.addPage("page/reader-to-form","<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Chapter</title><article><p>$prose</p></article><a href='/page/reader-form' rel='next'>下一章</a>")
+        server.addPage("page/reader-form","<!doctype html><meta charset='utf-8'><title>Login</title><form><input aria-label='Name'><button>Continue</button></form>")
+        val tab = withContext(Dispatchers.Main) { app.browser.newTab("${server.base}/page/reader-to-form") }
+        await { !tab.loading && tab.reader.available }
+        withContext(Dispatchers.Main) { tab.reader.toggle() }; await { tab.reader.active }
+        repeat(18) { withContext(Dispatchers.Main) { tab.reader.page(1) }; delay(30) }
+        val link = withTimeout(5000) { var found: AccessibilityNodeInfo? = null; while (found == null) { found=find("下一章"); if (found == null) delay(50) }; found }
+        assertTrue(link.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        await { tab.url.endsWith("reader-form") && tab.reader.transitioning }
+        withContext(Dispatchers.Main) { tab.reader.dropTransitionFrame() }
+        assertNull(tab.reader.transitionFrame)
+        await { !tab.loading && !tab.reader.active && !tab.reader.transitioning }
+        assertNull(tab.reader.transitionFrame)
+        assertFalse(evaluate(tab,"({inert:document.body.inert})").getBoolean("inert"))
     }
 
     @Test fun allTwelveAppearanceCombinationsKeepBothTabSessions() = runBlocking<Unit> {

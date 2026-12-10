@@ -1,0 +1,2 @@
+# Preserve vendored license and source bytes so sources.json hashes survive checkout.
+app/src/main/assets/licenses/bt/license-* -text -whitespace

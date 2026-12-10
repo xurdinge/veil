@@ -239,6 +239,7 @@ class BrowserActivity : ComponentActivity(), Host {
     // ---- background blur ---------------------------------------------------------------
 
     override fun onPause() {
+        app.browser.tabs.forEach { it.reader.dropTransitionFrame() }
         automaticUpdateDelay?.cancel(); app.updater.stopAutomaticCheck()
         syncTaskAppearance()
         super.onPause()

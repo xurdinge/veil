@@ -1,8 +1,12 @@
 {
   "manifest_version": 2,
   "name": "Veil helper",
-  "version": "2.37",
+  "version": "2.57",
   "experiment_apis": {
+    "veilNetworkScheduling": {
+      "schema": "network-scheduling/schema.json",
+      "parent": { "scopes": ["addon_parent"], "paths": [["veilNetworkScheduling"]], "script": "network-scheduling/api.js" }
+    },
     "veilSiteData": {
       "schema": "site-data/schema.json",
       "parent": { "scopes": ["addon_parent"], "paths": [["veilSiteData"]], "script": "site-data/api.js" }

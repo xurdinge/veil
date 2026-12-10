@@ -235,7 +235,7 @@ private fun SniffThumbnail(loader: ResourceThumbnails, resource: Resource) {
     }
     Box(Modifier.size(72.dp, 56.dp).styleSurface(C.c.pill,outline = S.current.eink), contentAlignment = Alignment.Center) {
         val bitmap = image
-        if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,colorFilter = einkImageFilter())
         else Icon(resourceIcon(resource.kind), null, tint = C.c.textDim, modifier = Modifier.size(D.icon))
     }
 }

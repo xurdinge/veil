@@ -44,8 +44,7 @@ import androidx.compose.ui.unit.dp
             .then(if (style.eink && !checked) Modifier.border(S.stroke,C.c.text,CircleShape) else Modifier)) {
             Box(Modifier.align(Alignment.CenterStart).offset(x = (2+20*position).dp).size(28.dp)
                 .background(if (style.eink) { if (checked) C.c.onAccent else C.c.text } else Color.White,CircleShape)
-                // White on the light track and card is nearly invisible; #8E8E93 keeps 3:1 to both.
-                .then(if (style.material.glass && !C.c.isDark) Modifier.border(1.dp,GlassStyle.thumbOutline,CircleShape) else Modifier))
+                .then(if (checked && style.material.glass && !C.c.isDark) Modifier.border(1.dp,GlassStyle.thumbOutline,CircleShape) else Modifier))
         }
     }
 }

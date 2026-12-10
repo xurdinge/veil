@@ -363,7 +363,7 @@
     <string name="ui_open_downloads">"打开下载管理"</string>
     <string name="ui_version">"版本"</string>
     <string name="ui_open_source_components">"开源组件"</string>
-    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList、AdGuard 等规则 — 各自许可\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0"</string>
+    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList、AdGuard 等规则 — 各自许可\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0\nBt / Guice / Guava — Apache 2.0\nmldht — MPL 2.0\nEdDSA-Java — CC0\nSLF4J — MIT"</string>
     <string name="ui_3_s">"3 秒"</string>
     <string name="ui_5_s">"5 秒"</string>
     <string name="ui_edit">"修改"</string>
@@ -486,7 +486,7 @@
     <string name="privacy_local_title">"本地数据"</string>
     <string name="privacy_local_body">"Veil 不保存浏览历史，不恢复上次的标签页。收藏、设置、所选图标以及你选择保留的 Cookie 存在本机。私密空间的会话和下载与普通空间隔离。设置搜索仅在本机执行，不保存搜索词。应用关闭系统云备份。"</string>
     <string name="privacy_network_title">"联网方式"</string>
-    <string name="privacy_network_body">"浏览、搜索、播放与下载会连接所访问的网站及其依赖服务。过滤规则更新连接规则来源；Mozilla 证书数据及可选的安全浏览名单可能更新。开启加密 DNS 后连接所选服务商，失败时可能回退到系统 DNS。翻译从 Mozilla 获取语言清单和模型，再在本机计算。检查更新连接 GitHub 或所选镜像；自动下载选路对每个候选安装包最多读取开头 64 KiB。Veil 不设置分析统计上报端点，Gecko 遥测和崩溃上传已关闭。"</string>
+    <string name="privacy_network_body">"浏览、搜索、播放与下载会连接所访问的网站及其依赖服务。过滤规则更新连接规则来源；Mozilla 证书数据及可选的安全浏览名单可能更新。开启加密 DNS 后连接所选服务商，失败时可能回退到系统 DNS。翻译从 Mozilla 获取语言清单和模型，再在本机计算。检查更新连接 GitHub 或所选镜像；自动下载选路对每个候选安装包最多读取开头 64 KiB。Veil 不设置分析统计上报端点，Gecko 遥测和崩溃上传已关闭。 分享解析直接连接对应平台。仅在你主动解析或下载种子时，BT 功能才会连接 Tracker、DHT 引导节点及其他节点；对方可见你的网络地址。种子内容在本机加密保存，DHT 身份与路由表不落盘。"</string>
     <string name="privacy_permissions_title">"权限使用"</string>
     <string name="privacy_permissions_body">"首次使用相机扫码时才申请相机权限。照片或文档选择器只授予所选文件的访问权，不申请广泛存储权限。通知用于下载或后台播放状态。安装更新需要系统授权。生物识别由 Android 执行，Veil 只接收验证结果，不接收生物特征模板。嗅探按钮仅在应用内显示，不申请系统悬浮窗权限。"</string>
     <string name="privacy_media_title">"媒体、加密与导出"</string>

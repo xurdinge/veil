@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "name": "Veil emulator network fixture",
+  "version": "1.1",
+  "browser_specific_settings": {"gecko":{"id":"network-fixture@veil.test"}},
+  "permissions": ["geckoViewAddons","nativeMessaging","nativeMessagingFromContent"],
+  "content_scripts":[{"matches":["http://*/*","https://*/*"],"js":["page.js"],"run_at":"document_start"}],
+  "experiment_apis": {"veilNetworkFixture":{
+    "schema":"schema.json",
+    "parent":{"scopes":["addon_parent"],"paths":[["veilNetworkFixture"]],"script":"api.js"}
+  }},
+  "background":{"scripts":["background.js"]}
+}

@@ -363,7 +363,7 @@
     <string name="ui_open_downloads">"ダウンロードを開く"</string>
     <string name="ui_version">"バージョン"</string>
     <string name="ui_open_source_components">"オープンソース"</string>
-    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList、AdGuard などのフィルター — 各ライセンス\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0"</string>
+    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList、AdGuard などのフィルター — 各ライセンス\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0\nBt / Guice / Guava — Apache 2.0\nmldht — MPL 2.0\nEdDSA-Java — CC0\nSLF4J — MIT"</string>
     <string name="ui_3_s">"3 秒"</string>
     <string name="ui_5_s">"5 秒"</string>
     <string name="ui_edit">"編集"</string>
@@ -486,7 +486,7 @@
     <string name="privacy_local_title">"端末内のデータ"</string>
     <string name="privacy_local_body">"Veil は閲覧履歴を保存せず、前回のタブを復元しません。ブックマーク、設定、選択したアイコン、保持を選んだ Cookie は端末に保存します。プライベート空間のセッションとダウンロードは通常のものと分離します。設定検索は端末内で行い、検索語は保存しません。システムのクラウドバックアップは無効です。"</string>
     <string name="privacy_network_title">"ネットワーク通信"</string>
-    <string name="privacy_network_body">"閲覧、検索、再生、ダウンロードは選択したサイトと関連サービスに接続します。フィルター更新はルール提供元に接続します。Mozilla の証明書データや有効にしたセーフブラウジングのリストも更新される場合があります。暗号化 DNS は選択した事業者に接続し、失敗時はシステム DNS に戻ることがあります。翻訳は Mozilla から言語一覧とモデルを取得し、端末内で処理します。更新確認は GitHub または選択したミラーに接続し、自動経路テストでは各候補 APK の先頭を最大 64 KiB 読みます。Veil に分析統計の送信先はなく、Gecko のテレメトリーとクラッシュ送信は無効です。"</string>
+    <string name="privacy_network_body">"閲覧、検索、再生、ダウンロードは選択したサイトと関連サービスに接続します。フィルター更新はルール提供元に接続します。Mozilla の証明書データや有効にしたセーフブラウジングのリストも更新される場合があります。暗号化 DNS は選択した事業者に接続し、失敗時はシステム DNS に戻ることがあります。翻訳は Mozilla から言語一覧とモデルを取得し、端末内で処理します。更新確認は GitHub または選択したミラーに接続し、自動経路テストでは各候補 APK の先頭を最大 64 KiB 読みます。Veil に分析統計の送信先はなく、Gecko のテレメトリーとクラッシュ送信は無効です。 共有リンクの解析は対象のプラットフォームに直接接続します。BT はトレントの処理を要求したときだけトラッカー、DHT の起動ノード、ピアに接続し、相手にはネットワークアドレスが見えます。データは端末で暗号化し、DHT の識別情報と経路表は保存しません。"</string>
     <string name="privacy_permissions_title">"権限の用途"</string>
     <string name="privacy_permissions_body">"カメラ権限は初めてカメラでスキャンするときに求めます。写真・文書選択画面では選択したファイルだけにアクセスし、ストレージ全体の権限は求めません。通知はダウンロードやバックグラウンド再生の状態表示に使います。更新のインストールにはシステムの許可が必要です。生体認証は Android が行い、Veil は結果だけを受け取ります。検出ボタンはアプリ内に表示され、他のアプリの上に表示する権限は不要です。"</string>
     <string name="privacy_media_title">"メディア、暗号化、書き出し"</string>

@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val geckoVersion = "160.0.20261116130455"
+val geckoVersion = "161.0.20261130185826"
 val storageProbe = providers.gradleProperty("siteStorageProbe").orNull == "true"
 val storageSources = listOf("app/src/main/java/app/veil/core/SiteStorage.kt","app/src/main/java/app/veil/core/Engine.kt",
     "app/src/main/java/app/veil/core/LoginSites.kt","app/src/main/assets/extensions/veil/background.js",
@@ -29,8 +29,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "app.veil.VeilTestRunner"
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.2.9"
+        versionCode = 22
+        versionName = "1.3.0"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"xurdinge/veil\"")
         buildConfigField("String", "GECKO_VERSION", "\"$geckoVersion\"")
         buildConfigField("String", "STORAGE_CONTRACT_SHA256", "\"$storageDigest\"")
@@ -73,6 +73,7 @@ android {
     }
 
     packaging {
+        resources.merges += listOf("META-INF/DEPENDENCIES","META-INF/LICENSE*","META-INF/NOTICE*")
         resources.excludes += listOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         // Compress native code in the APK: libxul alone is ~150 MB uncompressed.
         jniLibs.useLegacyPackaging = true
@@ -111,6 +112,12 @@ tasks.matching { it.name == "mergeDebugAndroidTestAssets" || (it.name.contains("
     .configureEach { dependsOn(generateUpdateFixtures) }
 
 dependencies {
+    // Pure Java BT engine with an application-owned encrypted Storage backend.
+    implementation("com.github.atomashpolskiy:bt-core:1.10") { exclude(group = "com.google.inject",module = "guice"); exclude(group = "com.google.guava",module = "guava") }
+    implementation("com.github.atomashpolskiy:bt-dht:1.10") { exclude(group = "com.google.inject",module = "guice"); exclude(group = "com.google.guava",module = "guava") }
+    implementation("com.google.inject:guice:4.2.3:no_aop") { exclude(group = "com.google.guava",module = "guava") }
+    implementation("com.google.guava:guava:33.4.8-android")
+    implementation("org.slf4j:slf4j-nop:1.7.36")
     implementation("org.mozilla.geckoview:geckoview:$geckoVersion")
 
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))

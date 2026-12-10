@@ -14,7 +14,9 @@ def main():
     parser.add_argument('--output',type=pathlib.Path,required=True)
     args=parser.parse_args()
     root=pathlib.Path(__file__).resolve().parents[1]
-    next_code=int(re.search(r'versionCode = (\d+)',(root/'app/build.gradle.kts').read_text())[1])+1
+    build_config=(root/'app/build.gradle.kts').read_text()
+    next_code=int(re.search(r'versionCode = (\d+)',build_config)[1])+1
+    gecko=re.search(r'val geckoVersion = "([0-9.]+)"',build_config)[1]
     tools=max((args.sdk/'build-tools').iterdir(),key=lambda p:tuple(int(n) for n in re.findall(r'\d+',p.name)))
     platform=max((args.sdk/'platforms').glob('android-*/android.jar'),key=lambda p:tuple(int(n) for n in re.findall(r'\d+',p.parent.name)))
     suffix='.exe' if os.name=='nt' else ''
@@ -33,7 +35,7 @@ def main():
             unsigned=temp/(name+'-unsigned.apk')
             assets=temp/name; assets.mkdir()
             if name != 'no-storage-contract':
-                (assets/'site-storage-contract.json').write_text(json.dumps(dict(contract=1,gecko='160.0.20261116130455',passed=True,sourceSha256='0'*64)))
+                (assets/'site-storage-contract.json').write_text(json.dumps(dict(contract=1,gecko=gecko,passed=True,sourceSha256='0'*64)))
             subprocess.run([str(tools/('aapt2'+suffix)),'link','--manifest',str(manifest),'-I',str(platform),'-A',str(assets),'-o',str(unsigned)],check=True)
             subprocess.run([str(tools/('apksigner.bat' if os.name=='nt' else 'apksigner')),'sign','--ks',str(key),
                 '--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android',

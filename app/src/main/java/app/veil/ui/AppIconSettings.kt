@@ -76,7 +76,7 @@ fun AppIconSettings(app: AppState) {
                             }
                         }.padding(D.s4),horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(contentAlignment = Alignment.TopEnd) {
-                            Image(image,null,modifier = Modifier.size(D.tile+D.s4)
+                            Image(image,null,colorFilter = einkImageFilter(),modifier = Modifier.size(D.tile+D.s4)
                                 .clip(previewShape).border(if (checked) 2.dp else D.hairline,if (checked) c.accent else c.line,previewShape))
                             if (checked) Box(Modifier.align(Alignment.TopEnd).offset(x = D.s1,y = -D.s1).size(20.dp)
                                 .background(c.accent,CircleShape),contentAlignment = Alignment.Center) {
@@ -93,7 +93,7 @@ fun AppIconSettings(app: AppState) {
     Group(tr(R.string.ui_custom_home_screen_icon)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = D.s4,vertical = D.s3),verticalAlignment = Alignment.CenterVertically) {
             val image = custom
-            if (image != null) Image(image.asImageBitmap(),tr(R.string.ui_custom_icon),modifier = Modifier.size(D.tile+D.s4).clip(previewShape).border(S.stroke,c.line,previewShape))
+            if (image != null) Image(image.asImageBitmap(),tr(R.string.ui_custom_icon),colorFilter = einkImageFilter(),modifier = Modifier.size(D.tile+D.s4).clip(previewShape).border(S.stroke,c.line,previewShape))
             else Icon(Icons.Rounded.AddPhotoAlternate,null,tint = c.textDim,modifier = Modifier.size(D.tile))
             Spacer(Modifier.weight(1f))
             TextButton(enabled = !busy,onClick = { choose() }) { Text(if (busy) tr(R.string.ui_loading) else if (image == null) tr(R.string.ui_choose_image) else tr(R.string.ui_change_image)) }

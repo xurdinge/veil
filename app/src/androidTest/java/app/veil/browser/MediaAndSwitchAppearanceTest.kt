@@ -55,7 +55,7 @@ class MediaAndSwitchAppearanceTest {
         instrument.uiAutomation.clearCache()
         fun visit(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
             if (node == null) return null
-            if (node.isVisibleToUser && node.contentDescription?.toString() == label) return node
+            if (node.isVisibleToUser && (node.contentDescription?.toString() == label || node.text?.toString() == label)) return node
             return (0 until node.childCount).firstNotNullOfOrNull { visit(node.getChild(it)) }
         }
         return visit(instrument.uiAutomation.rootInActiveWindow)
@@ -73,6 +73,31 @@ class MediaAndSwitchAppearanceTest {
         val folder = File(activity.getExternalFilesDir(null),"media-switch-validation").apply { mkdirs() }
         File(folder,"$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
         return bitmap
+    }
+    @Test fun downloadedThumbnailLosesColorInEinkAndRestoresColorWithoutReloading() = runBlocking<Unit> {
+        val bitmap = android.graphics.Bitmap.createBitmap(120,120,android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint()
+        for ((i,color) in listOf(PixelColor.RED,PixelColor.GREEN,PixelColor.BLUE).withIndex()) {
+            paint.color = color; canvas.drawRect(i*40f,0f,(i+1)*40f,120f,paint)
+        }
+        val bytes = java.io.ByteArrayOutputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it); it.toByteArray() }; bitmap.recycle()
+        val task = withContext(Dispatchers.Main) { app.downloads.saveGeneratedImage(bytes,false).also { app.openDownloads(false) } }
+        try {
+            for (ink in listOf(false,true,false)) {
+                withContext(Dispatchers.Main) { app.prefs.eink = ink; app.prefs.einkBinary = false; app.prefs.theme = 1; app.applyAppearance() }
+                val title = bounds(task.name)
+                delay(400)
+                val shot = screenshot("download-thumbnail-$ink")
+                val density = activity.resources.displayMetrics.density
+                // The leading tile is 48dp wide and starts 32dp from the page edge.
+                val pixels = (0..2).map { shot.getPixel(((32+(it+.5f)*48/3)*density).toInt(),title.top+(20*density).toInt()) }
+                val chroma = pixels.maxOf { maxOf(PixelColor.red(it),PixelColor.green(it),PixelColor.blue(it))-minOf(PixelColor.red(it),PixelColor.green(it),PixelColor.blue(it)) }
+                shot.recycle()
+                if (ink) assertTrue("E-ink still has a colored download thumbnail: $pixels",chroma <= 2)
+                else assertTrue("Normal thumbnail must retain its color: $pixels",chroma > 180)
+            }
+        } finally { withContext(Dispatchers.Main) { app.downloads.delete(task); app.downloadsOpen = false } }
     }
     @Test fun offSwitchRetainsItsTrackInEveryStyleAndTheme() = runBlocking<Unit> {
         var checked by mutableStateOf(false)

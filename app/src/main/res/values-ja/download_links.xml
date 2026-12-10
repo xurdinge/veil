@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_new">"新規ダウンロード"</string>
+    <string name="download_link">"リンク"</string>
+    <string name="download_link_hint">"リンクまたは共有テキストを貼り付け"</string>
+    <string name="download_filename">"ファイル名"</string>
+    <string name="download_filename_hint">"自動取得"</string>
+    <string name="download_parse">"解析"</string>
+    <string name="download_link_invalid">"有効なダウンロードまたは共有リンクを入力してください。"</string>
+    <string name="download_parse_unsupported">"このリンクには対応していません。"</string>
+    <string name="download_parse_login">"ログインまたは認証が必要です。ウェブページを開いてください。"</string>
+    <string name="download_parse_empty">"ダウンロード可能な元のメディアが見つかりません。"</string>
+    <string name="download_parse_failed">"リンクの解析に失敗しました。もう一度お試しください。"</string>
+    <string name="download_open_page">"ウェブページを開く"</string>
+    <string name="download_preview">"プレビュー"</string>
+    <string name="download_bt_missing">"BT ダウンロードを利用できません。"</string>
+    <string name="download_bt_metadata">"トレント情報を取得中"</string>
+    <string name="download_bt_files">"トレントファイル"</string>
+    <string name="download_bt_select">"ファイルを選択"</string>
+    <string name="download_bt_connecting">"ピアに接続中"</string>
+    <string name="download_bt_no_files">"このトレントにダウンロード可能なファイルはありません。"</string>
+    <string name="download_torrent_file">"トレントファイルを開く"</string>
+</resources>

@@ -50,6 +50,9 @@ object Engine {
 
     val isReady get() = ::runtime.isInitialized
 
+    /** Native configuration only; never waits for a network response. */
+    fun networkReady(): GeckoResult<Void> = ConnectionPolicy.ready().then { DnsPolicy.ready() }
+
     fun init(context: Context, prefs: Prefs) {
         if (isReady) return
         retentionPrefs = prefs
@@ -74,15 +77,12 @@ object Engine {
             .extensionsWebAPIEnabled(false)
             .consoleOutput(BuildConfig.DEBUG)
             .inputAutoZoomEnabled(false)
-            .also { b ->
-                val doh = DOH_PROVIDERS.getOrNull(prefs.doh)
-                if (doh != null && doh.uri.isNotEmpty()) {
-                    b.trustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_FIRST)
-                    b.trustedRecursiveResolverUri(doh.uri)
-                }
-            }
+            // Install Android's confirmation policy before starting the chosen resolver.
+            .trustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_OFF)
             .build()
         runtime = GeckoRuntime.create(context.applicationContext, settings)
+        ConnectionPolicy.install()
+        applyDoh(prefs.doh)
         runtime.warmUp()
         applyHardeningPrefs()
         applyAppearance(prefs)
@@ -520,11 +520,6 @@ object Engine {
 
     fun applyDoh(index: Int) {
         val doh = DOH_PROVIDERS.getOrNull(index) ?: DOH_PROVIDERS[0]
-        if (doh.uri.isEmpty()) {
-            runtime.settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_OFF)
-        } else {
-            runtime.settings.setTrustedRecursiveResolverUri(doh.uri)
-            runtime.settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_FIRST)
-        }
+        DnsPolicy.configure(runtime,doh.uri).accept({ },{ error -> Log.w(TAG,"DNS setup failed",error) })
     }
 }

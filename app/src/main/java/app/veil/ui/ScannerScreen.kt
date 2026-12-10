@@ -1,6 +1,7 @@
 package app.veil.ui
 
 import app.veil.R
+import app.veil.ui.theme.einkImageFilter
 import app.veil.core.tr
 import android.Manifest
 import android.content.Intent
@@ -201,7 +202,7 @@ fun ScannerScreen(app: AppState, request: ScanRequest) {
             securePolicy = if (app.prefs.noScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff),
     ) {
         val dialogView = LocalView.current
-        StyleDialogWindow()
+        StyleDialogWindow(grayscaleMedia = true)
         SideEffect {
             hapticView[0] = dialogView
             (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
@@ -334,7 +335,7 @@ private fun MarkedScanImage(image: ScanImage, onSelect: (ScanCode) -> Unit) {
     val bitmap = remember(image) { image.bitmap.asImageBitmap() }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Image(bitmap, tr(R.string.ui_image_to_scan), contentScale = ContentScale.Fit,
+        Image(bitmap, tr(R.string.ui_image_to_scan), contentScale = ContentScale.Fit,colorFilter = einkImageFilter(),
             modifier = Modifier.fillMaxSize())
         val width = with(density) { maxWidth.toPx() }
         val height = with(density) { maxHeight.toPx() }

@@ -62,11 +62,12 @@ class DownloadStore(context: Context, private val vault: Vault) {
             if (text.startsWith("[")) { val a = JSONArray(text); (0 until a.length()).forEach { retained += a.getString(it) } }
             else { val o = JSONObject(text); o.keys().forEach { id -> retained += id; owners[id] = o.getString(id) } }
         }
-        val liveOwners = ks.aliases().toList().mapNotNull { alias ->
+        val liveIds = ks.aliases().toList().mapNotNull { alias ->
             when { alias.startsWith(OBJECT_ALIAS) -> alias.removePrefix(OBJECT_ALIAS)
                 alias.startsWith(PRIVATE_ALIAS) -> alias.removePrefix(PRIVATE_ALIAS).substringAfter('.')
                 else -> null }
-        }.map(::owner).toSet()
+        }.toSet()
+        val liveOwners = liveIds.map(::owner).toSet()
         owners.filterValues { it !in liveOwners }.keys.toList().forEach { id -> blob(id).delete(); retained -= id; owners.remove(id) }
         saveObjects()
         readAtomic(deletionFile)?.let { bytes ->
@@ -76,6 +77,7 @@ class DownloadStore(context: Context, private val vault: Vault) {
         }
         // Owner tokens reveal no private names, URLs or file keys.
         directory.listFiles()?.filter { it.name.endsWith(".scratch") || (it.name.endsWith(".bin") && it.name.removeSuffix(".bin") !in retained) }?.forEach { it.delete() }
+        directory.listFiles()?.filter { it.name.endsWith(".btpart") && it.name.substringBeforeLast('-') !in liveIds }?.forEach { it.delete() }
         val tasks = readNormal()
         initialized = true
         return tasks
@@ -230,6 +232,7 @@ class DownloadStore(context: Context, private val vault: Vault) {
 
     @Synchronized
     fun removeForTask(task: DownloadTask) {
+        app.veil.download.bt.TorrentEngine.removeParts(this,task.id)
         if (root == null) return
         val token = owner(task.id)
         val extra = owners.filterValues { it == token }.keys.map { Extent(it, 0, 0) }
@@ -237,6 +240,7 @@ class DownloadStore(context: Context, private val vault: Vault) {
     }
 
     @Synchronized fun reapRevoked(ids: List<String>) {
+        ids.forEach { app.veil.download.bt.TorrentEngine.removeParts(this,it) }
         if (root == null || ids.isEmpty()) return
         val tokens = ids.map(::owner).toSet()
         removeBlobs(owners.filterValues { it in tokens }.keys.map { Extent(it,0,0) })

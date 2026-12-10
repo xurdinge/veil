@@ -272,6 +272,19 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                             awaitNetwork(task)
                             withContext(Dispatchers.IO) {
                                 if (incoming != null) copyExtents(task, incoming, 0, task.total) { recordParts(task, it, sorted = false) }
+                                else if (app.veil.download.bt.TorrentEngine.matches(task.resource)) {
+                                    checkSpace(task.total.coerceAtLeast(0)*2+CryptoFile.EXTENT)
+                                    val importing=java.util.concurrent.atomic.AtomicBoolean(false)
+                                    app.veil.download.bt.TorrentEngine.transfer(task,store,
+                                        beforeWrite = { n -> awaitNetwork(task);bandwidth.acquire(n);task.transfer.add(n) },
+                                        progress = { bytes -> scope.launch { if(task.authorized&&!importing.get()&&task.state==DownloadState.RUNNING)task.received=bytes } },
+                                        copy = { input,total ->
+                                            importing.set(true)
+                                            val old=withContext(Dispatchers.Main){task.parts.also{task.parts=emptyList();task.received=0}}
+                                            store.removeBlobs(old)
+                                            copyExtents(task,input,0,total,network=false){recordParts(task,it,false)}
+                                        })
+                                }
                                 else if (initialPlan != null || task.resource.playlist || task.resource.audioUrl.isNotEmpty()) {
                                     val first = initialPlan; initialPlan = null; downloadMedia(task,first)
                                 } else if (task.resource.kind == app.veil.browser.ResourceKind.SUBTITLE) {
@@ -538,7 +551,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
         finally { fetcher.release(task.id, response) }
     }
 
-    private suspend fun copyExtents(task: DownloadTask, input: InputStream, offset: Long, expected: Long,
+    private suspend fun copyExtents(task: DownloadTask, input: InputStream, offset: Long, expected: Long, network:Boolean=true,
         committed: suspend (List<Extent>) -> Unit) {
         var pending: DownloadStore.Pending? = null
         var pos = offset
@@ -555,8 +568,7 @@ class DownloadManager(private val context: Context, val prefs: Prefs, private va
                 val n = input.read(buffer, 0, count)
                 if (n < 0) break
                 if (n == 0) continue
-                bandwidth.acquire(n)
-                task.transfer.add(n)
+                if(network){bandwidth.acquire(n);task.transfer.add(n)}
                 pending.writer.write(buffer, 0, n); copied += n
                 if (pending.writer.length == CryptoFile.EXTENT.toLong()) {
                     val extent = store.commit(pending, pos)

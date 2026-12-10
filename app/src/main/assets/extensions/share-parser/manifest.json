@@ -1,0 +1,9 @@
+{
+  "manifest_version":2,
+  "name":"Veil share parser",
+  "version":"1.2",
+  "browser_specific_settings":{"gecko":{"id":"share-parser@veil.app"}},
+  "permissions":["geckoViewAddons","nativeMessaging","nativeMessagingFromContent","tabs","https://*.douyin.com/*","https://*.iesdouyin.com/*"],
+  "background":{"scripts":["background.js"]},
+  "content_scripts":[{"matches":["https://*.douyin.com/*","https://*.iesdouyin.com/*"],"js":["content.js"],"run_at":"document_end","all_frames":false}]
+}

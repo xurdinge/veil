@@ -151,6 +151,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GeckoHost(app)
                 if (showHome) Box(Modifier.fillMaxSize().recordVeilBackdrop(if (floating) backdrop else null)) { HomePage(app) }
+                tab?.reader?.takeIf { it.transitioning }?.let { ReaderTransition(app,it) }
                 if (app.prefs.edgeGestures && !showHome && !b.fullscreen && !app.inPip && !app.finding && !app.editing) {
                     val edgeThreshold = with(LocalDensity.current) { 56.dp.toPx() }
                     if (tab?.canBack == true) {
@@ -287,7 +288,10 @@ private fun GeckoHost(app: AppState) {
                 b.attach(this)
             }
         },
-        update = { it.setInkDisplay(contrast,binary) },
+        update = {
+            it.setInkDisplay(contrast,binary)
+            it.importantForAccessibility = if (b.current?.reader?.transitioning == true) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        },
         onRelease = { b.detach(it) },
     )
 }

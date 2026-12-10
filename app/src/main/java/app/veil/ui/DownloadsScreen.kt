@@ -56,6 +56,7 @@ fun DownloadsScreen(app: AppState) {
     var selected by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(filter,all.map { it.id }) { selected = selected.intersect(visible.map { it.id }.toSet()) }
     var menu by remember { mutableStateOf<DownloadTask?>(null) }
+    var newDownload by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf<DownloadTask?>(null) }
     var export by remember { mutableStateOf<List<DownloadTask>?>(null) }
     var requestAudio by remember { mutableStateOf(false) }
@@ -87,6 +88,7 @@ fun DownloadsScreen(app: AppState) {
                     scope.launch { deleting.forEach { app.downloads.delete(it) } }
                 })
             } else {
+                IconBtn(Icons.Rounded.Add, tr(R.string.download_new), onClick = { newDownload = true })
                 IconBtn(Icons.Rounded.Settings, tr(R.string.ui_download_settings), onClick = { app.openSettings(SettingsPage.DOWNLOAD) })
                 TextButton(onClick = { selecting = true }) { Text(tr(R.string.ui_select), style = T.bodyStrong) }
             }
@@ -148,6 +150,7 @@ fun DownloadsScreen(app: AppState) {
         }
     }
     }
+    if (newDownload) NewDownloadSheet(app) { newDownload = false }
     menu?.let { task -> VeilSheet({ menu = null }) {
         if (task.state == DownloadState.COMPLETE && !task.media) ListRow(tr(R.string.ui_open),onClick = { menu = null; app.openDownloadedFile?.invoke(task) })
         if (task.state == DownloadState.COMPLETE) ListRow(tr(R.string.ui_export), onClick = { menu = null; export = listOf(task) })
@@ -198,7 +201,7 @@ private fun DownloadThumbnail(app: AppState, task: DownloadTask) {
         image = bitmap?.asImageBitmap()
     }
     Box(Modifier.size(D.tile).styleSurface(C.c.pill,outline = S.current.eink), contentAlignment = Alignment.Center) {
-        if (image != null) Image(image!!, null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) Image(image!!, null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,colorFilter = einkImageFilter())
         else Icon(resourceIcon(task.resource.kind), null, tint = C.c.textDim, modifier = Modifier.size(D.icon))
     }
 }

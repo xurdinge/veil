@@ -173,6 +173,7 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
         currentId = tab.id
         tabs.forEach {
             if (it !== tab) {
+                it.reader.dropTransitionFrame()
                 it.session.setActive(false)
                 Engine.runtime.webExtensionController.setTabActive(it.session, false)
             }
@@ -317,6 +318,7 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
     fun stop(tab: Tab) {
         if (tab !in tabs) return
         tab.navigationGeneration++
+        tab.reader.documentLoaded(false)
         tab.session.stop()
         tab.loading = false
         tab.progress = 0
@@ -331,15 +333,18 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
     }
 
     private fun navigate(tab: Tab,url: String) {
+        tab.reader.leaveForNavigation()
         val generation = ++tab.navigationGeneration
         val load = {
-            Engine.afterSiteClearing({
-                Engine.preparePageTheme(url,prefs.theme) {
-                    if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
-                }
-            },{
-                if (tab in tabs && tab.navigationGeneration == generation) { tab.loading = false; tab.covering = false; host?.toast(tr(R.string.site_data_clear_failed)) }
-            })
+            Engine.networkReady().accept {
+                Engine.afterSiteClearing({
+                    Engine.preparePageTheme(url,prefs.theme) {
+                        if (tab in tabs && tab.navigationGeneration == generation && tab.url == url && tab.session.isOpen) tab.session.loadUri(url)
+                    }
+                },{
+                    if (tab in tabs && tab.navigationGeneration == generation) { tab.loading = false; tab.covering = false; host?.toast(tr(R.string.site_data_clear_failed)) }
+                })
+            }
         }
         // Right after a fresh install uBO may not be installed yet; the page waits for it briefly.
         if (prefs.adblock) Engine.afterUblock(5000) { load() } else load()
@@ -484,6 +489,12 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
 
     private fun wire(tab: Tab) {
         val s = tab.session
+        tab.reader.isForeground = { current === tab && (host as? android.app.Activity)?.hasWindowFocus() == true }
+        tab.reader.captureFrame = { reply ->
+            if (tab.reader.isForeground()) {
+                capture()?.accept({ reply(it) },{ reply(null) }) ?: reply(null)
+            } else reply(null)
+        }
         s.navigationDelegate = Navigation(tab)
         s.progressDelegate = Progress(tab)
         s.contentDelegate = Content(tab)
@@ -545,12 +556,16 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
 
         override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
             // Ad landing pages some sites push the whole tab to (see the helper extension).
-            if (prefs.adblock && AD_REDIRECT.containsMatchIn(request.uri)) return GeckoResult.deny()
+            if (prefs.adblock && AD_REDIRECT.containsMatchIn(request.uri)) { tab.reader.navigationRejected(); return GeckoResult.deny() }
             val scheme = request.uri.substringBefore(':', "").lowercase()
             if (scheme in WEB_SCHEMES) {
                 // A link that opens a new window loads in the new tab; this tab keeps its page and identity.
-                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) applyIdentity(tab, request.uri)
-                return null
+                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) {
+                    tab.reader.navigationRequested(request.uri,request.isRedirect)
+                    applyIdentity(tab, request.uri)
+                }
+                // Links and extension-created tabs use the same installed resolver policy.
+                return Engine.networkReady().then { GeckoResult.allow() }
             }
             // Another app. Never without a tap: click-jacking redirects to app stores are common.
             if (request.hasUserGesture || request.isDirectNavigation) askExternal(tab, request.uri)
@@ -570,8 +585,10 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
             return GeckoResult.fromValue(child.session)
         }
 
-        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String> =
-            GeckoResult.fromValue(ErrorPage.uri(context, error, uri, prefs.httpsStrict))
+        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String> {
+            tab.reader.documentLoaded(false)
+            return GeckoResult.fromValue(ErrorPage.uri(context, error, uri, prefs.httpsStrict))
+        }
     }
 
     private inner class Progress(private val tab: Tab) : GeckoSession.ProgressDelegate {
@@ -593,6 +610,9 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
             tab.loading = false
             tab.progress = 100
             tab.covering = false
+            // A transport retry cancels the old connection before starting the replacement.
+            // Actual failures are handled by onLoadError; an aborted request is not a reader exit.
+            if (success) tab.reader.documentLoaded(true)
             perf("pageStop")
             goAt = 0
         }

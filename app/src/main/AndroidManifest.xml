@@ -28,6 +28,7 @@
     <application
         android:name=".VeilApp"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -37,6 +38,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Veil"
         tools:targetApi="36">
+        <!-- Native HTTP trackers require Android cleartext transport. Web navigation
+             still uses Gecko's independent HTTPS-Only policy. -->
         <service android:name=".download.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <provider android:name=".download.DownloadProvider" android:authorities="${applicationId}.downloads"
             android:exported="false" android:grantUriPermissions="true" />

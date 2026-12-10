@@ -44,6 +44,9 @@ class AppState(context: Context) {
     val tts = app.veil.browser.ReaderTts(context)
     val translations = app.veil.browser.PageTranslations(prefs)
     val downloads = DownloadManager(context, prefs, vault)
+    /** Explicit "open webpage" continuation, memory only and cleared when locking/leaving. */
+    var downloadSourceInput = ""
+    var downloadSourceTabId:Long? = null
     val scope: CoroutineScope = MainScope()
     val updater = app.veil.update.AppUpdater(context,scope,prefs)
     val einkDevice = app.veil.core.EinkDevices.matches(android.os.Build.MANUFACTURER,android.os.Build.BRAND,android.os.Build.MODEL)
@@ -509,6 +512,7 @@ class AppState(context: Context) {
     }
 
     fun lockVault(keepSetup: Boolean = false) {
+        downloadSourceInput="";downloadSourceTabId=null
         privateAccessEpoch++; app.veil.vault.VaultBiometric.cancel()
         if (qr?.vault == true) nav.close(Screen.Qr)
         if (share?.vault == true) nav.close(Screen.Share)

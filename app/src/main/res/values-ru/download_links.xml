@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_new">"Новая загрузка"</string>
+    <string name="download_link">"Ссылка"</string>
+    <string name="download_link_hint">"Вставьте ссылку или текст публикации"</string>
+    <string name="download_filename">"Имя файла"</string>
+    <string name="download_filename_hint">"Автоматически"</string>
+    <string name="download_parse">"Разобрать"</string>
+    <string name="download_link_invalid">"Введите действительную ссылку для загрузки или публикации."</string>
+    <string name="download_parse_unsupported">"Эта ссылка не поддерживается."</string>
+    <string name="download_parse_login">"Сайт требует входа или проверки. Откройте веб-страницу."</string>
+    <string name="download_parse_empty">"Исходные медиафайлы для загрузки не найдены."</string>
+    <string name="download_parse_failed">"Не удалось разобрать ссылку. Повторите попытку."</string>
+    <string name="download_open_page">"Открыть веб-страницу"</string>
+    <string name="download_preview">"Просмотр"</string>
+    <string name="download_bt_missing">"Загрузка BT недоступна."</string>
+    <string name="download_bt_metadata">"Получение данных торрента"</string>
+    <string name="download_bt_files">"Файлы торрента"</string>
+    <string name="download_bt_select">"Выбрать файлы"</string>
+    <string name="download_bt_connecting">"Подключение к пирам"</string>
+    <string name="download_bt_no_files">"В торренте нет файлов для загрузки."</string>
+    <string name="download_torrent_file">"Открыть торрент-файл"</string>
+</resources>

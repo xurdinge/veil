@@ -153,7 +153,7 @@ private fun ImagePreview(app: AppState, task: DownloadTask? = null, session: Res
         catch (_: Exception) { failed = true }
     }
     Box(Modifier.fillMaxSize().transformable(transform), contentAlignment = Alignment.Center) {
-        bitmap?.let { Image(it.asImageBitmap(), task?.name ?: session!!.resource.name, contentScale = ContentScale.Fit,
+        bitmap?.let { Image(it.asImageBitmap(), task?.name ?: session!!.resource.name, contentScale = ContentScale.Fit,colorFilter = einkImageFilter(),
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }) }
         if (failed) Text(tr(R.string.ui_preview_unavailable), style = T.body, color = Color.White)
         else if (bitmap == null) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(D.icon))
@@ -227,7 +227,7 @@ private fun PdfPreview(identity: String, load: suspend () -> MemoryPdf) {
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { failed = true }
                 }
-                bitmap?.let { image -> Image(image.asImageBitmap(), tr(R.string.ui_page ,(index + 1).toString()), modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
+                bitmap?.let { image -> Image(image.asImageBitmap(), tr(R.string.ui_page ,(index + 1).toString()), modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth,colorFilter = einkImageFilter()) }
             }
         } else if (failed) Text(tr(R.string.ui_preview_unavailable), style = T.body, color = Color.White)
         else CircularProgressIndicator(color = Color.White, modifier = Modifier.size(D.icon))

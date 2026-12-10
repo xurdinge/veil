@@ -2,6 +2,7 @@
 
 // Veil asks for cookie work over this port. Exports are encrypted before leaving the app.
 const port = browser.runtime.connectNative("veil");
+const networkSchedulingReady=browser.veilNetworkScheduling.install().catch(()=>false);
 browser.veilSiteData.onSaveRequested?.addListener(site => port.postMessage({event:'saveCookie',site}));
 
 const DEFAULT_STORE = "firefox-default";
@@ -213,6 +214,7 @@ browser.cookies.onChanged.addListener(({ removed, cookie }) => {
 let queue = Promise.resolve();
 port.onMessage.addListener((msg) => {
   queue = queue.then(async () => {
+    await networkSchedulingReady;
     if (msg.keep) keepMap = msg.keep;
     if (msg.keepSites) keepSites = msg.keepSites;
     consentMode = !!msg.consentMode;

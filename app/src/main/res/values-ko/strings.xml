@@ -363,7 +363,7 @@
     <string name="ui_open_downloads">"다운로드 열기"</string>
     <string name="ui_version">"버전"</string>
     <string name="ui_open_source_components">"오픈 소스 구성요소"</string>
-    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList, AdGuard 등 필터 — 각 라이선스\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0"</string>
+    <string name="ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi">"GeckoView — MPL 2.0\nuBlock Origin — GPL v3\nEasyList, AdGuard 등 필터 — 각 라이선스\nBouncyCastle — MIT\nzxing-cpp — Apache 2.0\nZXing core — Apache 2.0\nAndroidX / Compose — Apache 2.0\nMozilla Readability — Apache 2.0\nBt / Guice / Guava — Apache 2.0\nmldht — MPL 2.0\nEdDSA-Java — CC0\nSLF4J — MIT"</string>
     <string name="ui_3_s">"3초"</string>
     <string name="ui_5_s">"5초"</string>
     <string name="ui_edit">"수정"</string>
@@ -486,7 +486,7 @@
     <string name="privacy_local_title">"기기 내 데이터"</string>
     <string name="privacy_local_body">"Veil은 방문 기록을 저장하거나 이전 탭을 복원하지 않습니다. 북마크, 설정, 선택한 아이콘 및 사용자가 보관하도록 선택한 Cookie는 기기에 저장됩니다. 비공개 공간의 세션과 다운로드는 일반 공간과 분리됩니다. 설정 검색은 기기 안에서만 처리하며 검색어를 저장하지 않습니다. 시스템 클라우드 백업은 비활성화되어 있습니다."</string>
     <string name="privacy_network_title">"네트워크 통신"</string>
-    <string name="privacy_network_body">"탐색, 검색, 재생 및 다운로드는 선택한 웹사이트와 관련 서비스에 연결합니다. 필터 규칙은 각 제공처에서 업데이트됩니다. Mozilla 인증서 데이터와 활성화한 안전 탐색 목록도 업데이트될 수 있습니다. 암호화 DNS는 선택한 제공업체에 연결하며 실패하면 시스템 DNS로 전환될 수 있습니다. 번역은 Mozilla의 언어 목록과 모델을 받은 뒤 기기에서 처리합니다. 업데이트 확인은 GitHub 또는 선택한 미러에 연결하고, 자동 경로 검사는 후보 APK마다 처음 최대 64 KiB를 읽습니다. Veil은 분석 통계를 보고하는 서버를 두지 않으며 Gecko 원격 측정과 충돌 보고 업로드는 꺼져 있습니다."</string>
+    <string name="privacy_network_body">"탐색, 검색, 재생 및 다운로드는 선택한 웹사이트와 관련 서비스에 연결합니다. 필터 규칙은 각 제공처에서 업데이트됩니다. Mozilla 인증서 데이터와 활성화한 안전 탐색 목록도 업데이트될 수 있습니다. 암호화 DNS는 선택한 제공업체에 연결하며 실패하면 시스템 DNS로 전환될 수 있습니다. 번역은 Mozilla의 언어 목록과 모델을 받은 뒤 기기에서 처리합니다. 업데이트 확인은 GitHub 또는 선택한 미러에 연결하고, 자동 경로 검사는 후보 APK마다 처음 최대 64 KiB를 읽습니다. Veil은 분석 통계를 보고하는 서버를 두지 않으며 Gecko 원격 측정과 충돌 보고 업로드는 꺼져 있습니다. 공유 링크 분석은 해당 플랫폼에 직접 연결합니다. 토렌트 처리를 요청할 때만 트래커, DHT 부트스트랩 노드 및 피어에 연결하며 상대방에게 네트워크 주소가 표시됩니다. 데이터는 기기에서 암호화되고 DHT 식별자와 라우팅 테이블은 저장되지 않습니다."</string>
     <string name="privacy_permissions_title">"권한의 용도"</string>
     <string name="privacy_permissions_body">"카메라 권한은 카메라로 처음 스캔할 때 요청합니다. 사진 또는 문서 선택기는 선택한 파일에만 접근하며 전체 저장소 권한을 요청하지 않습니다. 알림은 다운로드 및 백그라운드 재생 상태를 표시합니다. 업데이트 설치에는 시스템 승인이 필요합니다. 생체 인증은 Android가 수행하며 Veil은 인증 결과만 받습니다. 리소스 버튼은 앱 안에 표시되므로 다른 앱 위에 표시하는 권한이 필요하지 않습니다."</string>
     <string name="privacy_media_title">"미디어, 암호화 및 내보내기"</string>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_new">"新建下载"</string>
+    <string name="download_link">"链接"</string>
+    <string name="download_link_hint">"粘贴链接或分享文字"</string>
+    <string name="download_filename">"文件名"</string>
+    <string name="download_filename_hint">"自动获取"</string>
+    <string name="download_parse">"解析"</string>
+    <string name="download_link_invalid">"请输入有效的下载链接或分享链接。"</string>
+    <string name="download_parse_unsupported">"暂不支持此链接。"</string>
+    <string name="download_parse_login">"网站要求登录或验证，请打开网页继续。"</string>
+    <string name="download_parse_empty">"未找到可下载的原始资源。"</string>
+    <string name="download_parse_failed">"解析失败，请重试。"</string>
+    <string name="download_open_page">"打开网页"</string>
+    <string name="download_preview">"预览"</string>
+    <string name="download_bt_missing">"BT 下载暂不可用。"</string>
+    <string name="download_bt_metadata">"正在获取种子信息"</string>
+    <string name="download_bt_files">"种子文件"</string>
+    <string name="download_bt_select">"选择文件"</string>
+    <string name="download_bt_connecting">"正在连接节点"</string>
+    <string name="download_bt_no_files">"种子中没有可下载的文件。"</string>
+    <string name="download_torrent_file">"打开种子文件"</string>
+</resources>

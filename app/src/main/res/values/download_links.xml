@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_new">"New download"</string>
+    <string name="download_link">"Link"</string>
+    <string name="download_link_hint">"Paste a link or share text"</string>
+    <string name="download_filename">"Filename"</string>
+    <string name="download_filename_hint">"Automatic"</string>
+    <string name="download_parse">"Parse"</string>
+    <string name="download_link_invalid">"Enter a valid download or share link."</string>
+    <string name="download_parse_unsupported">"This link is not supported."</string>
+    <string name="download_parse_login">"The site requires login or verification. Open the page to continue."</string>
+    <string name="download_parse_empty">"No downloadable original media was found."</string>
+    <string name="download_parse_failed">"Could not parse the link. Try again."</string>
+    <string name="download_open_page">"Open webpage"</string>
+    <string name="download_preview">"Preview"</string>
+    <string name="download_bt_missing">"BT download is unavailable."</string>
+    <string name="download_bt_metadata">"Getting torrent information"</string>
+    <string name="download_bt_files">"Torrent files"</string>
+    <string name="download_bt_select">"Select files"</string>
+    <string name="download_bt_connecting">"Connecting to peers"</string>
+    <string name="download_bt_no_files">"No downloadable files in this torrent."</string>
+    <string name="download_torrent_file">"Open torrent file"</string>
+</resources>
