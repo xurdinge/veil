@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_contact">Contact us</string>
+    <string name="about_github">Visit GitHub</string>
+    <string name="download_select_all">Select all</string>
+    <string name="download_deselect_all">Deselect all</string>
+    <string name="system_autofill">Save and fill passwords with Android</string>
+    <string name="system_autofill_privacy">When enabled, Android shares website form fields with your selected autofill service. That service manages saved passwords. Autofill is disabled in Private Space and Extreme Privacy mode.</string>
+</resources>

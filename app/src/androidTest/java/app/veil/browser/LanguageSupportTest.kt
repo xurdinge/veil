@@ -160,6 +160,30 @@ class LanguageSupportTest {
         node(tr(R.string.ui_follow_system))
     }
 
+    @Test fun aboutAndSystemAutofillFollowTheCurrentLanguage() = runBlocking<Unit> {
+        val tab = withContext(Dispatchers.Main) { app.browser.newTab("about:blank") }
+        for ((index,language) in listOf("zh-Hans","zh-Hant","en","ja","ru","ko").withIndex()) {
+            withContext(Dispatchers.Main) {
+                AppLanguage.select(activity,language)
+                app.prefs.theme = if (index % 2 == 0) 1 else 2
+                app.applyAppearance()
+                app.nav.clear()
+                app.openSettings(SettingsPage.ABOUT)
+            }
+            node(tr(R.string.about_contact))
+            node(tr(R.string.about_github))
+            capture("$language-about")
+            withContext(Dispatchers.Main) {
+                app.nav.clear()
+                app.openSettings(SettingsPage.DATA)
+            }
+            node(tr(R.string.system_autofill))
+            capture("$language-autofill")
+            assertTrue(withContext(Dispatchers.Main) { tab.session.isOpen })
+            assertEquals(language,instrument.targetContext.getSharedPreferences("veil",0).getString("app_language",null))
+        }
+    }
+
     @Test fun longLabelsFitSettingsMenusAndSniffControls() = runBlocking<Unit> {
         val language = InstrumentationRegistry.getArguments().getString("test_language") ?: "ru"
         withContext(Dispatchers.Main) {

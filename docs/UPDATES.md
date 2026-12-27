@@ -15,13 +15,22 @@
 扫码、播放器、私密空间和其他操作面板打开时暂缓显示更新弹窗。
 
 - 自动模式并发读取各来源的安装包开头，按实际传输速度选择；下载失败或哈希不符时从其他来源重新开始，避免混用部分文件。
-- 内置 GitHub 直连、`gh-proxy.com`、`ghfast.top`。不可用的来源会显示状态；可主动重新测速。镜像可用性和速度随网络变化，测速结果只保存在内存。
+- 应用内提供 GitHub 直连、下方列出的 5 个社区镜像和 `ghfast.top`。各来源的速度和可用性随网络变化，可在「下载镜像」中重新测速。测速结果只保存在内存。
 - 手动选择直连或某个镜像后，下载只使用该路线。
 - 自定义项填写 HTTPS 前缀，例如 `https://mirror.example/`。应用会在前缀后拼接原始 GitHub 下载地址；留空并完成可移除自定义项。
 - 版本信息优先通过 GitHub API 获取；API 不可达时，按照所选模式从发布附件 `update.json` 获取。不会把网页或私密空间的会话信息发送给镜像。
 
 测速会验证响应范围与 ZIP 文件头，拒绝把错误页面当作可用来源。完整下载还会校验长度和 SHA-256，安装前再次检查包名、版本、最低系统版本和与当前应用相同的签名。镜像不能绕过这些检查。
 
-用于仓库文件的 CDN 并不一定支持 Releases 安装包，因此没有把截图中的所有地址直接加入列表。内置来源经过实际附件请求验证，用户配置的前缀采用相同的 HTTPS 和重定向检查。
-
 开启自动检查后，前台检查版本也会发起更新请求；关闭后仅保留主动检查、测速和下载。自动检查只获取版本清单，不自动测速或下载安装包。
+
+## 首次安装
+
+以下链接指向最新正式版的 ARM64 安装包。使用社区镜像下载时，建议先与 [GitHub Releases](https://github.com/xurdinge/veil/releases/latest) 上的 `SHA256SUMS` 核对文件哈希。
+
+- [GitHub 直连](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)
+- [gh-proxy.com](https://gh-proxy.com/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)
+- [gh-proxy.org](https://gh-proxy.org/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)
+- [gh.noki.icu](https://gh.noki.icu/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)
+- [ghproxy.net](https://ghproxy.net/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)
+- [gh.dpik.top](https://gh.dpik.top/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)

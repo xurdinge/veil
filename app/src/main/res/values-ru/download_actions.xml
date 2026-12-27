@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_contact">Связаться с нами</string>
+    <string name="about_github">Открыть GitHub</string>
+    <string name="download_select_all">Выбрать всё</string>
+    <string name="download_deselect_all">Снять выделение</string>
+    <string name="system_autofill">Сохранение и автозаполнение паролей Android</string>
+    <string name="system_autofill_privacy">Если включено, Android передаёт поля веб-форм выбранной службе автозаполнения. Паролями управляет эта служба. В приватном пространстве и режиме максимальной конфиденциальности автозаполнение отключено.</string>
+</resources>

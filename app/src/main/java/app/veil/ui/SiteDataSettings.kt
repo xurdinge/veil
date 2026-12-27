@@ -72,7 +72,8 @@ import kotlinx.coroutines.launch
     LazyColumn(Modifier.weight(1f),contentPadding = PaddingValues(bottom = D.s2)) {
         item {
             Group {
-                SwitchRow(tr(R.string.site_data_clear_on_leave),app.prefs.clearUnretainedOnLeave,enabled = !app.prefs.extremePrivacy) { app.prefs.clearUnretainedOnLeave = it }
+                SwitchRow(tr(R.string.site_data_clear_on_leave),app.prefs.clearUnretainedOnLeave,
+                    enabled = !app.prefs.extremePrivacy && app.prefs.cookieMode != CookieMode.ALL) { app.prefs.clearUnretainedOnLeave = it }
                 Box(Modifier.padding(D.s4)) { FieldBox {
                     PrivateField(query,{ query = it },Modifier.fillMaxWidth().heightIn(min = D.touch),hint = tr(R.string.site_data_search))
                 } }

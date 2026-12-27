@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_translation_swap">"言語を入れ替え"</string>
+    <string name="scan_translation_preparing">"翻訳を準備中"</string>
+    <string name="scan_translation_pack_required">"ローカル翻訳パックが必要です"</string>
+    <string name="scan_translation_unavailable">"この言語の組み合わせは利用できません。"</string>
+    <string name="scan_translation_no_text">"文字が見つかりません"</string>
+    <string name="scan_translation_failed">"翻訳できませんでした。再試行してください。"</string>
+    <string name="scan_translation_from">"翻訳元の言語：%1$s"</string>
+    <string name="scan_translation_to">"翻訳先の言語：%1$s"</string>
+    <string name="scan_photo_translation">"写真翻訳"</string>
+    <string name="scan_translation_capture">"撮影"</string>
+    <string name="scan_translation_retake">"撮り直す"</string>
+    <string name="scan_translation_processing">"写真を認識・翻訳中"</string>
+    <string name="scan_translation_capture_failed">"撮影できませんでした。再試行してください。"</string>
+    <string name="scan_translation_photo">"翻訳する写真"</string>
+    <string name="scan_translation_original">"原文"</string>
+    <string name="scan_translation_translated">"翻訳"</string>
+    <string name="scan_translate_image">"画像内の文字を翻訳"</string>
+    <string name="scan_translation_bilingual">"対訳"</string>
+    <string name="scan_translation_recognizing">"文字を認識中…"</string>
+    <string name="scan_translation_translating">"翻訳中…"</string>
+    <string name="scan_translation_downloading">"言語パックをダウンロード中…"</string>
+    <string name="scan_translation_hint">"文字に合わせて撮影してください"</string>
+    <string name="scan_translation_rotate">"写真を回転"</string>
+    <string name="scan_translation_no_text_hint">"写真の回転、翻訳元言語の変更、または鮮明な再撮影をお試しください。"</string>
+    <string name="scan_translation_view_original">"認識した原文を見る"</string>
+    <string name="scan_translation_copy_paragraph">"この段落をコピー"</string>
+    <string name="scan_translation_reset_zoom">"拡大をリセット"</string>
+</resources>

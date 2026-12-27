@@ -133,6 +133,10 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     SettingsPage.DATA -> Group {
                         SwitchRow(tr(R.string.privacy_extreme),p.extremePrivacy) { app.setExtremePrivacy(it) }
                         CookieSettings(app)
+                        SwitchRow(tr(R.string.system_autofill),p.systemAutofill,enabled = !p.extremePrivacy) {
+                            p.systemAutofill = it
+                            app.browser.syncAutofill()
+                        }
                         ValueRow(tr(R.string.site_data_title),"") { app.openSettings(SettingsPage.SITE_DATA) }
                         ValueRow(tr(R.string.backup_title),"") { app.openSettings(SettingsPage.BACKUP) }
                         SwitchRow(tr(R.string.ui_clear_search_engine_cookies),p.clearSearchCookies,enabled = !p.extremePrivacy && p.cookieMode != CookieMode.NONE) { p.clearSearchCookies = it; if (it) Engine.clearSearchCookies(p) }
@@ -168,6 +172,8 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                             if (taps >= 7) { taps = 0; app.vaultSetupOpen = true }
                         }
                         ValueRow(tr(R.string.update_check),"") { app.openSettings(SettingsPage.UPDATE); app.updater.check() }
+                        ValueRow(tr(R.string.about_contact),"") { app.openProjectPage(contact = true) }
+                        ValueRow(tr(R.string.about_github),"") { app.openProjectPage(contact = false) }
                         ValueRow(tr(R.string.legal_terms),"") { app.openSettings(SettingsPage.TERMS) }
                         ValueRow(tr(R.string.legal_privacy),"") { app.openSettings(SettingsPage.PRIVACY_POLICY) }
                         ValueRow(tr(R.string.ui_open_source_components),"") { app.browser.requests += UiRequest.Message(app.browser.nextId(),tr(R.string.ui_open_source_components),

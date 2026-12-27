@@ -29,8 +29,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "app.veil.VeilTestRunner"
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.3.0"
+        versionCode = 23
+        versionName = "1.3.1"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"xurdinge/veil\"")
         buildConfigField("String", "GECKO_VERSION", "\"$geckoVersion\"")
         buildConfigField("String", "STORAGE_CONTRACT_SHA256", "\"$storageDigest\"")
@@ -131,6 +131,8 @@ dependencies {
 
     // Offline QR recognition; no model downloads, services or telemetry.
     implementation("io.github.zxing-cpp:android:3.1.1")
+    // Offline OCR. Models are bundled; camera frames never leave the device.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // Encoding only; R8 removes the Java decoders and unused barcode formats.
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.camera:camera-camera2:1.7.0")

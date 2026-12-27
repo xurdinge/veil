@@ -14,6 +14,7 @@ import org.junit.Test
 
 /** Run phases in separate instrumentation processes; regular suites skip these two phase fixtures. */
 class CookieStartupTest {
+    private val retainAll get()=InstrumentationRegistry.getArguments().getString("cookie_startup_all")=="true"
     private val instrument=InstrumentationRegistry.getInstrumentation()
     private val snapshot get()=instrument.targetContext.getSharedPreferences("cookie-startup-fixture",Context.MODE_PRIVATE)
     private fun phase(name:String){
@@ -44,7 +45,10 @@ class CookieStartupTest {
             }
             val sites=withContext(Dispatchers.Main){Engine.siteData()}
             assertTrue(sites.cookieSites.containsAll(listOf("127.0.0.1","localhost")))
-            withContext(Dispatchers.Main){app.prefs.cookieMode=CookieMode.SELECTED}
+            withContext(Dispatchers.Main){
+                app.prefs.clearUnretainedOnLeave=true
+                app.prefs.cookieMode=if(retainAll)CookieMode.ALL else CookieMode.SELECTED
+            }
             // Wait for the ordinary cookie database's asynchronous writer before process termination.
             delay(3000);prepared=true
         } finally {
@@ -58,10 +62,11 @@ class CookieStartupTest {
         phase("verify")
         val (activity,app)=start()
         try {
-            assertEquals(CookieMode.SELECTED,app.prefs.cookieMode)
+            assertEquals(if(retainAll)CookieMode.ALL else CookieMode.SELECTED,app.prefs.cookieMode)
             val data=withContext(Dispatchers.Main){Engine.awaitSiteClearing();Engine.siteData()}
             assertTrue(data.sites.contains("127.0.0.1"));assertTrue(data.cookieSites.contains("127.0.0.1"))
-            assertFalse(data.sites.contains("localhost"));assertFalse(data.cookieSites.contains("localhost"))
+            assertEquals(retainAll,data.sites.contains("localhost"))
+            assertEquals(retainAll,data.cookieSites.contains("localhost"))
         } finally {
             withContext(Dispatchers.Main){
                 val original=JSONObject(checkNotNull(snapshot.getString("original",null)))

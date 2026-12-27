@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_contact">お問い合わせ</string>
+    <string name="about_github">GitHub を開く</string>
+    <string name="download_select_all">すべて選択</string>
+    <string name="download_deselect_all">選択をすべて解除</string>
+    <string name="system_autofill">Android でパスワードを保存・自動入力</string>
+    <string name="system_autofill_privacy">有効にすると、Android はウェブのフォーム項目を選択した自動入力サービスに提供します。パスワードはそのサービスが管理します。プライベート空間と最高レベルのプライバシーモードでは無効です。</string>
+</resources>

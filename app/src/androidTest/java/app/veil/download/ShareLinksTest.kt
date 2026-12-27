@@ -6,6 +6,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ShareLinksTest {
+    @Test fun escapedShareTextAndPlainTextResolveToTheSameShortLink(){
+        val url="https://v.douyin.com/example/"
+        val share="5.10 复制打开抖音，看看【示例的作品】视频 # 日记... https\\://v.douyin.com/example/ b@a.At 05/12 :9pm Rkc:/"
+        assertEquals(url,DownloadLink.extract(share))
+        assertEquals(url,DownloadLink.extract(share.replace("\\://","://")))
+        assertThrows(LinkFailure::class.java){DownloadLink.extract("https\\://name:pass@example.com/test")}
+    }
     @Test fun shareTextAndPlatformDomainsAreValidated(){
         assertEquals("https://v.douyin.com/example/",DownloadLink.extract("8.43 复制打开 https://v.douyin.com/example/ Q@X.zT"))
         assertEquals(SharePlatform.BILIBILI,DownloadLink.platform("https://bili2233.cn/ep123"))

@@ -21,7 +21,15 @@ data class UpdateMirror internal constructor(val id: String,val prefix: String?)
     companion object {
         const val AUTO = "auto"
         val DIRECT = UpdateMirror("direct",null)
-        val DEFAULTS = listOf(DIRECT,UpdateMirror("gh-proxy","https://gh-proxy.com/"),UpdateMirror("ghfast","https://ghfast.top/"))
+        val DEFAULTS = listOf(
+            DIRECT,
+            UpdateMirror("gh-proxy","https://gh-proxy.com/"),
+            UpdateMirror("ghfast","https://ghfast.top/"),
+            UpdateMirror("gh-proxy-org","https://gh-proxy.org/"),
+            UpdateMirror("gh-noki","https://gh.noki.icu/"),
+            UpdateMirror("ghproxy-net","https://ghproxy.net/"),
+            UpdateMirror("gh-dpik","https://gh.dpik.top/"),
+        )
         private fun https(uri: URI) = uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null &&
             uri.port in listOf(-1,443) && uri.fragment == null
         private fun github(uri: URI) = https(uri) && (uri.host in setOf("github.com","api.github.com") || uri.host.endsWith(".githubusercontent.com"))

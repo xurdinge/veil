@@ -8,7 +8,8 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 
-data class LinkMedia(val resource:Resource,val filename:String,val quality:String="")
+data class LinkMedia(val resource:Resource,val filename:String,val quality:String="",
+    val bitrate:Long=0, val alternatives:List<String> = emptyList())
 data class LinkResult(val page:String,val title:String,val items:List<LinkMedia>)
 
 /** Parses data, never evaluates share-page JavaScript. Bound traversal and every result URL. */
@@ -51,27 +52,52 @@ object ShareMedia {
         URI(address).path.endsWith(".webp",true)->"webp"
         else->"jpg"
     }
+    fun douyinId(page:String):String? = Regex("/(?:video|note)/(\\d+)").find(URI(page).path)?.groupValues?.get(1)
+        ?: Regex("[?&](?:modal_id|aweme_id)=(\\d+)").find(page)?.groupValues?.get(1)
+
     fun douyin(root:JSONObject,page:String,private:Boolean):List<LinkMedia> {
-        val expected=Regex("/(?:video|note)/(\\d+)").find(URI(page).path)?.groupValues?.get(1)
-        val candidates=objects(root).filter{it.has("video")&&(it.has("aweme_id")||it.has("desc"))&&
-            (expected==null||it.optString("aweme_id")==expected)}.toList()
-        return candidates.flatMap { note->
-            val video=note.optJSONObject("video")?:return@flatMap emptyList()
-            val title=note.optString("desc").ifBlank{note.optString("aweme_id","Douyin")}
-            val addresses=buildList<Pair<JSONObject,String>> {
-                array(video.optJSONArray("bit_rate")).sortedByDescending{it.optLong("bit_rate")}.forEach{rate->
-                    rate.optJSONObject("play_addr")?.let{add(it to rate.optString("gear_name"))}
-                }
-                // play_addr is the platform's playback source. Never select download_addr / playwm.
-                video.optJSONObject("play_addr")?.let{add(it to "")}
+        val expected=douyinId(page)
+        val candidates=objects(root).filter{it.has("video")&&(it.has("aweme_id")||it.has("awemeId")||it.has("desc"))&&
+            (expected==null||it.optString("aweme_id",it.optString("awemeId"))==expected)}
+        val variants=mutableListOf<LinkMedia>()
+        for(note in candidates.take(4)){
+            val video=note.optJSONObject("video")?:continue
+            val title=note.optString("desc").ifBlank{note.optString("aweme_id",expected?:"Douyin")}
+            fun collect(source:Any?,rate:JSONObject?=null){
+                val addr=source as? JSONObject
+                val key=addr?.optString("url_key",addr.optString("urlKey")).orEmpty()
+                val gear=rate?.optString("gear_name",rate.optString("gearName")).orEmpty()
+                if(key.contains("bytevc2",true)||gear.contains("bytevc2",true)||rate?.optInt("is_bytevc2")==1)return
+                val list=addr?.optJSONArray("url_list")?:addr?.optJSONArray("urlList")?:source as? JSONArray
+                val urls=(if(list==null)listOfNotNull(url(source)) else
+                    (0 until minOf(12,list.length())).mapNotNull{url(list.opt(it))})
+                    .mapNotNull(::douyinPlayback).distinct()
+                val first=urls.firstOrNull()?:return
+                val bitrate=rate?.optLong("bit_rate",rate.optLong("bitRate"))?:0
+                // The declared resolution only prioritizes probes. Never display an unverified gear.
+                val resolution=minOf(addr?.optInt("width")?:0,addr?.optInt("height")?:0).takeIf{it>0}
+                    ?:Regex("""(\d{3,4})p""").find("$key $gear")?.groupValues?.get(1)?.toIntOrNull()
+                val media=item(first,page,title,private,quality=resolution?.toString().orEmpty())?:return
+                variants+=media.copy(bitrate=bitrate,alternatives=urls.drop(1))
             }
-            addresses.mapNotNull{(source,label)->url(source)?.let(::douyinPlayback)
-                ?.let{item(it,page,title,private,quality=label)}}
-        }.distinctBy{it.resource.url}.take(30)
+            // Only playback addresses. download_addr may contain the platform watermark.
+            for(field in listOf("play_addr_h264","play_addr_bytevc1","play_addr_265","play_addr_h265",
+                "playAddrH264","playAddrBytevc1","playAddr265","play_addr","playAddr")) collect(video.opt(field))
+            val rates=video.optJSONArray("bit_rate")?:video.optJSONArray("bitRate")
+            for(i in 0 until minOf(64,rates?.length()?:0)){
+                val rate=rates?.optJSONObject(i)?:continue
+                collect(rate.opt("play_addr")?:rate.opt("playAddr"),rate)
+            }
+            if(expected==null&&variants.isNotEmpty())break
+        }
+        return variants.sortedWith(compareByDescending<LinkMedia>{it.quality.toIntOrNull()?:0}.thenByDescending{it.bitrate})
+            .groupBy{it.resource.url}.values.take(24).map { group->
+                group.first().copy(alternatives=group.flatMap{it.alternatives}.distinct().take(4),bitrate=group.maxOf{it.bitrate})
+            }
     }
     private fun douyinPlayback(address:String):String? {
         val uri=URI(address)
-        if(!uri.path.contains("playwm"))return address
+        if(!uri.path.contains("playwm",true))return address
         // The official share API exposes the playback ID through this endpoint.
         // Only its verified original-video endpoint is eligible for conversion.
         if(uri.host!="aweme.snssdk.com"||uri.path!="/aweme/v1/playwm/")return null

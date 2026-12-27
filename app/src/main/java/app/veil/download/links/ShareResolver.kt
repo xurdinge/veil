@@ -7,6 +7,7 @@ import app.veil.download.DownloadFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -44,17 +45,13 @@ class ShareResolver(private val fetcher:Fetcher) {
         val input=DownloadLink.extract(text)
         val platform=DownloadLink.platform(input)?:throw LinkFailure(LinkError.UNSUPPORTED)
         if(platform==SharePlatform.DOUYIN&&session!=null&&sessionPage!=null){
-            val media=SharePage.douyin(sessionPage,private,session)
-            verifyOriginals(owner,platform,media)
-            return@withContext LinkResult(sessionPage,media.first().resource.title,media)
+            return@withContext douyinResult(owner,sessionPage,SharePage.douyin(sessionPage,private,session))
         }
         try {
             val headers=mapOf("User-Agent" to if(platform in listOf(SharePlatform.DOUYIN,SharePlatform.XIAOHONGSHU))MOBILE_UA else DESKTOP_UA)
             val document=try{page(owner,input,headers)}catch(e:DownloadFailure){
                 if(platform!=SharePlatform.DOUYIN)throw e
-                val media=SharePage.douyin(input,private)
-                verifyOriginals(owner,platform,media)
-                return@withContext LinkResult(input,media.first().resource.title,media)
+                return@withContext douyinResult(owner,input,SharePage.douyin(input,private))
             }
             if(DownloadLink.platform(document.first)!=platform)throw LinkFailure(LinkError.UNSUPPORTED)
             val canonical=document.first
@@ -63,15 +60,11 @@ class ShareResolver(private val fetcher:Fetcher) {
                 SharePlatform.DOUYIN->{
                     var media=roots.flatMap{ShareMedia.douyin(it,canonical,private)}
                     if(media.isEmpty()){
-                        val id=Regex("/(?:video|note)/(\\d+)").find(URI(canonical).path)?.groupValues?.get(1)
-                            ?:Regex("(?:modal_id|aweme_id)=(\\d+)").find(canonical)?.groupValues?.get(1)
+                        val id=ShareMedia.douyinId(canonical)
                         if(id!=null){
                             val mobile=page(owner,"https://www.iesdouyin.com/share/video/$id/",mapOf("User-Agent" to MOBILE_UA))
                             media=ShareMedia.documents(mobile.second).flatMap{ShareMedia.douyin(it,canonical,private)}
-                            if(media.isEmpty())runCatching {
-                                val json=JSONObject(fetcher.text(owner,"https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id=$id",headers))
-                                ShareMedia.douyin(json,canonical,private)
-                            }.onSuccess{media=it}.onFailure{if(it is CancellationException)throw it}
+                            if(media.isEmpty())media=webRenditions(owner,canonical,private)
                         }
                     }
                     if(media.isEmpty())media=SharePage.douyin(canonical,private)
@@ -91,25 +84,37 @@ class ShareResolver(private val fetcher:Fetcher) {
                 val gated=Regex("captcha|verify-center|verify_wrap|passport-login",RegexOption.IGNORE_CASE).containsMatchIn(document.second)
                 throw LinkFailure(if(gated)LinkError.LOGIN else LinkError.NO_MEDIA)
             }
-            verifyOriginals(owner,platform,items)
+            if(platform==SharePlatform.DOUYIN)return@withContext douyinResult(owner,canonical,items)
+            if(platform==SharePlatform.XIAOHONGSHU)verifyOriginals(owner,items)
             LinkResult(canonical,items.first().resource.title,items)
         } catch(e:CancellationException){throw e}
         catch(e:LinkFailure){throw e}
         catch(e:DownloadFailure){throw LinkFailure(if(e.status==401||e.status==403)LinkError.LOGIN else LinkError.NETWORK)}
         catch(_:Exception){throw LinkFailure(LinkError.NETWORK)}
     }
-    private suspend fun verifyOriginals(owner:String,platform:SharePlatform,items:List<LinkMedia>){
-        if(platform !in listOf(SharePlatform.XIAOHONGSHU,SharePlatform.DOUYIN))return
+    private suspend fun webRenditions(owner:String,page:String,private:Boolean):List<LinkMedia> {
+        val id=ShareMedia.douyinId(page)?:return emptyList()
+        val headers=mapOf("User-Agent" to DESKTOP_UA,"Referer" to "https://www.douyin.com/video/$id")
+        return try {
+            withTimeoutOrNull(3000) {
+                val json=JSONObject(fetcher.text(owner,"https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id=$id",headers))
+                ShareMedia.douyin(json,page,private)
+            }.orEmpty()
+        } catch(e:CancellationException){throw e} catch(_:Exception){emptyList()}
+    }
+    private suspend fun douyinResult(owner:String,page:String,items:List<LinkMedia>):LinkResult {
+        val source=items.firstOrNull()?.resource?:throw LinkFailure(LinkError.NO_MEDIA)
+        // Mobile shares often expose only a single rendition. Also check the public desktop metadata.
+        val extra=if(items.size==1)webRenditions(owner,source.page,source.vault) else emptyList()
+        val media=DouyinQuality(fetcher).bestAvailable(owner,items+extra)
+        return LinkResult(page,media.first().resource.title,media)
+    }
+    private suspend fun verifyOriginals(owner:String,items:List<LinkMedia>){
         for(item in items){
             val probe=fetcher.get(owner,item.resource.url,item.resource.headers,0,4095)
             try{
                 val type=probe.header("Content-Type").orEmpty()
                 if(item.resource.kind==ResourceKind.IMAGE){if(!type.startsWith("image/"))throw LinkFailure(LinkError.NO_MEDIA)}
-                else if(platform==SharePlatform.DOUYIN){
-                    val bytes=ByteArray(12);var length=0
-                    while(length<bytes.size){val n=probe.body.read(bytes,length,bytes.size-length);if(n<0)break;length+=n}
-                    if(length<8||bytes.copyOfRange(4,8).toString(Charsets.US_ASCII)!="ftyp")throw LinkFailure(LinkError.NO_MEDIA)
-                }
             }finally{fetcher.release(owner,probe)}
         }
     }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_contact">문의하기</string>
+    <string name="about_github">GitHub 열기</string>
+    <string name="download_select_all">전체 선택</string>
+    <string name="download_deselect_all">전체 선택 해제</string>
+    <string name="system_autofill">Android로 계정과 비밀번호 저장 및 자동 완성</string>
+    <string name="system_autofill_privacy">활성화하면 Android가 선택한 자동 완성 서비스에 웹 양식 입력란을 제공합니다. 비밀번호는 이 서비스가 관리합니다. 비공개 공간과 최고 수준의 개인정보 보호 모드에서는 자동 완성이 꺼집니다.</string>
+</resources>

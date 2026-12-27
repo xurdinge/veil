@@ -15,3 +15,7 @@
 -keep class org.yaml.snakeyaml.** { *; }
 -keep class lbms.plugins.mldht.** { *; }
 -keep class the8472.** { *; }
+
+# Tesseract calls Java progress and bitmap helpers through JNI by their original names.
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }

@@ -39,7 +39,7 @@ class UpdateMirrorUiTest {
         scope = CoroutineScope(SupervisorJob()+Dispatchers.Main)
         model = AppUpdater(instrument.targetContext,scope,GitHubUpdateSource(prefs,network))
         model.mirrors!!.lastRelease = UpdateRelease(99,"1.0.99","https://github.com/xurdinge/veil/releases/download/v1.0.99/veil.apk","a".repeat(64),10485760,26)
-        withContext(Dispatchers.Main) { prefs.updateMirrorCustom = ""; model.mirrors!!.select("gh-proxy") }
+        withContext(Dispatchers.Main) { prefs.updateMirrorCustom = ""; model.mirrors!!.select(UpdateMirror.DEFAULTS.last().id) }
         delay(500)
         if (InstrumentationRegistry.getArguments().getString("test_rotation") == "1") withContext(Dispatchers.Main) {
             activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -77,18 +77,22 @@ class UpdateMirrorUiTest {
         return visit(instrument.uiAutomation.rootInActiveWindow)
     }
     @Test fun sixLanguagesKeepSelectionAndShowMeasuredRatesInAllStyles() = runBlocking<Unit> {
+        val dark = InstrumentationRegistry.getArguments().getString("test_dark") == "true"
         for (language in listOf("en","zh-Hans","zh-Hant","ja","ru","ko")) for (kind in 0..2) {
             withContext(Dispatchers.Main) {
                 AppLanguage.select(activity,language)
-                activity.setContent { VeilTheme(false,if (kind == 1) 1 else 0,kind == 2) {
+                activity.setContent { VeilTheme(dark,if (kind == 1) 1 else 0,kind == 2) {
                     NativeStylePage { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) { UpdateMirrorSettings(model) } }
                 } }
             }
             delay(400)
             tap(tr(R.string.update_mirror_test))
-            withTimeout(5000) { while (model.testingMirrors || model.mirrors!!.measurements.size != 3) delay(20) }
-            assertEquals("gh-proxy",model.mirrors!!.selectedId)
-            assertEquals("gh-proxy",Prefs(instrument.targetContext).updateMirror)
+            val mirrors = model.mirrors!!
+            withTimeout(5000) { while (model.testingMirrors || mirrors.testing || mirrors.measurements.isEmpty()) delay(20) }
+            assertEquals(mirrors.entries.map { it.id }.toSet(),mirrors.measurements.keys)
+            assertTrue(mirrors.measurements.values.all { it?.bytesPerSecond == 2_000_000L })
+            assertEquals(UpdateMirror.DEFAULTS.last().id,mirrors.selectedId)
+            assertEquals(mirrors.selectedId,Prefs(instrument.targetContext).updateMirror)
             withTimeout(5000) { while (find(tr(R.string.update_mirror_auto)) == null) { scroll(false); delay(100) } }
             assertNotNull(find(tr(R.string.update_mirror_auto)))
             if (InstrumentationRegistry.getArguments().getString("capture_updates") == "true") {

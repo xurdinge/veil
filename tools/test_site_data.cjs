@@ -10,15 +10,20 @@ const vault=p('remove.example',{geckoViewSessionContextId:'vault'});
 const extension=p('extension',{},'moz-extension');
 const file=p('',{},'file');
 let principals=[keep,remove,partitionKeep,partitionRemove,priv,vault,extension,file], cleared=[];
-let attrs = {}, removedCookies = [];
+let attrs = {}, removedCookies = [], onClose;
+const observers = new Map();
 const scope={
   ChromeUtils:{
-    importESModule: name => name.includes('ExtensionCommon') ? {ExtensionCommon:{ExtensionAPI:class{}}}
+    importESModule: name => name.includes('ExtensionCommon') ? {ExtensionCommon:{ExtensionAPI:class{},EventManager:class{api(){return {};}}}}
       : {PrincipalsCollector:class { async getAllPrincipals(){return principals;} }},
     originAttributesToSuffix:a=>{attrs=a;return '';},
   },
   Services:{
     eTLD:{getSchemelessSiteFromHost:host=>host},
+    obs:{
+      addObserver(fn,topic){observers.set(topic,fn);},
+      removeObserver(fn,topic){assert.equal(observers.get(topic),fn);observers.delete(topic);},
+    },
     cookies:{cookies:[]},
     scriptSecurityManager:{createContentPrincipalFromOrigin:origin=>p(new URL(origin).hostname,attrs)},
     clearData:{deleteDataFromPrincipal:(principal,user,flags,done)=>{assert.equal(user,false);cleared.push(principal);done(0);}},
@@ -26,8 +31,9 @@ const scope={
   Ci:{nsIClearDataService:{CLEAR_DOM_QUOTA:1,CLEAR_DOM_PUSH_NOTIFICATIONS:2,CLEAR_REPORTS:4}},
 };
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/extensions/veil/site-data/api.js','utf8'),scope);
-const api=new scope.veilSiteData().getAPI().veilSiteData;
+const api=new scope.veilSiteData().getAPI({callOnClose(handler){onClose=handler;}}).veilSiteData;
 (async()=>{
+  assert.ok(observers.has('private-cookie-changed'));
   assert.deepEqual(Array.from((await api.list()).sites),['keep.example','remove.example']);
   await api.clearExcept(['keep.example'],[]);
   assert.deepEqual(cleared,[remove,partitionRemove,file]);
@@ -52,5 +58,7 @@ const api=new scope.veilSiteData().getAPI().veilSiteData;
   assert.deepEqual(cleared,[remove,partitionRemove]);
   assert.equal((await api.prepareClear('lonely.example')).native,true);
   await assert.rejects(api.clearExcept(['https://keep.example'],[]));
+  onClose.close();
+  assert.equal(observers.size,0);
   console.log('Principal storage, partition ownership, private isolation and extension preservation checks passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

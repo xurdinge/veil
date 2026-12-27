@@ -1,2 +1,5 @@
 # Preserve vendored license and source bytes so sources.json hashes survive checkout.
 app/src/main/assets/licenses/bt/license-* -text -whitespace
+app/src/main/assets/licenses/ocr/*-*.txt -text -whitespace
+app/src/main/assets/ocr/LICENSE -text -whitespace
+app/src/main/assets/ocr/*.traineddata binary

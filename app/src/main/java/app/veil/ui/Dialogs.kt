@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.QrCode
+import androidx.compose.material.icons.rounded.Translate
 import app.veil.ui.theme.VeilAlertDialog as AlertDialog
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -249,6 +250,9 @@ private fun ContextSheet(app: AppState, r: UiRequest.Context, finish: () -> Unit
         r.image?.let { img ->
             ListRow(tr(R.string.ui_scan_qr_code_in_image), leading = { Icon(VeilIcons.Scan, null, tint = c.text) }, onClick = {
                 finish(); app.startScan(r.tab, img)
+            })
+            ListRow(tr(R.string.scan_translate_image), leading = { Icon(Icons.Rounded.Translate, null, tint = c.text) }, onClick = {
+                finish(); app.startScan(r.tab, img, translate = true)
             })
             ListRow(tr(R.string.ui_open_image), leading = { Icon(Icons.Rounded.Image, null, tint = c.text) }, onClick = {
                 finish(); b.newTab(img, vault = r.tab.vault, parent = r.tab)

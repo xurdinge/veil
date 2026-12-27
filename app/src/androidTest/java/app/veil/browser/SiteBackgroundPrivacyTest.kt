@@ -31,7 +31,8 @@ class SiteBackgroundPrivacyTest {
             </script>Background fixture""")
         withContext(Dispatchers.Main) {
             saved = app.prefs.backupSettings(true); app.prefs.cookieMode = CookieMode.ALL
-            app.prefs.autoClear = false; app.prefs.clearUnretainedOnLeave = false; app.prefs.clearSearchCookies = false
+            app.prefs.autoClear = false; app.prefs.backgroundAudio = true
+            app.prefs.clearUnretainedOnLeave = false; app.prefs.clearSearchCookies = false
             app.prefs.noScreenshots = false; app.nav.clear(); app.browser.closeAll()
             LoginSites.write(app.prefs,listOf("127.0.0.1")); Engine.awaitSiteClearing()
         }
@@ -60,7 +61,57 @@ class SiteBackgroundPrivacyTest {
         withContext(Dispatchers.Main) { Engine.awaitSiteClearing() }
         activity = TestLanguage.startActivity(instrument,Intent(instrument.targetContext,MainActivity::class.java)) as MainActivity
     }
+    @Test fun keepAllOverridesLeaveCleanupAndSurvivesReopeningTheSite() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) {
+            app.prefs.cookieMode = CookieMode.SELECTED
+            app.prefs.clearUnretainedOnLeave = true
+            app.prefs.cookieMode = CookieMode.ALL
+            assertFalse(Prefs(activity).clearUnretainedOnLeave)
+        }
+        val tab = seed("localhost","retained")
+        leaveAndReturn()
+        val reopened = withContext(Dispatchers.Main) {
+            app.browser.close(tab)
+            app.browser.newTab()
+        }
+        val after = report(reopened,"localhost")
+        assertEquals("retained",after.getString("local"))
+        assertTrue(after.getString("cookie").contains("veil_background=retained"))
+        withContext(Dispatchers.Main) {
+            app.prefs.cookieMode = CookieMode.SELECTED
+            assertTrue(Prefs(activity).clearUnretainedOnLeave)
+        }
+    }
+    @Test fun androidAutofillRequiresOptInAndIsDetachedOnPrivateTabs() = runBlocking<Unit> {
+        val previous = app.prefs.systemAutofill
+        try {
+            val ordinary = seed("localhost","normal")
+            withContext(Dispatchers.Main) {
+                app.prefs.systemAutofill = false
+                app.browser.syncAutofill()
+                assertNull(ordinary.session.autofillDelegate)
+                app.prefs.systemAutofill = true
+                app.browser.syncAutofill()
+                assertNotNull(ordinary.session.autofillDelegate)
+                val privateTab = app.browser.newTab("about:blank",vault = true)
+                assertNull(ordinary.session.autofillDelegate)
+                assertNull(privateTab.session.autofillDelegate)
+                app.browser.select(ordinary)
+                assertNotNull(ordinary.session.autofillDelegate)
+                app.prefs.extremePrivacy = true
+                app.browser.syncAutofill()
+                assertNull(ordinary.session.autofillDelegate)
+            }
+        } finally {
+            withContext(Dispatchers.Main) {
+                app.prefs.extremePrivacy = false
+                app.prefs.systemAutofill = previous
+                app.browser.syncAutofill()
+            }
+        }
+    }
     @Test fun leavingClearsUnretainedDiskDataWithoutClosingTabsOrChangingTheList() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { app.prefs.cookieMode = CookieMode.SELECTED }
         val kept = seed("127.0.0.1","kept"); val cleared = seed("localhost","removed")
         withContext(Dispatchers.Main) { app.prefs.clearUnretainedOnLeave = true }
         leaveAndReturn()
@@ -75,6 +126,7 @@ class SiteBackgroundPrivacyTest {
         }
     }
     @Test fun disabledCleanupAndTemporaryFilePickerLeaveUnretainedDataAlone() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { app.prefs.cookieMode = CookieMode.SELECTED }
         val unlisted = seed("localhost","unchanged")
         leaveAndReturn(); assertEquals("unchanged",report(unlisted,"localhost").getString("local"))
         withContext(Dispatchers.Main) { app.prefs.clearUnretainedOnLeave = true; app.pickingFiles = true }
@@ -83,6 +135,7 @@ class SiteBackgroundPrivacyTest {
         assertEquals("unchanged",report(unlisted,"localhost").getString("local"))
     }
     @Test fun sixLanguageSettingAndOldBackupsKeepPreferencesAndSessions() = runBlocking<Unit> {
+        withContext(Dispatchers.Main) { app.prefs.cookieMode = CookieMode.SELECTED }
         val tab = withContext(Dispatchers.Main) { app.browser.newTab("about:blank") }
         val private = withContext(Dispatchers.Main) { app.browser.newTab("about:blank",vault = true) }
         val language = AppLanguage.tag

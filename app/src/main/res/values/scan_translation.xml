@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_translation_swap">"Swap languages"</string>
+    <string name="scan_translation_preparing">"Preparing translation"</string>
+    <string name="scan_translation_pack_required">"Local translation packs required"</string>
+    <string name="scan_translation_unavailable">"Translation is unavailable for this language pair."</string>
+    <string name="scan_translation_no_text">"No text found"</string>
+    <string name="scan_translation_failed">"Could not translate. Try again."</string>
+    <string name="scan_translation_from">"Source language: %1$s"</string>
+    <string name="scan_translation_to">"Target language: %1$s"</string>
+    <string name="scan_photo_translation">"Photo translation"</string>
+    <string name="scan_translation_capture">"Take photo"</string>
+    <string name="scan_translation_retake">"Retake"</string>
+    <string name="scan_translation_processing">"Translating photo"</string>
+    <string name="scan_translation_capture_failed">"Could not take photo. Try again."</string>
+    <string name="scan_translation_photo">"Photo to translate"</string>
+    <string name="scan_translation_original">"Original"</string>
+    <string name="scan_translation_translated">"Translation"</string>
+    <string name="scan_translate_image">"Translate text in image"</string>
+    <string name="scan_translation_bilingual">"Bilingual"</string>
+    <string name="scan_translation_recognizing">"Recognizing text…"</string>
+    <string name="scan_translation_translating">"Translating…"</string>
+    <string name="scan_translation_downloading">"Downloading language pack…"</string>
+    <string name="scan_translation_hint">"Point at text and tap to capture"</string>
+    <string name="scan_translation_rotate">"Rotate photo"</string>
+    <string name="scan_translation_no_text_hint">"Try rotating the photo, changing the source language, or retaking it clearly."</string>
+    <string name="scan_translation_view_original">"View original text"</string>
+    <string name="scan_translation_copy_paragraph">"Copy paragraph"</string>
+    <string name="scan_translation_reset_zoom">"Reset zoom"</string>
+</resources>

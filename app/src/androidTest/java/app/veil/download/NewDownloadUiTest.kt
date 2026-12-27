@@ -80,6 +80,12 @@ class NewDownloadUiTest {
             assertEquals(task.error,DownloadState.COMPLETE,task.state)
             withTimeout(5000){while(node(tr(R.string.download_parse))!=null)delay(50)}
             assertTrue(app.downloadsOpen)
+            click(tr(R.string.ui_select))
+            click(tr(R.string.download_select_all))
+            val count=app.downloads.tasks.count{!it.vault}
+            assertNotNull(node(tr(R.string.ui_selected,count.toString())))
+            click(tr(R.string.download_deselect_all))
+            assertNotNull(node(tr(R.string.ui_selected,"0")))
         }finally{
             withContext(Dispatchers.Main){created.forEach{app.downloads.delete(it)};app.prefs.autoClear=saved[0] as Boolean;app.prefs.noScreenshots=saved[1] as Boolean;app.prefs.theme=saved[2] as Int;app.prefs.interfaceStyle=saved[3] as Int;app.prefs.eink=saved[4] as Boolean;app.prefs.downloadWifiOnly=saved[5] as Boolean;AppLanguage.select(activity,oldLanguage);app.applyAppearance();app.downloadsOpen=false;activity.requestedOrientation=oldOrientation;app.browser.closeAll();activity.finish()}
             server.close()

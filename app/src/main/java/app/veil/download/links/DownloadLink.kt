@@ -7,11 +7,14 @@ enum class SharePlatform { DOUYIN, BILIBILI, XIAOHONGSHU, DOUBAO }
 
 /** Input may be a whole share message. Never interpret an executable URI as a download. */
 object DownloadLink {
-    private val address=Regex("(?:https?://|magnet:\\?)[^\\s<>\"“”]+",RegexOption.IGNORE_CASE)
+    private val address=Regex("(https?\\\\?://|magnet:\\?)[^\\s<>\"“”]+",RegexOption.IGNORE_CASE)
     fun extract(text:String):String {
         require(text.length<=32768)
-        val found=address.find(text.trim())?.value?.trimEnd('。','，','；','！','？',')',']','}','）','】','、',',',';')
-            ?: throw LinkFailure(LinkError.INVALID)
+        val match=address.find(text.trim())?:throw LinkFailure(LinkError.INVALID)
+        // Some rich-text editors escape the colon in the scheme. Leave the signed URL untouched.
+        val prefix=match.groupValues[1]
+        val found=prefix.replace("\\","")+match.value.substring(prefix.length)
+            .trimEnd('。','，','；','！','？',')',']','}','）','】','、',',',';')
         if(found.startsWith("magnet:",true)) {
             val uri=runCatching{URI(found)}.getOrNull()?:throw LinkFailure(LinkError.INVALID)
             val parameters=uri.rawSchemeSpecificPart.removePrefix("?").split('&')

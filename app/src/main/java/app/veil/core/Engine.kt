@@ -2,6 +2,8 @@ package app.veil.core
 
 import app.veil.R
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +53,36 @@ object Engine {
     val isReady get() = ::runtime.isInitialized
 
     /** Native configuration only; never waits for a network response. */
-    fun networkReady(): GeckoResult<Void> = ConnectionPolicy.ready().then { DnsPolicy.ready() }
+    fun networkReady(): GeckoResult<Void> = ConnectionPolicy.ready().then { DnsPolicy.ready() }.then { webAuthnReady }
+
+    private var playServicesEnabled: Boolean? = null
+    private var webAuthnReady = GeckoResult.fromValue<Void>(null)
+
+    // GeckoView 161 calls Play Services FIDO2 even for a site's capability check.
+    // With GMS disabled that check can post a repair notification and remain pending.
+    // Only change Gecko's in-memory default. Android password autofill is independent.
+    @androidx.annotation.OptIn(org.mozilla.geckoview.ExperimentalGeckoViewApi::class)
+    fun refreshWebAuthn() {
+        val enabled = try {
+            val info = appContext.packageManager.getApplicationInfo("com.google.android.gms",0)
+            info.enabled && info.flags and ApplicationInfo.FLAG_SUSPENDED == 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        if (enabled == playServicesEnabled) return
+        val initial = playServicesEnabled == null
+        playServicesEnabled = enabled
+        if (initial && enabled) return
+        webAuthnReady = GeckoPreferenceController.setGeckoPref(
+            "security.webauth.webauthn",enabled,GeckoPreferenceController.PREF_BRANCH_DEFAULT
+        ).then({ GeckoResult.fromValue<Void>(null) }, {
+            playServicesEnabled = null
+            Log.w(TAG,"Could not configure WebAuthn availability")
+            GeckoResult.fromValue<Void>(null)
+        })
+    }
 
     fun init(context: Context, prefs: Prefs) {
         if (isReady) return
@@ -81,6 +112,7 @@ object Engine {
             .trustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_OFF)
             .build()
         runtime = GeckoRuntime.create(context.applicationContext, settings)
+        refreshWebAuthn()
         ConnectionPolicy.install()
         applyDoh(prefs.doh)
         runtime.warmUp()

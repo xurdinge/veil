@@ -56,7 +56,7 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
         private set
     private var defaultUboAction: WebExtension.Action? = null
 
-    private var view: GeckoView? = null
+    private var view: VeilGeckoView? = null
     private var nextTabId = 1L
     private var nextReqId = 1L
     private val main = Handler(Looper.getMainLooper())
@@ -74,22 +74,31 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
 
     // ---- view & tabs --------------------------------------------------------------------
 
-    fun attach(v: GeckoView) {
+    fun attach(v: VeilGeckoView) {
         view = v
         current?.let { show(it) }
     }
 
     fun detach(v: GeckoView) {
         if (view === v) {
+            view?.allowSystemAutofill(false)
             v.releaseSession()
             view = null
         }
     }
 
+    fun syncAutofill() {
+        val v = view ?: return
+        val tab = current
+        v.allowSystemAutofill(tab != null && v.session === tab.session && !tab.vault && prefs.systemAutofill)
+    }
+
     private fun show(tab: Tab) {
         val v = view ?: return
         if (v.session !== tab.session) {
+            v.allowSystemAutofill(false)
             v.releaseSession()
+            v.allowSystemAutofill(!tab.vault && prefs.systemAutofill)
             v.setSession(tab.session)
         }
     }
@@ -219,7 +228,10 @@ class Browser(private val context: Context, val prefs: Prefs,private val private
             if (fullscreen) fullscreen = false
             videoOrientation = null
             val next = tabs.firstOrNull { it.id == tab.parentId } ?: tabs.getOrNull(idx - 1) ?: tabs.getOrNull(idx)
-            if (view?.session === tab.session) view?.releaseSession()
+            if (view?.session === tab.session) {
+                view?.allowSystemAutofill(false)
+                view?.releaseSession()
+            }
             if (next != null) select(next) else currentId = null
         }
         tab.session.close()

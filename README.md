@@ -10,7 +10,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/xurdinge/veil?style=flat-square&color=8c95ff)](https://github.com/xurdinge/veil/releases/latest) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-8c95ff?style=flat-square) ![ARM64](https://img.shields.io/badge/APK-arm64--v8a-8c95ff?style=flat-square) ![UI Languages](https://img.shields.io/badge/界面语言-6-8c95ff?style=flat-square)
 
-**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.0 更新](docs/releases/1.3.0.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
+**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.1 更新](docs/releases/1.3.1.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
 
 </div>
 
@@ -61,6 +61,7 @@
 | 快捷搜索 | 内置多种搜索引擎，也可自定义；输入缩写加空格临时切换，例如 `b 关键词` 使用 Bing。 |
 | 系统入口 | 长按桌面图标新建标签、扫码或直接搜索；支持选中文字「用 Veil 搜索」和分享文字到 Veil，统一打开普通标签。[入口与数据处理](docs/SYSTEM-ENTRIES.md) |
 | 离线扫码 | CameraX + zxing-cpp；相机、相册、网页图片均可识别，支持多码点选；先查看结果，再决定打开或复制。 |
+| 拍照翻译 | 拍照、从相册选图或长按网页图片，离线识别文字并使用本地语言包翻译，支持原文、译文与双语对照。[使用与数据处理](docs/SCAN-TRANSLATION.md) |
 | 网址二维码 | 菜单可添加、网页链接长按和分享面板均可生成；白底黑码、临时提亮屏幕，图片保存到对应的加密下载目录。[使用与数据处理](docs/QR-CODES.md) |
 | 网页翻译 | Gecko 本地整页翻译，支持动态内容；源语言、目标语言直接选择，语言包可主动安装并查看进度。 |
 | 阅读模式 | 本机提取正文、七档字号、行距与版心、配色与分页、图片缩放；支持离线朗读、暂停与语速，退出恢复原页位置。 |
@@ -81,7 +82,7 @@
 | 浏览器标识 | 手机、桌面与自定义预设；全局默认、当前标签临时切换或主动记住网站，切换后自动刷新。 |
 | 个性化 | 经典与玻璃风格、墨水屏模式、Android 12+ 整页黑白双色、深浅主题、自定义菜单、8 款预设及自定义软件图标；简体中文、繁体中文、英文、日文、俄文、韩语。 |
 | 设置搜索 | 设置页右上角搜索功能名称，直接定位到对应设置项；使用协议和隐私政策可在关于页离线查看。 |
-| 应用更新 | 默认前台自动检查并提示新版，可关闭；自动测速选择下载镜像、失败切换，支持手动及自定义镜像；校验 APK 后交给系统安装。 |
+| 应用更新 | GitHub 直连和 6 个社区镜像可自动测速，下载失败时切换来源。支持手动选择和自定义镜像，校验 APK 后交给系统安装。[更新与镜像](docs/UPDATES.md) |
 
 翻译首次使用需要下载语言包。媒体能否嗅探、预览和导出取决于网站、格式与授权，DRM 内容不支持下载或录制。切换浏览器标识不会改变 Gecko 内核。
 
@@ -97,7 +98,7 @@
 4. 后续通过「设置 → 关于 → 检查更新」获取新版；按系统提示授予安装应用权限后，返回 Veil 继续安装。
 5. 新建任务可打开「下载管理 → ＋」，粘贴下载或分享链接；种子文件可从同一面板的文件夹按钮选择。
 
-首次下载遇到 GitHub 连接不稳定时，可使用 [国内下载镜像](https://gh-proxy.com/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)。安装后，更新页的「下载镜像」默认「自动选择最快」，也可选择直连或填写 HTTPS 镜像前缀。[更新与镜像 →](docs/UPDATES.md)
+首次下载遇到 GitHub 连接不稳定时，可尝试 [gh-proxy.com](https://gh-proxy.com/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)、[gh-proxy.org](https://gh-proxy.org/https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk) 或 [其他社区镜像](docs/UPDATES.md#首次安装)。安装后，更新页的「下载镜像」默认「自动选择最快」，也可选择直连或填写 HTTPS 镜像前缀。[更新与镜像 →](docs/UPDATES.md)
 
 ### 新安装的默认设置
 

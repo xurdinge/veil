@@ -230,6 +230,13 @@ class AppState(context: Context) {
 
     /** A tab opened from a screen (uBO's dashboard from settings): leaving it returns to that screen. */
     private var returnTab: Pair<Long, List<Screen>>? = null
+    fun openProjectPage(contact: Boolean) {
+        val saved = nav.snapshot()
+        val repository = "https://github.com/${BuildConfig.UPDATE_REPOSITORY}"
+        val tab = browser.newTab(if (contact) "$repository/issues" else repository, vault = browser.current?.vault == true)
+        returnTab = tab.id to saved
+        nav.clear()
+    }
     fun openUboDashboard() {
         val saved = nav.snapshot()
         val tab = browser.openUboDashboard() ?: return
@@ -395,9 +402,9 @@ class AppState(context: Context) {
     var scan by mutableStateOf<ScanRequest?>(null)
         private set
 
-    fun startScan(tab: Tab? = browser.current, imageUrl: String? = null) {
+    fun startScan(tab: Tab? = browser.current, imageUrl: String? = null, translate: Boolean = false) {
         editing = false
-        scan = ScanRequest(vaultOpen || tab?.vault == true, tab, imageUrl)
+        scan = ScanRequest(vaultOpen || tab?.vault == true, tab, imageUrl, translate)
         nav.open(Screen.Scan)
     }
 

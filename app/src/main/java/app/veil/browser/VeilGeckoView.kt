@@ -11,6 +11,34 @@ import org.mozilla.geckoview.GeckoView
 
 /** Promote once per view: replacing an attached texture with a SurfaceView loses its paint. */
 class VeilGeckoView(context: Context) : GeckoView(context) {
+    private var offeredSession: org.mozilla.geckoview.GeckoSession? = null
+
+    init {
+        setAutofillEnabled(false)
+        importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    }
+
+    fun allowSystemAutofill(allow: Boolean) {
+        if (autofillEnabled == allow) return
+        if (!allow) {
+            offeredSession = null
+            runCatching { context.getSystemService(android.view.autofill.AutofillManager::class.java)?.cancel() }
+        }
+        importantForAutofill = if (allow) IMPORTANT_FOR_AUTOFILL_YES else IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        setAutofillEnabled(allow)
+    }
+
+    // GeckoView's delegate flag alone does not block explicit Android structure requests.
+    override fun onProvideAutofillVirtualStructure(structure: android.view.ViewStructure, flags: Int) {
+        if (!autofillEnabled || session == null) return
+        offeredSession = session
+        super.onProvideAutofillVirtualStructure(structure,flags)
+    }
+
+    override fun autofill(values: android.util.SparseArray<android.view.autofill.AutofillValue>) {
+        if (autofillEnabled && session != null && offeredSession === session) super.autofill(values)
+    }
+
     private var usingTexture = false
     private var highContrast = false
     fun setInkDisplay(contrast: Boolean,twoColors: Boolean) {

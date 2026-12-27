@@ -95,13 +95,17 @@ class Prefs(context: Context) {
         get() = cookieMode == CookieMode.ALL
         set(value) { cookieMode = CookieMode.legacy(value,loginSites) }
     var cookieSelectionPromptSeen by bool("cookie_selection_prompt_seen",false)
+    // A device-specific opt-in. Never enable a different phone's provider by restoring a backup.
+    private var autofillChoice by bool("system_autofill",false)
+    var systemAutofill: Boolean get() = !extremePrivacy && autofillChoice; set(value) { autofillChoice = value }
     /** Explicit ordinary-site exceptions when general cookie retention is disabled. */
     var loginSites by string("login_sites", "[]")
     /** Close every tab and the app when Veil stays in the background for [autoClearDelay] s. */
     private var autoClearChoice by bool("auto_clear", false)
     var autoClear: Boolean get() = extremePrivacy || autoClearChoice; set(value) { autoClearChoice = value }
     private var leaveChoice by bool("clear_unretained_on_leave",true)
-    var clearUnretainedOnLeave: Boolean get() = extremePrivacy || leaveChoice; set(value) { leaveChoice = value }
+    // ALL has no unretained sites. Preserve the previous choice for the other modes.
+    var clearUnretainedOnLeave: Boolean get() = extremePrivacy || (cookieMode != CookieMode.ALL && leaveChoice); set(value) { leaveChoice = value }
     /** Wipe search engines' cookies at every start and exit, so searches can't be tied together. */
     private var searchCookieChoice by bool("clear_search_cookies", true)
     var clearSearchCookies: Boolean get() = extremePrivacy || searchCookieChoice; set(value) { searchCookieChoice = value }
@@ -112,6 +116,7 @@ class Prefs(context: Context) {
     var menuCatalogVersion by int("menu_catalog_version", 0)
     var previewVolume by int("preview_volume", 100)
     var translationTarget by string("translation_target", "zh-Hans")
+    var scanTranslationSource by string("scan_translation_source", "")
     var translationMode by int("translation_mode", 0)
     var translationExcluded by string("translation_excluded", "")
     var browserIdentity by string("browser_identity", "{}")

@@ -52,9 +52,10 @@ fun DownloadsScreen(app: AppState) {
     val completed = visible.filter { it.state == DownloadState.COMPLETE }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var selecting by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(setOf<String>()) }
-    LaunchedEffect(filter,all.map { it.id }) { selected = selected.intersect(visible.map { it.id }.toSet()) }
+    var selecting by remember(app.downloadsPrivate) { mutableStateOf(false) }
+    var selected by remember(app.downloadsPrivate,filter) { mutableStateOf(setOf<String>()) }
+    val visibleIds = if (selecting) visible.mapTo(mutableSetOf()) { it.id } else emptySet<String>()
+    LaunchedEffect(visibleIds) { selected = selected.intersect(visibleIds) }
     var menu by remember { mutableStateOf<DownloadTask?>(null) }
     var newDownload by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf<DownloadTask?>(null) }
@@ -74,7 +75,7 @@ fun DownloadsScreen(app: AppState) {
         LazyRow(Modifier.fillMaxWidth().padding(vertical = D.s2),contentPadding = PaddingValues(horizontal = D.s4),
             horizontalArrangement = Arrangement.spacedBy(D.s2)) {
             items(DownloadCategory.entries) { category ->
-                DownloadFilter(category.label,filter == category) { filter = category; selected = emptySet() }
+                DownloadFilter(category.label,filter == category) { filter = category }
             }
         }
     }
@@ -82,9 +83,13 @@ fun DownloadsScreen(app: AppState) {
     Column(Modifier.fillMaxSize().background(if (glass) androidx.compose.ui.graphics.Color.Transparent else c.bg).statusBarsPadding().navigationBarsPadding()) {
         TopBar(if (selecting) tr(R.string.ui_selected ,(selected.size).toString()) else if (glass && listState.firstVisibleItemIndex == 0) "" else tr(R.string.ui_downloads), { if (selecting) { selecting = false; selected = emptySet() } else app.downloadsOpen = false }) {
             if (selecting) {
-                TextButton(enabled = all.any { it.id in selected && it.state == DownloadState.COMPLETE }, onClick = { export = all.filter { it.id in selected && it.state == DownloadState.COMPLETE } }) { Text(tr(R.string.ui_export), style = T.bodyStrong) }
+                val checked = visibleIds.isNotEmpty() && selected.containsAll(visibleIds)
+                IconBtn(if (checked) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                    tr(if (checked) R.string.download_deselect_all else R.string.download_select_all),
+                    enabled = visibleIds.isNotEmpty(), onClick = { selected = if (checked) emptySet() else visibleIds })
+                TextButton(enabled = completed.any { it.id in selected }, onClick = { export = completed.filter { it.id in selected } }) { Text(tr(R.string.ui_export), style = T.bodyStrong) }
                 IconBtn(Icons.Rounded.DeleteOutline, tr(R.string.ui_delete), enabled = selected.isNotEmpty(), onClick = {
-                    val deleting = all.filter { it.id in selected }; selected = emptySet(); selecting = false
+                    val deleting = visible.filter { it.id in selected }; selected = emptySet(); selecting = false
                     scope.launch { deleting.forEach { app.downloads.delete(it) } }
                 })
             } else {

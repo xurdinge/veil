@@ -62,7 +62,7 @@ internal fun settingsSearchCatalog(privateUnlocked: Boolean = false): List<Setti
         entries(SettingsPage.PRIVACY,R.string.ui_https_only,R.string.ui_safe_browsing,R.string.ui_encrypted_dns,R.string.ui_block_screenshots,R.string.ui_usage_guide)+
         entries(SettingsPage.ADBLOCK,R.string.ui_block_ads_and_trackers,R.string.ubo_overview,R.string.ubo_filter_lists,
             R.string.ubo_custom_rules,R.string.ubo_trusted_sites,R.string.ubo_automatic_updates,R.string.ubo_advanced)+
-        entries(SettingsPage.DATA,R.string.privacy_extreme,R.string.ui_keep_cookies,R.string.ui_clear_search_engine_cookies,R.string.ui_auto_clear_after_leaving,
+        entries(SettingsPage.DATA,R.string.privacy_extreme,R.string.ui_keep_cookies,R.string.system_autofill,R.string.ui_clear_search_engine_cookies,R.string.ui_auto_clear_after_leaving,
             R.string.ui_delay,R.string.ui_clear_on_screen_off,R.string.ui_clear_all,R.string.backup_title,R.string.site_data_title)+
         entries(SettingsPage.BACKUP,R.string.backup_identity_sites,R.string.backup_credentials)+
         (if (privateUnlocked) entries(SettingsPage.BACKUP,R.string.backup_private) else emptyList())+
@@ -73,7 +73,7 @@ internal fun settingsSearchCatalog(privateUnlocked: Boolean = false): List<Setti
         entries(SettingsPage.DOWNLOAD,R.string.ui_export_location,R.string.ui_ask_where_to_export_each_time,R.string.ui_auto_export,
             R.string.ui_reset_export_location,R.string.ui_open_downloads)+
         entries(SettingsPage.EINK,R.string.eink_two_colors,R.string.eink_contrast,R.string.eink_reduced_motion,R.string.eink_paging,R.string.eink_refresh)+
-        entries(SettingsPage.ABOUT,R.string.ui_version,R.string.ui_open_source_components)+
+        entries(SettingsPage.ABOUT,R.string.ui_version,R.string.about_contact,R.string.about_github,R.string.ui_open_source_components)+
         entries(SettingsPage.UPDATE,R.string.update_auto_check)+
         listOf(SettingsSearchEntry(R.string.update_check,SettingsPage.UPDATE,false))+
         entries(SettingsPage.TRANSLATION,R.string.ui_target_language,R.string.ui_translation_mode,R.string.ui_languages_not_to_translate,R.string.ui_downloaded_language_packs)+

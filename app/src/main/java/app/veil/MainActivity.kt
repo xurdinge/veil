@@ -265,6 +265,7 @@ class BrowserActivity : ComponentActivity(), Host {
 
     override fun onResume() {
         super.onResume()
+        Engine.refreshWebAuthn()
         app.shield = false
         app.choosingDefaultBrowser = false
         app.shieldImage = null

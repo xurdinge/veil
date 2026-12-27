@@ -282,14 +282,13 @@ private fun GeckoHost(app: AppState) {
         factory = { ctx ->
             VeilGeckoView(ctx).apply {
                 setInkDisplay(contrast,binary)
-                // No Android autofill: it slows typing and hands form contents to the autofill app.
-                setAutofillEnabled(false)
                 coverUntilFirstPaint(bg)
                 b.attach(this)
             }
         },
         update = {
             it.setInkDisplay(contrast,binary)
+            b.syncAutofill()
             it.importantForAccessibility = if (b.current?.reader?.transitioning == true) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         },
         onRelease = { b.detach(it) },

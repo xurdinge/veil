@@ -7,6 +7,7 @@ const pending = new Map();
 const port = { onMessage: { addListener: fn => { listener = fn; } },
   postMessage: reply => { pending.get(reply.id)(reply); pending.delete(reply.id); } };
 const browser = {
+  veilNetworkScheduling: { install: async () => true },
   veilSiteData: { clearExcept: async () => ({cleared:0}) },
   runtime: { connectNative: () => port }, webRequest: { onBeforeRequest: { addListener() {} } },
   cookies: {

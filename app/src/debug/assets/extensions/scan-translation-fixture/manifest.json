@@ -1,0 +1,1 @@
+{"manifest_version":2,"name":"Veil scanner test fixture","version":"1.0","browser_specific_settings":{"gecko":{"id":"scan-fixture@veil.app"}},"permissions":["geckoViewAddons","nativeMessaging"],"experiment_apis":{"scanFixture":{"schema":"schema.json","parent":{"scopes":["addon_parent"],"paths":[["scanFixture"]],"script":"api.js"}}},"background":{"scripts":["background.js"]}}

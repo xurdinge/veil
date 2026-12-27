@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Translate
 import app.veil.ui.theme.VeilProgress as CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -113,6 +114,8 @@ import kotlin.math.min
 
 @Composable
 fun ScannerScreen(app: AppState, request: ScanRequest) {
+    var translating by remember(request) { mutableStateOf(request.translate) }
+    if(translating){CameraTranslationScreen(app,request){translating=false};return}
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -228,6 +231,7 @@ fun ScannerScreen(app: AppState, request: ScanRequest) {
                     IconBtn(VeilIcons.Back, tr(R.string.ui_close_scanner), onClick = { app.closeScan() }, tint = ScanStyle.foreground)
                     Text(tr(R.string.ui_scan_qr_code), style = T.title, color = ScanStyle.foreground,
                         modifier = Modifier.weight(1f).padding(start = D.s1))
+                    IconBtn(Icons.Rounded.Translate,tr(R.string.scan_photo_translation),onClick={translating=true},tint=ScanStyle.foreground)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (captured != null) {

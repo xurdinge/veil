@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_translation_swap">"交換語言"</string>
+    <string name="scan_translation_preparing">"正在準備翻譯"</string>
+    <string name="scan_translation_pack_required">"需要本機翻譯套件"</string>
+    <string name="scan_translation_unavailable">"此語言組合暫不可用。"</string>
+    <string name="scan_translation_no_text">"未辨識到文字"</string>
+    <string name="scan_translation_failed">"翻譯失敗，請重試。"</string>
+    <string name="scan_translation_from">"來源語言：%1$s"</string>
+    <string name="scan_translation_to">"目標語言：%1$s"</string>
+    <string name="scan_photo_translation">"拍照翻譯"</string>
+    <string name="scan_translation_capture">"拍照"</string>
+    <string name="scan_translation_retake">"重拍"</string>
+    <string name="scan_translation_processing">"正在辨識與翻譯"</string>
+    <string name="scan_translation_capture_failed">"拍照失敗，請重試。"</string>
+    <string name="scan_translation_photo">"待翻譯照片"</string>
+    <string name="scan_translation_original">"原文"</string>
+    <string name="scan_translation_translated">"譯文"</string>
+    <string name="scan_translate_image">"翻譯圖片中的文字"</string>
+    <string name="scan_translation_bilingual">"對照"</string>
+    <string name="scan_translation_recognizing">"正在辨識文字…"</string>
+    <string name="scan_translation_translating">"正在翻譯…"</string>
+    <string name="scan_translation_downloading">"正在下載語言套件…"</string>
+    <string name="scan_translation_hint">"對準文字後點擊拍照"</string>
+    <string name="scan_translation_rotate">"旋轉照片"</string>
+    <string name="scan_translation_no_text_hint">"可嘗試旋轉照片、切換來源語言，或保持清晰後重拍。"</string>
+    <string name="scan_translation_view_original">"檢視辨識原文"</string>
+    <string name="scan_translation_copy_paragraph">"複製此段"</string>
+    <string name="scan_translation_reset_zoom">"重設縮放"</string>
+</resources>

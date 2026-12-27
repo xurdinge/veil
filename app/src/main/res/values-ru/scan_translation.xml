@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_translation_swap">"Поменять языки"</string>
+    <string name="scan_translation_preparing">"Подготовка перевода"</string>
+    <string name="scan_translation_pack_required">"Нужны локальные языковые пакеты"</string>
+    <string name="scan_translation_unavailable">"Эта языковая пара недоступна."</string>
+    <string name="scan_translation_no_text">"Текст не найден"</string>
+    <string name="scan_translation_failed">"Не удалось перевести. Повторите попытку."</string>
+    <string name="scan_translation_from">"Исходный язык: %1$s"</string>
+    <string name="scan_translation_to">"Язык перевода: %1$s"</string>
+    <string name="scan_photo_translation">"Перевод по фото"</string>
+    <string name="scan_translation_capture">"Сфотографировать"</string>
+    <string name="scan_translation_retake">"Переснять"</string>
+    <string name="scan_translation_processing">"Распознавание и перевод"</string>
+    <string name="scan_translation_capture_failed">"Не удалось сделать фото. Повторите попытку."</string>
+    <string name="scan_translation_photo">"Фото для перевода"</string>
+    <string name="scan_translation_original">"Оригинал"</string>
+    <string name="scan_translation_translated">"Перевод"</string>
+    <string name="scan_translate_image">"Перевести текст на изображении"</string>
+    <string name="scan_translation_bilingual">"Сравнение"</string>
+    <string name="scan_translation_recognizing">"Распознавание текста…"</string>
+    <string name="scan_translation_translating">"Перевод…"</string>
+    <string name="scan_translation_downloading">"Загрузка языкового пакета…"</string>
+    <string name="scan_translation_hint">"Наведите на текст и нажмите для съёмки"</string>
+    <string name="scan_translation_rotate">"Повернуть фото"</string>
+    <string name="scan_translation_no_text_hint">"Попробуйте повернуть фото, сменить исходный язык или переснять чётче."</string>
+    <string name="scan_translation_view_original">"Показать распознанный текст"</string>
+    <string name="scan_translation_copy_paragraph">"Копировать абзац"</string>
+    <string name="scan_translation_reset_zoom">"Сбросить масштаб"</string>
+</resources>

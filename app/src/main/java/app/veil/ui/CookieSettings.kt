@@ -19,9 +19,12 @@ import kotlinx.coroutines.launch
     var failed by remember { mutableStateOf(false) }
     var existing by remember { mutableStateOf(emptyList<String>()) }
     fun apply(mode: CookieMode) {
+        val previous = p.cookieMode
+        if (mode == previous) return
         p.cookieMode = mode; Engine.updateLoginSites(p)
         if (mode != CookieMode.ALL) Engine.clearUnretainedSites()
-        app.browser.refreshCookieSessions()
+        val persistent = setOf(CookieMode.ALL,CookieMode.SELECTED)
+        if (previous !in persistent || mode !in persistent) app.browser.refreshCookieSessions()
     }
     fun fetch() {
         loading = true; failed = false

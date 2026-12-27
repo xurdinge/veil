@@ -31,12 +31,21 @@ class SharePlatformLiveTest {
         val savedExport=app.prefs.autoExport
         try{
             val only=InstrumentationRegistry.getArguments().getString("share_platform")
-            for(address in listOf("https://bili2233.cn/ep8037459","https://www.doubao.com/thread/xXcPSD8OAV69pWA1Y","https://xhslink.com/o/6SYMIMX0U79","https://v.douyin.com/P9lNl-sc4T0/").filter{only==null||DownloadLink.platform(it)?.name==only}){
+            val sample=InstrumentationRegistry.getArguments().getString("share_sample")
+            val samples=if(sample!=null){
+                require(only=="DOUYIN" && sample.matches(Regex("[A-Za-z0-9_-]{1,80}")))
+                listOf("https://v.douyin.com/$sample/")
+            }else listOf("https://bili2233.cn/ep8037459","https://www.doubao.com/thread/xXcPSD8OAV69pWA1Y","https://xhslink.com/o/6SYMIMX0U79","https://v.douyin.com/P9lNl-sc4T0/")
+            for(address in samples.filter{only==null||DownloadLink.platform(it)?.name==only}){
                 val owner="live-share-${java.util.UUID.randomUUID()}";val row=JSONObject().put("platform",DownloadLink.platform(address)?.name)
                 try{
-                    val result=withTimeout(100000){resolver.resolve(owner,address,false)}
+                    val input=if(InstrumentationRegistry.getArguments().getString("escaped_share")=="true")
+                        "5.10 复制打开抖音，看看【示例的作品】视频 # 日记... ${address.replace("://","\\://")} 05/12 :9pm"
+                    else address
+                    val result=withTimeout(60000){resolver.resolve(owner,input,false)}
                     row.put("items",result.items.size).put("pairedAudio",result.items.count{it.resource.audioUrl.isNotBlank()}).put("kinds",JSONArray(result.items.map{it.resource.kind.name}))
                     val first=result.items.first().resource
+                    row.put("qualities",JSONArray(result.items.map{it.quality}))
                     val response=app.downloads.fetcher.get(owner,first.url,first.headers,0,4095)
                     try{row.put("mediaStatus",response.status).put("mediaType",response.header("Content-Type"))}finally{app.downloads.fetcher.release(owner,response)}
                     if(InstrumentationRegistry.getArguments().getString("share_download")=="true"){
@@ -70,6 +79,11 @@ class SharePlatformLiveTest {
                     }
                 }
                 finally{app.downloads.fetcher.cancel(owner);report.put(row);File(activity.getExternalFilesDir(null),"share-live.json").writeText(report.toString(2))}
+            }
+            if(sample!=null){
+                assertEquals(1,report.length())
+                val row=report.getJSONObject(0)
+                assertTrue(row.toString(),row.optInt("items")>0 && row.optInt("mediaStatus") in 200..299 && !row.has("failure"))
             }
         }finally{withContext(Dispatchers.Main){app.prefs.downloadWifiOnly=savedWifi;app.prefs.autoExport=savedExport;activity.finish()}}
     }

@@ -1,0 +1,7 @@
+[
+  {"namespace":"veilScanTranslation","functions":[
+    {"name":"command","type":"function","async":true,"parameters":[
+      {"name":"request","type":"object","additionalProperties":true}
+    ]}
+  ]}
+]

@@ -5,6 +5,17 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class UpdateMirrorTest {
+    @Test fun builtInRoutesHaveDistinctHostsAndSelectionKeys() {
+        val defaults = UpdateMirror.DEFAULTS
+        assertEquals(UpdateMirror.DIRECT,defaults.first())
+        assertEquals(defaults.size,defaults.map { it.host }.toSet().size)
+        assertEquals(defaults.size,defaults.map { it.id }.toSet().size)
+        assertTrue(defaults.none { it.id == UpdateMirror.AUTO || it.id == "custom" })
+        for (mirror in defaults.drop(1)) {
+            assertEquals("https://${mirror.host}/",mirror.prefix)
+        }
+    }
+
     @Test fun routesOnlyWrapHttpsGitHubAddressesAndKeepCanonicalAssetIdentity() {
         val asset = "https://github.com/xurdinge/veil/releases/download/v1.1.3/veil-arm64-v8a.apk"
         assertEquals(asset,UpdateMirror.DIRECT.url(asset))

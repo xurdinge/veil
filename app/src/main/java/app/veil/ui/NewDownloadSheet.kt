@@ -147,6 +147,13 @@ internal fun NewDownloadSheet(app:AppState,onClose:()->Unit) {
             }
             result?.let{resolved->
                 Spacer(Modifier.height(D.s3));Hairline()
+                if(resolved.items.size>1){
+                    val checked=selected.size==resolved.items.size
+                    TextButton(enabled=!busy,modifier=Modifier.padding(horizontal=D.s4).heightIn(min=D.touch),
+                        onClick={selected=if(checked)emptySet() else resolved.items.indices.toSet()}){
+                        Text(tr(if(checked)R.string.download_deselect_all else R.string.download_select_all),style=T.bodyStrong)
+                    }
+                }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
                 itemsIndexed(resolved.items,key={_,item->item.resource.url}){index,item->
                     ListRow(item.resource.title.ifBlank{item.filename},caption=item.quality.ifBlank{item.filename},

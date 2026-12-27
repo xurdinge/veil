@@ -20,15 +20,16 @@ object SharePage {
     }
     suspend fun douyin(address:String,private:Boolean,existing:GeckoSession?=null):List<LinkMedia> = gate.withLock {
         withContext(Dispatchers.Main){
-            val id=Regex("/(?:video|note)/(\\d+)").find(java.net.URI(address).path)?.groupValues?.get(1)
+            val id=ShareMedia.douyinId(address)
             val contextId="veil-parser-${java.util.UUID.randomUUID()}"
             val controller=Engine.runtime.webExtensionController
             val installed=checkNotNull(controller.installBuiltIn("resource://android/assets/extensions/share-parser/").value())
             val extension=if(installed.metaData.allowedInPrivateBrowsing)installed else checkNotNull(controller.setAllowedInPrivateBrowsing(installed,true).value())
             val session=existing?:GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(true).contextId(contextId).build())
-            val received=CompletableDeferred<List<LinkMedia>>()
+            val received=CompletableDeferred<Unit>()
+            val variants=linkedMapOf<String,LinkMedia>()
             val parsing=CoroutineScope(currentCoroutineContext())
-            var reading=false
+            var reading=0
             var challenge=false
             try{
                 session.webExtensionController.setMessageDelegate(extension,object:WebExtension.MessageDelegate{
@@ -44,16 +45,18 @@ object SharePage {
                                 val url=data.optString("url",address)
                                 val html=data.optString("html")
                                 challenge=challenge||Regex("captcha|verify-center|verify_wrap|passport-login",RegexOption.IGNORE_CASE).containsMatchIn(html)
-                                if(reading||html.length>8*1024*1024||DownloadLink.platform(url)!=SharePlatform.DOUYIN)return
-                                reading=true
+                                if(reading>=3||html.length>8*1024*1024||DownloadLink.platform(url)!=SharePlatform.DOUYIN)return
+                                if(id!=null && ShareMedia.douyinId(url)!=id)return
+                                reading++
                                 parsing.launch{
                                     try{
                                         val items=withContext(Dispatchers.Default){
                                             val roots=ShareMedia.array(data.optJSONArray("roots"))+ShareMedia.documents(html)
                                             roots.flatMap{ShareMedia.douyin(it,url,private)}
                                         }
-                                        if(items.isNotEmpty())received.complete(items)
-                                    }finally{reading=false}
+                                        for(item in items)if(variants.size<24)variants.putIfAbsent(item.resource.url,item)
+                                        if(variants.isNotEmpty())received.complete(Unit)
+                                    }finally{reading--}
                                 }
                             }
                         })
@@ -81,6 +84,9 @@ object SharePage {
                     },"veilShareControl")
                 }
                 withTimeoutOrNull(30000){received.await()}?:throw LinkFailure(if(challenge)LinkError.LOGIN else LinkError.NO_MEDIA)
+                // Hydration data and the detail response can arrive in either order.
+                if(variants.size==1)delay(550)
+                variants.values.toList()
             }finally{
                 withContext(NonCancellable){
                     if(existing==null){

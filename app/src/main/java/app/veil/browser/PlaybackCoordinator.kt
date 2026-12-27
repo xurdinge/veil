@@ -19,7 +19,8 @@ class PlaybackCoordinator(private val context: Context,private val prefs: Prefs,
         ?: (browser.current?.mediaPlaying == true)
     val eligible get() = !prefs.autoClear && if (nativePlayer != null) !nativePrivate else browser.current?.let { !it.vault && !it.home } == true
     val canPip get() = eligible && playing && (if (nativePlayer != null) nativeVideo else browser.fullscreen)
-    val canContinueAudio get() = eligible && prefs.backgroundAudio
+    // Enabling background audio alone must not exempt every ordinary web page from cleanup.
+    val canContinueAudio get() = eligible && prefs.backgroundAudio && playing
     fun attach(player: Player,private: Boolean,video: Boolean) { browser.current?.mediaControls?.pause(); nativePlayer = player; nativePrivate = private; nativeVideo = video; nativeAspect = 16f/9f }
     fun detach(player: Player) { if (nativePlayer === player) { nativePlayer = null; syncService(false) } }
     fun play() { nativePlayer?.play() ?: browser.current?.mediaControls?.play() }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_contact">联系我们</string>
+    <string name="about_github">访问 GitHub</string>
+    <string name="download_select_all">全选</string>
+    <string name="download_deselect_all">取消全选</string>
+    <string name="system_autofill">系统保存和填充账号密码</string>
+    <string name="system_autofill_privacy">开启后，Android 会将网页表单字段提供给你选择的自动填充服务，由该服务管理密码。私密空间和极致隐私模式始终禁用自动填充。</string>
+</resources>

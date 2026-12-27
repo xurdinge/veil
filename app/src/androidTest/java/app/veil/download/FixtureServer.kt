@@ -71,7 +71,7 @@ class FixtureServer(assets: AssetManager) : Closeable {
                             val start = range?.groupValues?.get(1)?.toLong() ?: 0L
                             val end = range?.groupValues?.get(2)?.toLongOrNull()?.coerceAtMost(size - 1) ?: size - 1
                             val browser = path.startsWith("/cookiecheck") || path.startsWith("/page")
-                            val authenticated = browser || headers["cookie"]?.contains("fixture=source") == true
+                            val authenticated = browser || clean.startsWith("public-video/") || headers["cookie"]?.contains("fixture=source") == true
                             val status = statuses[path]?.let { "$it Fixture" } ?: if (!authenticated) "403 Forbidden" else if (range != null) "206 Partial Content" else "200 OK"
                             val type = types[clean] ?: when { clean.endsWith("m3u8") -> "application/vnd.apple.mpegurl"; clean.endsWith("mpd") -> "application/dash+xml"; browser -> "text/html"; else -> "application/octet-stream" }
                             val html = pages[clean] ?: "<!doctype html><title>fixture</title><img src='/ts/segment000.ts'>".toByteArray()
