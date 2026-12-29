@@ -126,4 +126,3 @@ dependencies {
     // Argon2id for the private-space key derivation (pure Java, no native code).
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
 }
-
