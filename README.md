@@ -10,7 +10,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/xurdinge/veil?style=flat-square&color=8c95ff)](https://github.com/xurdinge/veil/releases/latest) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-8c95ff?style=flat-square) ![ARM64](https://img.shields.io/badge/APK-arm64--v8a-8c95ff?style=flat-square) ![UI Languages](https://img.shields.io/badge/界面语言-6-8c95ff?style=flat-square)
 
-**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.2 更新](docs/releases/1.3.2.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
+**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.3 更新](docs/releases/1.3.3.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
 
 </div>
 

@@ -116,17 +116,19 @@ fun VeilSheet(
     skipPartial: Boolean = true,
     securePolicy: SecureFlagPolicy = SecureFlagPolicy.Inherit,
     maxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
+    dismissOnClickOutside: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = C.c
     if (S.current.eink) {
         val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-        Dialog(onDismissRequest = onDismiss,properties = DialogProperties(securePolicy = securePolicy,usePlatformDefaultWidth = false,decorFitsSystemWindows = false)) {
+        Dialog(onDismissRequest = onDismiss,properties = DialogProperties(securePolicy = securePolicy,usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,dismissOnClickOutside = dismissOnClickOutside)) {
             StyleDialogWindow()
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect { window?.setDimAmount(0f); window?.setWindowAnimations(0) }
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() },indication = null,onClick = onDismiss))
+                if (dismissOnClickOutside) Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() },indication = null,onClick = onDismiss))
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = maxWidth).fillMaxWidth().heightIn(max = height-D.touch)
                     .background(c.surface).border(1.5.dp,c.text).clickable(interactionSource = remember { MutableInteractionSource() },indication = null) {}
                     .navigationBarsPadding().padding(bottom = D.s2)) { content() }
@@ -134,14 +136,15 @@ fun VeilSheet(
         }
         return
     }
+    val properties = ModalBottomSheetProperties(securePolicy = securePolicy,shouldDismissOnClickOutside = dismissOnClickOutside)
     if (S.current.material.glass) {
-        GlassSheet(onDismiss,skipPartial,securePolicy,maxWidth,content)
+        GlassSheet(onDismiss,skipPartial,properties,maxWidth,content)
         return
     }
     val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = ModalBottomSheetProperties(securePolicy = securePolicy),
+        properties = properties,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
         containerColor = c.surface,
         sheetMaxWidth = maxWidth,
@@ -160,14 +163,14 @@ fun VeilSheet(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun GlassSheet(onDismiss: () -> Unit,skipPartial: Boolean,securePolicy: SecureFlagPolicy,maxWidth: Dp,content: @Composable ColumnScope.() -> Unit) {
+@Composable private fun GlassSheet(onDismiss: () -> Unit,skipPartial: Boolean,properties: ModalBottomSheetProperties,maxWidth: Dp,content: @Composable ColumnScope.() -> Unit) {
     val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     // A sheet's measured height must never change its own width. Wrapping reader controls
     // otherwise oscillates between narrow/tall and wide/short layouts on each measure.
     val shape = RoundedCornerShape(S.panel)
     ModalBottomSheet(onDismissRequest = onDismiss,sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
         modifier = Modifier.padding(bottom = D.s2),
-        properties = ModalBottomSheetProperties(securePolicy = securePolicy),containerColor = Color.Transparent,
+        properties = properties,containerColor = Color.Transparent,
         contentColor = C.c.text,sheetMaxWidth = minOf(maxWidth,width-D.s4),dragHandle = null,
         shape = shape,scrimColor = Color.Black.copy(alpha = if (C.c.isDark) .45f else .18f)) {
         BinaryWindow()

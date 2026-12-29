@@ -3,6 +3,10 @@ package app.veil.browser
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -106,6 +110,46 @@ class UiStyleCoverageTest {
     private fun mode(kind: Int,theme: Int) {
         app.prefs.theme = theme; app.prefs.interfaceStyle = if (kind == 0) 0 else 1
         app.prefs.eink = kind == 2; app.prefs.glassTint = 10; app.applyAppearance()
+    }
+
+    @Test fun extraVersionTapsKeepPassphraseSheetOpen() = runBlocking<Unit> {
+        for (kind in 0..2) {
+            withContext(Dispatchers.Main) {
+                app.nav.clear()
+                mode(kind,1 + kind % 2)
+                app.openSettings(SettingsPage.ABOUT)
+            }
+            delay(400)
+            val version = android.graphics.Rect().also(node(tr(R.string.ui_version))::getBoundsInScreen)
+            // Keep tapping the same screen coordinates even after the dialog takes focus.
+            suspend fun tapVersion() {
+                val down = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)) {
+                    val event = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,version.exactCenterX(),version.exactCenterY(),0)
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    try { assertTrue(instrument.uiAutomation.injectInputEvent(event,true)) } finally { event.recycle() }
+                }
+                delay(110)
+            }
+            repeat(6) { tapVersion() }
+            assertFalse(withContext(Dispatchers.Main) { app.vaultSetupOpen })
+            tapVersion()
+            val opened = withContext(Dispatchers.Main) {
+                assertEquals(Screen.VaultSetup,app.nav.top)
+                app.nav.entries.last().id
+            }
+            repeat(4) { tapVersion() }
+            delay(600)
+            assertEquals("Extra taps dismissed the passphrase sheet in style $kind",opened,
+                withContext(Dispatchers.Main) { app.nav.entries.lastOrNull()?.id })
+            node(tr(R.string.ui_passphrase))
+            if (kind == 1) {
+                var cancel = node(tr(R.string.ui_cancel))
+                while (!cancel.isClickable) cancel = cancel.parent ?: error("Missing cancel action")
+                assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            } else instrument.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            await { app.nav.top == Screen.Settings(SettingsPage.ABOUT) }
+        }
     }
 
     @Test fun controlsKeepTheirActionsAndTouchTargetsAcrossStyles() = runBlocking<Unit> {

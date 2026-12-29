@@ -169,7 +169,10 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                     SettingsPage.UPDATE_MIRRORS -> UpdateMirrorSettings(app)
                     SettingsPage.ABOUT -> Group {
                         ValueRow(tr(R.string.ui_version),BuildConfig.VERSION_NAME,chevron = false) {
-                            val now = System.currentTimeMillis(); taps = if (now-lastTap < 600) taps+1 else 1; lastTap = now
+                            if (app.vaultSetupOpen) return@ValueRow
+                            val now = android.os.SystemClock.uptimeMillis()
+                            taps = if (now-lastTap < 600) taps+1 else 1
+                            lastTap = now
                             if (taps >= 7) { taps = 0; app.vaultSetupOpen = true }
                         }
                         ValueRow(tr(R.string.update_check),"") { app.openSettings(SettingsPage.UPDATE); app.updater.check() }

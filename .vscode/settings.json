@@ -1,0 +1,14 @@
+{
+    "files.watcherExclude": {
+        "**/build/**": true,
+        "**/.gradle/**": true,
+        "**/.kotlin/**": true,
+        "**/.hvigor/**": true
+    },
+    "files.exclude": {
+        "**/build": true,
+        "**/.gradle": true,
+        "**/.kotlin": true,
+        "**/.hvigor": true
+    }
+}

@@ -299,7 +299,10 @@ fun VaultSetupSheet(app: AppState) {
             confirmButton = { TextButton(onClick = { confirmation = null; configure(action == 2) }) { Text(tr(R.string.ui_ok),color = c.danger) } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text(tr(R.string.ui_cancel)) } })
     }
-    VeilSheet({ if (!busy) app.vaultSetupOpen = false }) {
+    // After the seventh tap the version row is behind the scrim. Ignore the rest of the burst.
+    val fromVersion = app.settingsPage == SettingsPage.ABOUT
+    fun dismiss() { if (!busy) app.vaultSetupOpen = false }
+    VeilSheet(::dismiss, dismissOnClickOutside = !fromVersion) {
         Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = D.s4), verticalArrangement = Arrangement.spacedBy(D.s2)) {
             Text(tr(R.string.ui_passphrase), style = T.title, color = c.text, modifier = Modifier.padding(vertical = D.s1))
             FieldBox { PrivateField(current, { current = it }, Modifier.fillMaxWidth(), hint = tr(R.string.ui_current_passphrase_leave_empty_for_first_setup), kind = FieldKind.Password) }
@@ -311,7 +314,10 @@ fun VaultSetupSheet(app: AppState) {
                 message ?: tr(R.string.ui_enter_the_passphrase_in_the_address_bar_to_open_this_space_avoid_com),
                 style = T.caption, color = if (message != null) c.accent else c.textDim,
             )
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (fromVersion) TextButton(enabled = !busy, onClick = ::dismiss) {
+                    Text(tr(R.string.ui_cancel), style = T.bodyStrong, color = c.textDim)
+                }
                 TextButton(enabled = !busy, onClick = {
                     when {
                         !unlockingBackup && next.trim().length < Vault.MIN_LEN -> message = tr(R.string.ui_use_at_least_characters_for_the_new_passphrase ,(Vault.MIN_LEN).toString())
