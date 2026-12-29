@@ -1,5 +1,6 @@
 package app.veil.ui
 
+import app.veil.browser.SYSTEM_WEBVIEW
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -226,7 +227,7 @@ private val uboGroups = listOf(
                 }
             } }
         }
-        item { Group(tr(R.string.ubo_advanced)) { ListRow(tr(R.string.ubo_open_dashboard),onClick = { app.openUboDashboard() }) } }
+        if (!SYSTEM_WEBVIEW) item { Group(tr(R.string.ubo_advanced)) { ListRow(tr(R.string.ubo_open_dashboard),onClick = { app.openUboDashboard() }) } }
     }
     if (interval) {
         val values = listOf(1,6,12,24,72,168)

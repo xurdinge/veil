@@ -9,16 +9,16 @@ import androidx.exifinterface.media.ExifInterface
 import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.File
 
 data class RecognizedText(val text:String,val bounds:RectF)
 data class TextFrame(val width:Int,val height:Int,val blocks:List<RecognizedText>)
 
-/** Single worker owns this instance. Only immutable OCR model files are written to disk. */
-class TextRecognition(private val context:Context):AutoCloseable {
+/** Single worker owns this instance. Recognition never starts a network request. */
+class TextRecognition(context:Context):AutoCloseable {
+    private val files=OcrFiles(context)
     companion object {
-        val sources=listOf("en","zh-Hans","zh-Hant","ja","ko","ru")
-        private val models=mapOf("en" to "eng","zh-Hans" to "chi_sim","zh-Hant" to "chi_tra","ja" to "jpn","ko" to "kor","ru" to "rus")
+        internal val models=mapOf("en" to "eng","zh-Hans" to "chi_sim","zh-Hant" to "chi_tra","ja" to "jpn","ko" to "kor","ru" to "rus")
+        val sources=models.keys.toList()
         private val hyphenBreak=Regex("([A-Za-z])-\\s*\\n\\s*([a-z])")
         private val cjkSpaces=Regex("([\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff]) +([\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff])")
         private val beforeCjkPunct=Regex(" +([，。！？；：、）》」』】])")
@@ -126,26 +126,17 @@ class TextRecognition(private val context:Context):AutoCloseable {
     private var language=""
     private fun model(code:String):String {
         val name=requireNotNull(models[code])
-        val directory=File(context.noBackupFilesDir,"ocr/tessdata").apply{mkdirs()}
-        for(id in listOf(name,"eng").distinct()){
-            val file=File(directory,"$id.traineddata")
-            if(!file.isFile){
-                val temporary=File(directory,"$id.tmp")
-                try{
-                    context.assets.open("ocr/$id.traineddata").use{input->temporary.outputStream().use(input::copyTo)}
-                    check(temporary.renameTo(file))
-                }finally{temporary.delete()}
-            }
-        }
-        return if(name=="eng")name else "$name+eng"
+        check(files.verified(files.packs.getValue(name)))
+        return if(name!="eng" && files.verified(files.packs.getValue("eng"))) "$name+eng" else name
     }
     suspend fun read(bitmap:Bitmap,source:String):TextFrame {
         currentCoroutineContext().ensureActive()
         if(language!=source){
             close()
+            val languages=model(source)
             val engine=TessBaseAPI()
             synchronized(lifetime){api=engine}
-            check(engine.init(File(context.noBackupFilesDir,"ocr").absolutePath,model(source),TessBaseAPI.OEM_LSTM_ONLY))
+            check(engine.init(files.root.absolutePath,languages,TessBaseAPI.OEM_LSTM_ONLY))
             engine.setVariable("user_defined_dpi","150")
             language=source
         }

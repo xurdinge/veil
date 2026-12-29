@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"認識した原文を見る"</string>
     <string name="scan_translation_copy_paragraph">"この段落をコピー"</string>
     <string name="scan_translation_reset_zoom">"拡大をリセット"</string>
+    <string name="scan_ocr_packs">"文字認識パック"</string>
+    <string name="scan_ocr_pack_required">"文字認識パックが必要です"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>

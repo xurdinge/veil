@@ -1,0 +1,13 @@
+<resources>
+    <string name="lite_default_webview">Default (Android WebView)</string>
+    <string name="lite_profile_required">Update Android System WebView to isolate browsing data</string>
+    <string name="lite_system_dns">System DNS</string>
+    <string name="lite_page_blocked">Blocked on this page</string>
+    <string name="lite_hide_element">Hide an element</string>
+    <string name="lite_block_site">Block ads on this site</string>
+    <string name="lite_privacy">Android WebView manages website storage. Isolated profiles can write temporary data to disk. Veil Lite clears these profiles on cleanup or on the next launch. Translation runs on the device. When you choose to download a language pack, Veil Lite connects to Mozilla without sending the text or photos.</string>
+    <string name="lite_network">Web pages, searches, downloads, playback and link parsing contact the sites involved. Rule updates contact subscription providers. OCR packs are downloaded from jsDelivr or GitHub. App updates use GitHub or selected mirrors. BT connects to trackers and peers that can see your IP address. DNS and safe browsing depend on Android and the installed WebView.</string>
+    <string name="lite_dns_active">Active</string>
+    <string name="lite_dns_inactive">Inactive</string>
+    <string name="lite_dns_guide">Veil Lite follows Android Private DNS. This row shows the current network status. Tap it to open system settings. Changes affect other apps too. Android 9 or later is required.</string>
+</resources>

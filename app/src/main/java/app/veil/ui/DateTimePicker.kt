@@ -11,7 +11,6 @@ import app.veil.R
 import app.veil.browser.UiRequest
 import app.veil.core.tr
 import app.veil.ui.theme.*
-import org.mozilla.geckoview.GeckoSession.PromptDelegate.DateTimePrompt
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -37,10 +36,10 @@ import java.util.Locale
     val date = rememberDatePickerState(initialSelectedDateMillis = initialDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
         yearRange = 1..9999,initialDisplayMode = if (compact) DisplayMode.Input else DisplayMode.Picker,selectableDates = selectable)
     val time = rememberTimePickerState(initialTime.hour,initialTime.minute,is24Hour = true)
-    var pickingTime by remember(request.id) { mutableStateOf(request.kind == DateTimePrompt.Type.TIME) }
+    var pickingTime by remember(request.id) { mutableStateOf(request.kind == app.veil.browser.DateKind.TIME) }
     var selectedDate by remember(request.id) { mutableStateOf(initialDate) }
     val chosenTime = LocalTime.of(time.hour,time.minute)
-    val withinTimeRange = if (request.kind == DateTimePrompt.Type.TIME) {
+    val withinTimeRange = if (request.kind == app.veil.browser.DateKind.TIME) {
         val minimum = runCatching { LocalTime.parse(request.min.orEmpty()) }.getOrNull()
         val maximum = runCatching { LocalTime.parse(request.max.orEmpty()) }.getOrNull()
         if (minimum != null && maximum != null && minimum > maximum) chosenTime >= minimum || chosenTime <= maximum
@@ -63,10 +62,10 @@ import java.util.Locale
         VeilTextButton(enabled = if (pickingTime) withinTimeRange else date.selectedDateMillis?.let(selectable::isSelectableDate) == true,onClick = {
             if (pickingTime) {
                 val value = String.format(Locale.ROOT,"%02d:%02d",time.hour,time.minute)
-                reply(if (request.kind == DateTimePrompt.Type.TIME) value else "$selectedDate"+"T"+value)
+                reply(if (request.kind == app.veil.browser.DateKind.TIME) value else "$selectedDate"+"T"+value)
             } else {
                 val day = java.time.Instant.ofEpochMilli(date.selectedDateMillis!!).atZone(ZoneOffset.UTC).toLocalDate()
-                if (request.kind == DateTimePrompt.Type.DATE) reply(day.toString()) else { keyboard?.hide(); selectedDate = day; pickingTime = true }
+                if (request.kind == app.veil.browser.DateKind.DATE) reply(day.toString()) else { keyboard?.hide(); selectedDate = day; pickingTime = true }
             }
         }) { Text(tr(R.string.ui_ok)) }
     },dismissButton = { VeilTextButton(onClick = { reply(null) }) { Text(tr(R.string.ui_cancel)) } })

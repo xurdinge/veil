@@ -20,7 +20,7 @@ public class CameraTranslationReleaseTest {
         File root=new File(context.getCacheDir(),"ocr-release-test");
         File directory=new File(root,"tessdata");assertTrue(directory.mkdirs()||directory.isDirectory());
         File model=new File(directory,"eng.traineddata");
-        try(InputStream input=context.getAssets().open("ocr/eng.traineddata");FileOutputStream output=new FileOutputStream(model)){
+        try(InputStream input=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("ocr/eng.traineddata");FileOutputStream output=new FileOutputStream(model)){
             byte[] buffer=new byte[65536];int count;while((count=input.read(buffer))>=0)output.write(buffer,0,count);
         }
         Bitmap image=Bitmap.createBitmap(1000,300,Bitmap.Config.ARGB_8888);

@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"檢視辨識原文"</string>
     <string name="scan_translation_copy_paragraph">"複製此段"</string>
     <string name="scan_translation_reset_zoom">"重設縮放"</string>
+    <string name="scan_ocr_packs">"文字辨識套件"</string>
+    <string name="scan_ocr_pack_required">"需要文字辨識套件"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>

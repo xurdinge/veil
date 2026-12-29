@@ -2,7 +2,6 @@ package app.veil.browser
 
 import app.veil.R
 import app.veil.core.tr
-import org.mozilla.geckoview.GeckoSession
 
 /**
  * Everything that needs a dialog or a sheet from the UI. The Browser queues these; the UI shows
@@ -79,4 +78,4 @@ interface Host {
 }
 
 /** Lets the UI find the tab for a session coming back from Gecko. */
-internal fun List<Tab>.of(session: GeckoSession) = firstOrNull { it.session === session }
+internal fun List<Tab>.of(session: WebSession) = firstOrNull { it.session === session }

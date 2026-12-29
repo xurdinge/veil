@@ -41,7 +41,7 @@ class ShareResolver(private val fetcher:Fetcher) {
             LinkMedia(Resource(response.response.uri,mime,size,kind,emptyMap(),address,name,private),name)
         } finally {fetcher.release(owner,response)}
     }
-    suspend fun resolve(owner:String,text:String,private:Boolean,session:org.mozilla.geckoview.GeckoSession?=null,sessionPage:String?=null):LinkResult=withContext(Dispatchers.IO) {
+    suspend fun resolve(owner:String,text:String,private:Boolean,session:app.veil.browser.WebSession?=null,sessionPage:String?=null):LinkResult=withContext(Dispatchers.IO) {
         val input=DownloadLink.extract(text)
         val platform=DownloadLink.platform(input)?:throw LinkFailure(LinkError.UNSUPPORTED)
         if(platform==SharePlatform.DOUYIN&&session!=null&&sessionPage!=null){

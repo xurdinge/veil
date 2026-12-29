@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import app.veil.R
 import app.veil.core.tr
 import app.veil.scan.RecognizedText
+import app.veil.scan.OcrPacks
 import app.veil.scan.TextFrame
 import app.veil.ui.theme.*
 import app.veil.ui.theme.VeilButton as Button
@@ -478,6 +481,29 @@ private fun TranslationParagraphList(
 }
 
 @Composable
+internal fun OcrPackPrompt(packs: OcrPacks, code: String, language: String) {
+    val pack = packs.catalog[code]
+    if (pack == null) {
+        CenteredStatus(tr(R.string.ui_loading), loading = true)
+        return
+    }
+    val downloading = packs.active == code
+    val error = packs.errors[code]
+    CenteredStatus(
+        tr(if (downloading) R.string.ui_downloading else error ?: R.string.scan_ocr_pack_required),
+        tr(R.string.scan_ocr_pack_details, language, fileSize(pack.bytes)),
+    ) {
+        if (downloading) {
+            OcrDownloadProgress(packs.progress)
+            TextButton(onClick = packs::cancel, modifier = Modifier.heightIn(min = D.touch)) { Text(tr(R.string.ui_cancel)) }
+        } else Button(onClick = { packs.change(pack) }, enabled = packs.active == null,
+            modifier = Modifier.heightIn(min = D.touch), shape = RoundedCornerShape(S.card)) {
+            Text(tr(if (error == null) R.string.ui_download_action else R.string.ui_retry))
+        }
+    }
+}
+
+@Composable
 private fun CenteredStatus(
     title: String,
     caption: String? = null,
@@ -486,7 +512,7 @@ private fun CenteredStatus(
 ) {
     val c = C.c
     Column(
-        Modifier.fillMaxSize().styleSurface(outline = S.current.eink).padding(D.s6),
+        Modifier.fillMaxSize().styleSurface(outline = S.current.eink).verticalScroll(rememberScrollState()).padding(D.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

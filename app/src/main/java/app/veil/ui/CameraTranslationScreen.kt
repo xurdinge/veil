@@ -94,6 +94,10 @@ internal fun CameraTranslationScreen(app: AppState, request: ScanRequest, onScan
     var copiedToken by remember { mutableIntStateOf(0) }
     var copiedFeedback by remember { mutableStateOf(false) }
     val recognition = remember { TextRecognition(context.applicationContext) }
+    val packs = app.ocrPacks
+    val modelCode = TextRecognition.models.getValue(source)
+    val ocrReady = modelCode in packs.installed
+    LaunchedEffect(packs) { packs.refresh() }
     val gate = remember { Mutex() }
     val busy = ocrBusy || translateBusy
 
@@ -181,18 +185,18 @@ internal fun CameraTranslationScreen(app: AppState, request: ScanRequest, onScan
         }
     }
     // Stage 1: OCR only re-runs when the image or source language changes.
-    DisposableEffect(picture, source, resumed, ocrAttempt) { onDispose { recognition.stop() } }
-    LaunchedEffect(picture, source, resumed, ocrAttempt) {
+    DisposableEffect(picture, source, resumed, ocrAttempt, ocrReady) { onDispose { recognition.stop() } }
+    LaunchedEffect(picture, source, resumed, ocrAttempt, ocrReady) {
         recognized = null; translated = emptyList(); missing = false; ocrError = null; translateError = null; selectedBlock = null
         val bitmap = picture
-        if (bitmap == null || !resumed) { ocrBusy = false; return@LaunchedEffect }
+        if (bitmap == null || !resumed || !ocrReady) { ocrBusy = false; return@LaunchedEffect }
         ocrBusy = true
         try {
             val frame = withContext(Dispatchers.Default) { gate.withLock { recognition.read(bitmap, source) } }
             ensureActive(); recognized = frame
             if (frame.blocks.isEmpty()) ocrError = tr(R.string.scan_translation_no_text)
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { ocrError = tr(R.string.scan_translation_failed) }
+        catch (_: Exception) { ocrError = tr(R.string.scan_translation_failed); packs.refresh() }
         finally { if (currentCoroutineContext().isActive) ocrBusy = false }
     }
     // Stage 2: Translation reuses recognized blocks when switching target language or downloading packs.
@@ -315,7 +319,9 @@ internal fun CameraTranslationScreen(app: AppState, request: ScanRequest, onScan
                                     { idx -> selectedBlock = if (selectedBlock == idx) null else idx }, mod)
                             }
                             val resultPane: @Composable (Modifier) -> Unit = { mod ->
-                                TranslationResultPane(
+                                if (!ocrReady) Box(mod) {
+                                    OcrPackPrompt(packs, modelCode, app.translations.label(source))
+                                } else TranslationResultPane(
                                     viewMode = viewMode, onViewMode = { viewMode = it },
                                     frame = recognized, translated = translated,
                                     selectedBlock = selectedBlock, onSelectBlock = { idx -> selectedBlock = if (selectedBlock == idx) null else idx },

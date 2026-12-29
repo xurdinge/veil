@@ -1,5 +1,7 @@
 package app.veil.ui
 
+import app.veil.browser.SYSTEM_WEBVIEW
+
 import app.veil.R
 import app.veil.core.tr
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.veil.AppState
 import app.veil.browser.Tab
 import app.veil.core.Engine
+import app.veil.scan.TextRecognition
 import app.veil.ui.theme.*
 import app.veil.ui.theme.VeilAlertDialog as AlertDialog
 import kotlinx.coroutines.launch
@@ -45,7 +48,7 @@ fun TranslationSettings(app: AppState) {
         else if (model.models.none { it.isDownloaded == true }) ListRow(model.error ?: tr(R.string.ui_no_language_packs_yet))
         if (model.error != null) ListRow(tr(R.string.ui_retry),onClick = { scope.launch { model.load() } })
     }
-    val available = model.models.filter { !it.isDownloaded && it.language.code in model.commonLanguages }.sortedBy { model.commonLanguages.indexOf(it.language.code) }
+    val available = model.models.filter { !it.isDownloaded && (SYSTEM_WEBVIEW || it.language.code in model.commonLanguages) }.sortedBy { model.commonLanguages.indexOf(it.language.code) }
     if (available.isNotEmpty()) Group(tr(R.string.ui_available_to_install)) {
         available.forEach { entry ->
             val code = entry.language.code
@@ -67,6 +70,7 @@ fun TranslationSettings(app: AppState) {
             }
         }
     }
+    OcrPackSettings(app)
     when (picker) {
         "target" -> PickDialog(tr(R.string.ui_target_language),model.targets.map { model.label(it.code) },model.targets.indexOfFirst { it.code == p.translationTarget },{ picker = null }) {
             p.translationTarget = model.targets[it].code
@@ -79,6 +83,45 @@ fun TranslationSettings(app: AppState) {
                     SwitchRow(model.label(language.code),language.code in excluded) { enabled ->
                         p.translationExcluded = (if (enabled) excluded+language.code else excluded-language.code).joinToString(",")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OcrDownloadProgress(fraction: Float) {
+    if (fraction > 0f) {
+        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = C.c.accent)
+    } else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = C.c.accent)
+}
+
+@Composable
+private fun OcrPackSettings(app: AppState) {
+    val packs = app.ocrPacks
+    LaunchedEffect(packs) { packs.refresh() }
+    Group(tr(R.string.scan_ocr_packs)) {
+        for ((language, code) in TextRecognition.models) {
+            val pack = packs.catalog[code] ?: continue
+            val installed = code in packs.installed
+            val downloading = packs.active == code && !installed
+            val error = packs.errors[code]
+            Column {
+                ListRow(app.translations.label(language), modifier = Modifier.heightIn(min = D.bar+D.s2),
+                    caption = error?.let { tr(it) } ?: fileSize(pack.bytes), trailing = {
+                        OutlinedButton(enabled = packs.active == null || downloading,
+                            onClick = { if (downloading) packs.cancel() else packs.change(pack, installed) },
+                            modifier = Modifier.heightIn(min = D.touch), shape = RoundedCornerShape(S.card)) {
+                            Text(tr(when {
+                                downloading -> R.string.ui_cancel
+                                installed -> R.string.ui_delete
+                                error != null -> R.string.ui_retry
+                                else -> R.string.ui_download_action
+                            }), color = if (installed) C.c.danger else C.c.accent)
+                        }
+                    })
+                if (downloading) Box(Modifier.fillMaxWidth().padding(horizontal = D.s4).padding(bottom = D.s3)) {
+                    OcrDownloadProgress(packs.progress)
                 }
             }
         }

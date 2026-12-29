@@ -1,0 +1,432 @@
+{
+  "ar_en": {
+    "lex": {
+      "file": "5fef8e32-9215-4eda-b63d-b4105b9820f6.zst",
+      "hash": "0dc3d51a8e41da0ee6f53784e04b2cd044e20e15f15b09aa9c1d96047de803b4",
+      "raw": 4627200,
+      "size": 1623998
+    },
+    "model": {
+      "file": "c1fc44d3-7b80-415e-9b74-57c4ee027559.zst",
+      "hash": "beed6b0da7378dfe256a9c0604a0d07dcb2b9ad4ce5295ac1ea6f1c5815eed65",
+      "raw": 31561787,
+      "size": 22770191
+    },
+    "vocab": {
+      "file": "324af319-7174-4574-a0e5-dc047a78aa33.zst",
+      "hash": "4e7256a9b84ae2773a5b32a234418d1c111a018b9e1bf2580ad83972d5166687",
+      "raw": 860035,
+      "size": 349058
+    }
+  },
+  "de_en": {
+    "lex": {
+      "file": "87ba9213-f69e-4e31-9251-aa2e297d1f26.zst",
+      "hash": "a308bd1cae2bf372a352d2e37b9ba286616d2cf386d14bdf848b54f8eb1d7408",
+      "raw": 4945796,
+      "size": 1953706
+    },
+    "model": {
+      "file": "172680a0-ffd1-4c00-8b35-216898c4f462.zst",
+      "hash": "1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c",
+      "raw": 31561787,
+      "size": 21611407
+    },
+    "vocab": {
+      "file": "3187809f-ec68-4da1-8149-f9c4b0f36644.zst",
+      "hash": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+      "raw": 810073,
+      "size": 352776
+    }
+  },
+  "en_ar": {
+    "lex": {
+      "file": "6b7c1061-729a-44e3-858d-409a7061a704.zst",
+      "hash": "f5fe1d8d145e38b4c6fd9f7a35d0d5779388fa135743561e1d25e982d7191222",
+      "raw": 3139692,
+      "size": 1204697
+    },
+    "model": {
+      "file": "0d56ac93-c0ac-4854-b48e-09e38d51dace.zst",
+      "hash": "41dc919c1110508ad7f03ee53bbb28a54abd61d1b15bbc3fe51c5df5c9331016",
+      "raw": 31561787,
+      "size": 22272394
+    },
+    "vocab": {
+      "file": "371728a2-8c02-4528-bd76-4cd1c4e8f05e.zst",
+      "hash": "9f68a65a64d4c64ea41d94024160e1443ff51b6c7ba0a2f93e7702beaa0b1d25",
+      "raw": 863591,
+      "size": 351089
+    }
+  },
+  "en_de": {
+    "lex": {
+      "file": "7b8929f7-c5c2-4869-9193-12821a86354d.zst",
+      "hash": "a483b34d541dc8d4097cbfafbb188d68ee54d68368b96ed2e3d1e16bcfad40aa",
+      "raw": 4347672,
+      "size": 1696246
+    },
+    "model": {
+      "file": "210d5dea-12cc-4960-9f6a-aa21740c6735.zst",
+      "hash": "db0fa25f3767efdf913ad7d213adf51702a87fb9b07f5e6c64fc4dc13c2eb2cf",
+      "raw": 31561787,
+      "size": 22461496
+    },
+    "vocab": {
+      "file": "a850d21e-c220-45ea-b978-a826a9248e64.zst",
+      "hash": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+      "raw": 810073,
+      "size": 352776
+    }
+  },
+  "en_es": {
+    "lex": {
+      "file": "51318160-1249-451f-80fb-12e61f8c1def.zst",
+      "hash": "0dd2945dc8a5bbccad6fb1e1dfce137d363de839f4492cab717f60f1f38c09e6",
+      "raw": 4198436,
+      "size": 1687731
+    },
+    "model": {
+      "file": "1d705201-9be0-40c4-a0b4-18d1e3973777.zst",
+      "hash": "ce7ba731d3352d7e595d96ed4fac513744568eaf9a271daf90b5fa8fa33b195d",
+      "raw": 31561787,
+      "size": 22085725
+    },
+    "vocab": {
+      "file": "b2b5907b-8759-4cc8-a721-89c283e6e45b.zst",
+      "hash": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+      "raw": 816054,
+      "size": 348996
+    }
+  },
+  "en_fr": {
+    "lex": {
+      "file": "bff0d10a-d07a-4873-a5a7-a6b7af42bf86.zst",
+      "hash": "371c84ca05d528013638c4c19c24fb12a15cbe9208239e599498539467a0436e",
+      "raw": 4372936,
+      "size": 1703263
+    },
+    "model": {
+      "file": "570d07a3-d360-430f-bbb4-37d89715bcfb.zst",
+      "hash": "98c229b4f356565fec4cd9ba9374b1fa0216965addeef7ca250d4a3ed4a396eb",
+      "raw": 31561787,
+      "size": 22542574
+    },
+    "vocab": {
+      "file": "faa168f7-1b8d-4d29-9267-cc5e1bac3c73.zst",
+      "hash": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+      "raw": 814404,
+      "size": 348946
+    }
+  },
+  "en_ja": {
+    "lex": {
+      "file": "83e22dc9-40c4-4ac1-8c25-5d3877b5f628.zst",
+      "hash": "8954d5b63432366992b22ad2aaa11895e2643014835049fe677655540a705915",
+      "raw": 4128360,
+      "size": 1751977
+    },
+    "model": {
+      "file": "a01a5318-41c7-4266-8fe1-66c105d6d711.zst",
+      "hash": "f92259b9904812350b71f440c3328f3e2e856f31c1a3ab6002756380dd908e00",
+      "raw": 43849787,
+      "size": 32431590
+    },
+    "srcvocab": {
+      "file": "d10e4482-b9ba-4565-ab44-5ba3cebcf94b.zst",
+      "hash": "dd1e93d625d9a8d8a42f75255343f302ea37527933eda1a490652b66a7408a64",
+      "raw": 796275,
+      "size": 345747
+    },
+    "trgvocab": {
+      "file": "e54d177c-1131-4fbf-90ea-6741a98d6675.zst",
+      "hash": "5384abf34f0e1298f795bd14909a577272059041e60f91a5eb10500e35d0ee98",
+      "raw": 827144,
+      "size": 361180
+    }
+  },
+  "en_ko": {
+    "lex": {
+      "file": "81fc59a3-084c-4885-86d3-6636ab74ae79.zst",
+      "hash": "d98258e56fd35c59555836286aeb4278df8275ee8b5eed314003d0895e93cc40",
+      "raw": 6449612,
+      "size": 2451078
+    },
+    "model": {
+      "file": "bcc59468-c032-43c4-9539-6e14fc2707f3.zst",
+      "hash": "27a1ff5306d9325192e19bec69ad7ca870208937701602cdd259f49d53353fe6",
+      "raw": 43849787,
+      "size": 33362245
+    },
+    "srcvocab": {
+      "file": "16b94e20-f11a-49fe-81fd-762d86b5ad69.zst",
+      "hash": "5d8d6196ece8c45747b78dfeea1364dc4097271ff04aea81364aa6133c080d50",
+      "raw": 791280,
+      "size": 345003
+    },
+    "trgvocab": {
+      "file": "727c6d70-15ca-4e86-8310-d6303efbb893.zst",
+      "hash": "0e9e37fe978a94ffa908180719517121d95b751012306976edf4e64f246ba78c",
+      "raw": 815353,
+      "size": 348381
+    }
+  },
+  "en_pt": {
+    "lex": {
+      "file": "94532a3d-b009-4b56-9ffb-213a052c22fe.zst",
+      "hash": "c51d8fa1524a4fd70ac32dc6ef8df2a7683ec8da1b7888ef0b82dc1fcbafd14b",
+      "raw": 3970340,
+      "size": 1588521
+    },
+    "model": {
+      "file": "90cb3b8f-d3bd-4584-9b49-f3072a952582.zst",
+      "hash": "b6ae4dfe27a5fd5bfaaeb4d84c4297e69c83a329e7eb26ae6ceefafe5ab541c9",
+      "raw": 31561787,
+      "size": 22901341
+    },
+    "vocab": {
+      "file": "1ae15c1a-90b6-4c32-8dfa-50dbb710904c.zst",
+      "hash": "5b2ef32ade5c06aa3503186dc8c73e0ff21374e097a071f04d73f8bb1ab0e052",
+      "raw": 816726,
+      "size": 348792
+    }
+  },
+  "en_ru": {
+    "lex": {
+      "file": "c846c29f-b9e0-465d-b74f-de3e022de8c7.zst",
+      "hash": "d7998ec23c850255c2436bab1a248944877f63bf1842e02f67e50807d172b1bf",
+      "raw": 2774540,
+      "size": 1013057
+    },
+    "model": {
+      "file": "bcb1b4a7-3a6a-4974-86f6-76f39b1adf28.zst",
+      "hash": "a55b2af86653d6e5f4501c674f3806535734f93540e83db19bffdafe456d0887",
+      "raw": 31561787,
+      "size": 21044601
+    },
+    "vocab": {
+      "file": "e88102cf-1664-482e-a1f2-a5e1390e2584.zst",
+      "hash": "088a38d8b5faf6315b284e3088714f70a8c79438496b15826b6c62496503c447",
+      "raw": 904455,
+      "size": 345737
+    }
+  },
+  "en_zh-Hans": {
+    "lex": {
+      "file": "900beaed-2dba-4a88-ad7c-852ec9e73f6a.zst",
+      "hash": "c7e4b2ee202e6cf526d07f9c5a47b759ba32b0b42a5353d3db4ee1ff3bfb5217",
+      "raw": 6506248,
+      "size": 2499275
+    },
+    "model": {
+      "file": "321191b6-2c42-4bca-84ec-b7b074b67bd6.zst",
+      "hash": "f0c96e546b0af7c1fe84647d450b1eba0b0591c167e1ead135b334e4b54f6e08",
+      "raw": 43849787,
+      "size": 32923790
+    },
+    "srcvocab": {
+      "file": "83278466-fec4-4944-a99d-c2372fa9de88.zst",
+      "hash": "ec495ad8f0c80ba4eae5ac3b9a8e2ccb4a3a7becb1992efcfea5f4653ffdece1",
+      "raw": 806952,
+      "size": 348078
+    },
+    "trgvocab": {
+      "file": "84236654-1b66-42fc-9ba2-74c37f27e5eb.zst",
+      "hash": "25c6c984a7556cb6478b9f1748ff68d8fd433c0e7d472bfdbd4d64a2dffa21f1",
+      "raw": 772004,
+      "size": 354994
+    }
+  },
+  "en_zh-Hant": {
+    "lex": {
+      "file": "2fbf2d3e-9917-4564-8348-0bc0356de46c.zst",
+      "hash": "efbff0226db207c2b698b711025e8a11c19ea66fc1cea816a6d182d2d3efff9d",
+      "raw": 4057188,
+      "size": 1726096
+    },
+    "model": {
+      "file": "c21ec952-90bb-42dc-b245-7b73e90df282.zst",
+      "hash": "8563ada56a7a07323979057d9185e69eec530f70dbc06c1001089cb3f4c01c9f",
+      "raw": 43849787,
+      "size": 32758465
+    },
+    "srcvocab": {
+      "file": "103d9764-f969-4c25-9ac9-ac08bc628e07.zst",
+      "hash": "00736ec54a77532dd7c3f0c1473ed71503260465d67dc5c10d8096317ba932e4",
+      "raw": 803694,
+      "size": 346110
+    },
+    "trgvocab": {
+      "file": "349beae6-80c3-4e87-bfcb-4963d8f58882.zst",
+      "hash": "41c1ce6c9e1fa4eb330dcef5abe718d2c32574d4c6a43dd37b2f22ad9907154b",
+      "raw": 751671,
+      "size": 350477
+    }
+  },
+  "es_en": {
+    "lex": {
+      "file": "64f16997-3cf3-4cc8-a069-b143760b1173.zst",
+      "hash": "5c3aae52d8fddeb2e09098171cdecf059ea453474633edcebc77375b04cbcaee",
+      "raw": 4636248,
+      "size": 1880457
+    },
+    "model": {
+      "file": "fccccf6a-6d29-407d-82a5-0cf73b23d892.zst",
+      "hash": "7d1a512f3d3c420a0d87e52dccf6c83bf7eba7f4c54608824d3f86b757993a3e",
+      "raw": 31561787,
+      "size": 22849210
+    },
+    "vocab": {
+      "file": "2239f64b-dfc4-41c1-9e06-d532dce7b246.zst",
+      "hash": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+      "raw": 816054,
+      "size": 348996
+    }
+  },
+  "fr_en": {
+    "lex": {
+      "file": "7238348a-b118-40f8-9e17-327fb54b2dc8.zst",
+      "hash": "97d54df5179b2c7909eb075367765829f6a17ac2304ba3dba28accff09fe26e2",
+      "raw": 4824120,
+      "size": 1959170
+    },
+    "model": {
+      "file": "3a84a714-bfc7-4e52-81a1-b08d5d9421d2.zst",
+      "hash": "aba908645fa802706cf9ab0bcbf95a6b1ff1281e65402c9225893c923bd73f9a",
+      "raw": 31561787,
+      "size": 22712124
+    },
+    "vocab": {
+      "file": "671f09a0-12a2-436e-94d8-2575a4594c2a.zst",
+      "hash": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+      "raw": 814404,
+      "size": 348946
+    }
+  },
+  "ja_en": {
+    "lex": {
+      "file": "55f9a9f0-891f-448b-85b7-d62488b45b1e.zst",
+      "hash": "571403c44adfa4d545e9e4d537e0e7e56ab6bc3858669db7545c70b0bf39f31e",
+      "raw": 9348172,
+      "size": 3359102
+    },
+    "model": {
+      "file": "74c6f502-909a-4683-a5f3-e1283ad086a9.zst",
+      "hash": "dadb385632174c77ab57c130c9e3cab1cd1a6874fe85b799a8b0af439fe78c91",
+      "raw": 43977787,
+      "size": 31973916
+    },
+    "vocab": {
+      "file": "9c331ae2-c079-425a-908b-c1a3192dcfaa.zst",
+      "hash": "f41f32e36f879643a47fedbd0616fa12f416da62e23af8620ee4fc7705217acc",
+      "raw": 1443222,
+      "size": 617539
+    }
+  },
+  "ko_en": {
+    "lex": {
+      "file": "fbd16dc3-f550-4754-9b0b-ba88120ff8cc.zst",
+      "hash": "e09289af785ede03003a4ba0671095711211e203a0c10b966be0bb61d7c62010",
+      "raw": 8617516,
+      "size": 3119058
+    },
+    "model": {
+      "file": "f4de8251-2ac0-4a4d-b0d4-d229ef050314.zst",
+      "hash": "439031098a88a1975b0d3bfaccf99ea5a6c8448345a54e64ac9e1f032af07e7f",
+      "raw": 43977787,
+      "size": 31458175
+    },
+    "vocab": {
+      "file": "38107fa5-ef4b-4eb8-b6a7-8ef468b61121.zst",
+      "hash": "0ada2b1c9fde85c727ee88d702d1444f9ae427fa85a5bc269035b936ba4a6673",
+      "raw": 1410063,
+      "size": 595536
+    }
+  },
+  "pt_en": {
+    "lex": {
+      "file": "35d7b065-8aca-4f7e-82dd-9b2cc287a7f6.zst",
+      "hash": "30d224e25a2e1bdc3aa31af7398f4e317d96d71d463efe3284d4aef230f951c7",
+      "raw": 4634492,
+      "size": 1850036
+    },
+    "model": {
+      "file": "193c17c2-1c17-4fd3-b810-7de7d376a4ea.zst",
+      "hash": "f2543035eb4e0cf7814d373e7ae69a10d6b48bdcb47121b372ae7b796bbdf9e6",
+      "raw": 31561787,
+      "size": 22030075
+    },
+    "vocab": {
+      "file": "ae51a6b3-800f-4198-8b27-c805216f1979.zst",
+      "hash": "5b2ef32ade5c06aa3503186dc8c73e0ff21374e097a071f04d73f8bb1ab0e052",
+      "raw": 816726,
+      "size": 348792
+    }
+  },
+  "ru_en": {
+    "lex": {
+      "file": "20260901210123--a88cb304-587e-4b4f-8ae2-14c56187aa8d--7ca1a627-9daa-4458-b7a1-d06b83fd952b.zst",
+      "hash": "e22557093855eb6e81170ffd91512fa49eac4bd17ffb1159eedc4339c6638aca",
+      "raw": 4397908,
+      "size": 1553356
+    },
+    "model": {
+      "file": "20260901210120--f62bc4c8-4ab7-4393-ba90-c6424e407eed--df7c8cfe-6ab9-457c-940a-d4436ed73b9f.zst",
+      "hash": "7ea801682242498cb1ab3fcd7c17ed78d27849608cb9277781d27fe963b0c8bc",
+      "raw": 31561787,
+      "size": 22222762
+    },
+    "vocab": {
+      "file": "20260901210122--ae25ce40-fafe-4007-b46e-a6102be02380--869477ea-0384-4cda-be95-823dfc66f128.zst",
+      "hash": "db7d5931908ba7597ec12fcbab9109c5e254c582b1fe515e7d76ab2cd36388c6",
+      "raw": 952371,
+      "size": 366313
+    }
+  },
+  "zh-Hans_en": {
+    "lex": {
+      "file": "a2261cbe-7fe7-498d-a128-c08d918b42fc.zst",
+      "hash": "59d9e4341d8cd4403ea1d12fc54c6100c4f25a7529df1f21f3d35952808e7d45",
+      "raw": 9219192,
+      "size": 3427789
+    },
+    "model": {
+      "file": "8bb74789-fad9-40e0-8f49-d3e017106138.zst",
+      "hash": "37af47d465cd0bfdf5cf3c6452e860c6682519a7109f86c33cf5f332a3f4cfa4",
+      "raw": 43977787,
+      "size": 32186434
+    },
+    "vocab": {
+      "file": "369efa59-d98e-4aa9-8a91-363ba16c3ba7.zst",
+      "hash": "4f9c18c3665d995845a4e3ff71476a881a2c4257a5caf88a042237f4d1f14e58",
+      "raw": 1359697,
+      "size": 611595
+    }
+  },
+  "zh-Hant_en": {
+    "lex": {
+      "file": "931f8f78-1b3e-4c16-8514-2b17df2cf9cf.zst",
+      "hash": "45332eaa996fe1b1c00c1a9fe084dfa513d84fc963c02fa84a0e9d247593685f",
+      "raw": 6385944,
+      "size": 2360209
+    },
+    "model": {
+      "file": "32debe3a-b7f3-4e08-a771-e0cfa573d1fa.zst",
+      "hash": "5409128464ba483dcc9b8a9994a232fbc3499be55c1bfc3dafc21e8219285a45",
+      "raw": 43849787,
+      "size": 33343885
+    },
+    "srcvocab": {
+      "file": "981d1f3a-8b0f-4773-bde8-1fb82af4e654.zst",
+      "hash": "7f71a3343b2ba095545e64ad7799f5b1dae978ab5dbeea0702b6ec948654bde7",
+      "raw": 769669,
+      "size": 354022
+    },
+    "trgvocab": {
+      "file": "113f0d05-ad64-4311-b74f-9366f2a8c628.zst",
+      "hash": "48763c078bb47d9be23559a1e50971545874382fc68a51faa7a39c2ff922768b",
+      "raw": 812572,
+      "size": 347743
+    }
+  }
+}

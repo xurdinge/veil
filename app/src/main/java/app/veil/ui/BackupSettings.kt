@@ -1,5 +1,6 @@
 package app.veil.ui
 
+import app.veil.browser.SYSTEM_WEBVIEW
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -128,7 +129,7 @@ import java.io.ByteArrayOutputStream
             ValueRow(tr(R.string.backup_login_sites),LoginSites.read(doc.settings.getString("login_sites")).size.toString(),chevron = false) {}
             ValueRow(tr(R.string.backup_menu),tr(R.string.ui_on),chevron = false) {}
             ValueRow(tr(R.string.backup_adblock),tr(if (doc.ubo != null) R.string.ui_on else R.string.ui_off),chevron = false) {}
-            ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
+            if (!SYSTEM_WEBVIEW) ValueRow(tr(R.string.backup_credentials),if (doc.credentialSites.isNotEmpty()) tr(R.string.ui_on) else tr(R.string.ui_off),chevron = false) {}
             }
             doc.privateBookmarks?.let { ValueRow(tr(R.string.backup_private),it.size.toString(),chevron = false) {} }
         }
@@ -142,7 +143,7 @@ import java.io.ByteArrayOutputStream
             Group {
                 SwitchRow(tr(R.string.backup_identity_sites),options.identitySites,enabled = !busy) { options = options.copy(identitySites = it) }
                 if (app.vault.opened != null) SwitchRow(tr(R.string.backup_private),options.privateBookmarks,enabled = !busy) { options = options.copy(privateBookmarks = it) }
-                SwitchRow(tr(R.string.backup_credentials),options.credentials,enabled = !busy) { options = options.copy(credentials = it) }
+                if (!SYSTEM_WEBVIEW) SwitchRow(tr(R.string.backup_credentials),options.credentials,enabled = !busy) { options = options.copy(credentials = it) }
             }
         }
         Group {

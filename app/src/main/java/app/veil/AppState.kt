@@ -48,6 +48,7 @@ class AppState(context: Context) {
     var downloadSourceInput = ""
     var downloadSourceTabId:Long? = null
     val scope: CoroutineScope = MainScope()
+    internal val ocrPacks by lazy { app.veil.scan.OcrPacks(app.veil.scan.OcrFiles(appContext),scope) }
     val updater = app.veil.update.AppUpdater(context,scope,prefs)
     val einkDevice = app.veil.core.EinkDevices.matches(android.os.Build.MANUFACTURER,android.os.Build.BRAND,android.os.Build.MODEL)
     /** Every screen above the browser, in the order it was opened; back pops the last one. */
@@ -136,7 +137,7 @@ class AppState(context: Context) {
     private var findGeneration = 0L
     fun startFind() {
         findOwner = browser.current?.takeUnless { it.home }; finding = findOwner != null
-        findOwner?.session?.finder?.displayFlags = org.mozilla.geckoview.GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL
+        findOwner?.session?.finder?.displayFlags = app.veil.browser.WebSession.FINDER_DISPLAY_HIGHLIGHT_ALL
         if (findQuery.isNotEmpty()) updateFind(findQuery)
     }
     fun closeFind() {
@@ -154,7 +155,7 @@ class AppState(context: Context) {
         if (query.isEmpty()) {
             findCurrent = 0; findTotal = 0; finder.clear(); return
         }
-        finder.find(query, org.mozilla.geckoview.GeckoSession.FINDER_FIND_FORWARD).accept { res ->
+        finder.find(query, app.veil.browser.WebSession.FINDER_FIND_FORWARD).accept { res ->
             if (generation != findGeneration || tab !== browser.current || !finding) return@accept
             findCurrent = res?.current ?: 0
             findTotal = res?.total ?: 0
@@ -165,7 +166,7 @@ class AppState(context: Context) {
         val finder = tab.session.finder
         val generation = ++findGeneration
         if (findQuery.isEmpty()) return
-        val flags = if (backwards) org.mozilla.geckoview.GeckoSession.FINDER_FIND_BACKWARDS else org.mozilla.geckoview.GeckoSession.FINDER_FIND_FORWARD
+        val flags = if (backwards) app.veil.browser.WebSession.FINDER_FIND_BACKWARDS else app.veil.browser.WebSession.FINDER_FIND_FORWARD
         finder.find(null, flags).accept { res ->
             if (generation != findGeneration || tab !== browser.current || !finding) return@accept
             findCurrent = res?.current ?: 0
@@ -329,7 +330,7 @@ class AppState(context: Context) {
                             when { mime.startsWith("image/") -> app.veil.browser.ResourceKind.IMAGE; mime.startsWith("video/") -> app.veil.browser.ResourceKind.VIDEO
                                 mime.startsWith("audio/") -> app.veil.browser.ResourceKind.AUDIO; else -> app.veil.browser.ResourceKind.OTHER },
                             captured?.headers.orEmpty(), tab.url, tab.label, tab.vault)
-                        val body = response.body ?: error("body")
+                        val body = response.body
                         downloads.enqueue(resource, incoming = body, filename = app.veil.browser.Downloads.fileName(response))
                         accepted = true
                     }

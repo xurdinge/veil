@@ -9,8 +9,6 @@ import androidx.compose.runtime.*
 import app.veil.R
 import app.veil.core.*
 import org.json.JSONObject
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.WebExtension
 
 /** One document port per tab. Text crosses to native memory only for requested offline speech. */
 class PageTools(private val context: Context,private val prefs: Prefs) {
@@ -31,12 +29,12 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
     var isForeground: () -> Boolean = { true }
     private var textCallback: ((List<String>,String) -> Unit)? = null
     private var textRequest = 0L
-    private var port: WebExtension.Port? = null
+    private var port: DocumentPort? = null
     private var followUrl: String? = null
-    private var followPort: WebExtension.Port? = null
+    private var followPort: DocumentPort? = null
     private var minutes = 1
     private val main = Handler(Looper.getMainLooper())
-    private var owner: GeckoSession? = null
+    private var owner: WebSession? = null
     private var followGeneration = 0L
     private var frameGeneration = 0L
     private var followingStarted = false
@@ -46,14 +44,14 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
         else { cancelContinuation(); active = false; send("exit"); readerExited() }
     }
 
-    fun attach(session: GeckoSession,extension: WebExtension) {
+    fun attach(session: WebSession,extension: DocumentExtension) {
         owner = session
-        session.webExtensionController.setMessageDelegate(extension,object : WebExtension.MessageDelegate {
-            override fun onConnect(connected: WebExtension.Port) {
+        session.webExtensionController.setMessageDelegate(extension,object : DocumentListener {
+            override fun onConnect(connected: DocumentPort) {
                 if (!connected.sender.isTopLevel) { connected.disconnect(); return }
                 port = connected
-                connected.setDelegate(object : WebExtension.PortDelegate {
-                    override fun onPortMessage(message: Any,source: WebExtension.Port) {
+                connected.setDelegate(object : PortListener {
+                    override fun onPortMessage(message: Any,source: DocumentPort) {
                         if (source !== port) return
                         val msg = message as? JSONObject ?: return
                         when (msg.optString("type")) {
@@ -101,7 +99,7 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
                             "error" -> { cancelContinuation(); active = false; imageOpen = false; readerExited(); onError?.invoke() }
                         }
                     }
-                    override fun onDisconnect(source: WebExtension.Port) {
+                    override fun onDisconnect(source: DocumentPort) {
                         if (port === source) { port = null; if (followUrl == null) reset() }
                     }
                 })
@@ -110,7 +108,7 @@ class PageTools(private val context: Context,private val prefs: Prefs) {
         },"veilPageTools")
     }
     private fun readerExited() { textCallback = null; textRequest++; onExitReader?.invoke() }
-    private fun follow(session: GeckoSession,url: String) {
+    private fun follow(session: WebSession,url: String) {
         val generation = ++followGeneration
         val frameEpoch = frameGeneration
         followUrl = url.substringBefore('#'); followPort = port

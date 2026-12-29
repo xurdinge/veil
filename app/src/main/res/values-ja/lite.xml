@@ -1,0 +1,13 @@
+<resources>
+    <string name="lite_default_webview">既定（Android WebView）</string>
+    <string name="lite_profile_required">閲覧データを分離するには Android System WebView を更新してください</string>
+    <string name="lite_system_dns">システム DNS</string>
+    <string name="lite_page_blocked">このページでブロック</string>
+    <string name="lite_hide_element">要素を非表示</string>
+    <string name="lite_block_site">このサイトの広告をブロック</string>
+    <string name="lite_privacy">サイトデータはシステムの WebView が管理します。個別プロファイルの一時データはディスクに保存されることがあります。Veil Lite は消去時または次回起動時に一時プロファイルを削除します。翻訳は端末上で行われます。言語パックのダウンロード時に Mozilla に接続しますが、原文や写真は送信しません。</string>
+    <string name="lite_network">閲覧、検索、ダウンロード、再生、共有リンクの解析では対象サイトに接続します。ルール更新では配信元、文字認識パックでは jsDelivr または GitHub、アプリ更新では GitHub または選択したミラーに接続します。BT ではトラッカーやピアに IP アドレスが公開されます。DNS とセーフブラウジングは Android と WebView に依存します。</string>
+    <string name="lite_dns_active">有効</string>
+    <string name="lite_dns_inactive">無効</string>
+    <string name="lite_dns_guide">Veil Lite は Android のプライベート DNS を使用します。現在のネットワークでの状態が表示されます。タップするとシステム設定が開きます。変更は他のアプリにも適用されます。Android 9 以降が必要です。</string>
+</resources>

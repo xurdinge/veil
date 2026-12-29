@@ -14,10 +14,10 @@ import app.veil.ui.theme.*
         R.string.privacy_local_title to R.string.privacy_local_body,
         R.string.system_autofill to R.string.system_autofill_privacy,
         R.string.privacy_backup_title to R.string.privacy_backup_body,
-        R.string.privacy_network_title to R.string.privacy_network_body,
+        R.string.privacy_network_title to if (app.veil.browser.SYSTEM_WEBVIEW) R.string.lite_network else R.string.privacy_network_body,
         R.string.privacy_permissions_title to R.string.privacy_permissions_body,
         R.string.privacy_media_title to R.string.privacy_media_body,
-        R.string.privacy_clear_title to R.string.privacy_clear_body,
+        R.string.privacy_clear_title to if (app.veil.browser.SYSTEM_WEBVIEW) R.string.lite_privacy else R.string.privacy_clear_body,
         R.string.privacy_choices_title to R.string.privacy_choices_body,
     ) else listOf(
         R.string.terms_scope_title to R.string.terms_scope_body,
@@ -31,7 +31,7 @@ import app.veil.ui.theme.*
             .withLocale(app.veil.core.AppLanguage.locale).format(java.time.LocalDate.of(2026,12,if (privacy) 12 else 3))),style = T.caption,color = C.c.textDim)
         sections.forEach { (heading,body) ->
             Text(tr(heading),style = T.bodyStrong,color = C.c.text,modifier = Modifier.padding(top = D.s6,bottom = D.s2))
-            Text(tr(body),style = T.body.copy(lineHeight = T.body.fontSize * 1.6f),color = C.c.text)
+            Text(if (app.veil.browser.SYSTEM_WEBVIEW && body == R.string.terms_components_body) tr(body).replace("GeckoView","Android WebView").replace("uBlock Origin","uAssets") else tr(body),style = T.body.copy(lineHeight = T.body.fontSize * 1.6f),color = C.c.text)
         }
     }
 }

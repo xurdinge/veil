@@ -21,6 +21,7 @@ import app.veil.AppState
 import app.veil.BuildConfig
 import app.veil.browser.BrowserIdentity
 import app.veil.browser.UiRequest
+import app.veil.browser.SYSTEM_WEBVIEW
 import app.veil.core.*
 import app.veil.ui.theme.*
 import kotlinx.coroutines.launch
@@ -177,7 +178,7 @@ fun SettingsScreen(app: AppState, page: SettingsPage?, active: Boolean) {
                         ValueRow(tr(R.string.legal_terms),"") { app.openSettings(SettingsPage.TERMS) }
                         ValueRow(tr(R.string.legal_privacy),"") { app.openSettings(SettingsPage.PRIVACY_POLICY) }
                         ValueRow(tr(R.string.ui_open_source_components),"") { app.browser.requests += UiRequest.Message(app.browser.nextId(),tr(R.string.ui_open_source_components),
-                            tr(R.string.ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi)) { } }
+                            tr(R.string.ui_geckoview_mpl_2_0_ublock_origin_gpl_v3_easylist_adguard_and_other_fi).let { if (SYSTEM_WEBVIEW) it.substringAfter('\n').replace("uBlock Origin","uAssets") else it }) { } }
                     }
                 }
                 Spacer(Modifier.height(D.s6))

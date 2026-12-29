@@ -124,6 +124,20 @@ class BrowserActivity : ComponentActivity(), Host {
     }
 
     private var filesCallback: ((Array<Uri>?) -> Unit)? = null
+    private var allowMultipleFiles = false
+    private val contentPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data?.takeIf { result.resultCode == Activity.RESULT_OK }
+        val uris = buildList {
+            data?.data?.let { add(it) }
+            data?.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { add(it) }
+            }
+        }.filter { it.scheme == "content" }.distinct().take(if (allowMultipleFiles) Int.MAX_VALUE else 1)
+        app.pickingFiles = false
+        val callback = filesCallback
+        filesCallback = null
+        callback?.invoke(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
+    }
     private val openDownloaded = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         app.openingDownload = false; app.downloads.openings.clear()
     }
@@ -520,11 +534,20 @@ class BrowserActivity : ComponentActivity(), Host {
     override fun pickFiles(mimeTypes: Array<String>, multiple: Boolean, done: (Array<Uri>?) -> Unit) {
         filesCallback?.invoke(null)
         filesCallback = done
-        val types = mimeTypes.map { if (it.startsWith(".")) "*/*" else it }.distinct().toTypedArray()
+        val types = mimeTypes.map { if (it.startsWith(".")) "*/*" else it }
+            .distinct().ifEmpty { listOf("*/*") }.toTypedArray()
+        allowMultipleFiles = multiple
+        app.pickingFiles = true
         try {
-            app.pickingFiles = true
             if (multiple) openMany.launch(types) else openOne.launch(types)
-        } catch (e: ActivityNotFoundException) {
+        } catch (e: RuntimeException) {
+            if (e !is ActivityNotFoundException && e !is SecurityException) throw e
+            // Android-compatible HarmonyOS builds may provide Files without DocumentsUI.
+            val fallback = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(types.singleOrNull() ?: "*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, types)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+            if (runCatching { contentPicker.launch(fallback) }.isSuccess) return
             app.pickingFiles = false
             filesCallback = null
             done(null)

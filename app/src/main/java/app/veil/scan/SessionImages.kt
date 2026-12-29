@@ -1,30 +1,29 @@
 package app.veil.scan
 
 import app.veil.R
+import app.veil.browser.*
 import app.veil.core.tr
 import android.util.Base64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.WebExtension
 import java.io.ByteArrayOutputStream
 
 /** Content-script requests inherit the exact document's private mode and cookie container. */
 class SessionImages {
-    private val ports = mutableSetOf<WebExtension.Port>()
+    private val ports = mutableSetOf<DocumentPort>()
     private var nextId = 0
     private val pending = mutableMapOf<Int, Pending>()
     private class Pending(val result: CompletableDeferred<ByteArray>, val bytes: ByteArrayOutputStream = ByteArrayOutputStream()) {
-        var owner: WebExtension.Port? = null
+        var owner: DocumentPort? = null
     }
 
-    fun attach(session: GeckoSession, extension: WebExtension) {
-        session.webExtensionController.setMessageDelegate(extension, object : WebExtension.MessageDelegate {
-            override fun onConnect(port: WebExtension.Port) {
+    fun attach(session: WebSession, extension: DocumentExtension) {
+        session.webExtensionController.setMessageDelegate(extension, object : DocumentListener {
+            override fun onConnect(port: DocumentPort) {
                 ports += port
-                port.setDelegate(object : WebExtension.PortDelegate {
-                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                port.setDelegate(object : PortListener {
+                    override fun onPortMessage(message: Any, port: DocumentPort) {
                         val msg = message as? JSONObject ?: return
                         val request = pending[msg.optInt("id")] ?: return
                         if (request.owner != null && request.owner !== port) return
@@ -42,7 +41,7 @@ class SessionImages {
                         } catch (e: Exception) { request.result.completeExceptionally(e) }
                     }
 
-                    override fun onDisconnect(port: WebExtension.Port) {
+                    override fun onDisconnect(port: DocumentPort) {
                         ports -= port
                         pending.values.filter { it.owner === port }.forEach {
                             it.result.completeExceptionally(IllegalStateException(tr(R.string.ui_the_image_s_page_has_been_closed)))

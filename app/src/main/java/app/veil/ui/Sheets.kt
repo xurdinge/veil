@@ -108,8 +108,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
-import org.mozilla.geckoview.GeckoView
-import app.veil.browser.VeilGeckoView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -318,32 +316,4 @@ fun copySensitive(context: Context, text: String) {
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
     }
     cm.setPrimaryClip(clip)
-}
-
-// ---- uBO panel -----------------------------------------------------------------------------
-
-/** uBlock Origin's own popup (per-site switch, element picker, stats), hosted in a sheet. */
-@Composable
-fun UboPanel(app: AppState) {
-    val b = app.browser
-    val session = b.popup ?: return
-    val bg = C.c.surface.toArgb()
-    val binary = S.current.binary
-    val contrast = app.prefs.eink && app.prefs.einkContrast
-    val h = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
-    VeilSheet({ b.closePopup() }) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(h),
-            factory = { ctx ->
-                VeilGeckoView(ctx).apply {
-                    setInkDisplay(contrast,binary)
-                    setAutofillEnabled(false)
-                    coverUntilFirstPaint(bg)
-                    setSession(session)
-                }
-            },
-            update = { it.setInkDisplay(contrast,binary) },
-            onRelease = { it.releaseSession() },
-        )
-    }
 }

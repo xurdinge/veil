@@ -25,6 +25,11 @@ class CameraTranslationUiTest {
         val oldLanguage=AppLanguage.tag
         val saved=instrument.targetContext.getSharedPreferences("veil",0).all
         val oldOrientation=activity.requestedOrientation
+        val liveOcr=InstrumentationRegistry.getArguments().getString("live_ocr")=="true"
+        if(liveOcr){
+            val files=OcrFiles(instrument.targetContext)
+            check(files.remove(files.packs.getValue("eng")))
+        }else seedOcrFixture("eng")
         val server=FixtureServer(instrument.context.assets)
         val bitmap=Bitmap.createBitmap(1280,720,Bitmap.Config.ARGB_8888)
         Canvas(bitmap).apply{drawColor(Color.WHITE);drawText("Hello world",120f,280f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=72f})}
@@ -51,6 +56,7 @@ class CameraTranslationUiTest {
             instrument.uiAutomation.grantRuntimePermission("app.veil",android.Manifest.permission.CAMERA)
             withContext(Dispatchers.Main){
                 app.prefs.autoClear=false;app.prefs.noScreenshots=false;app.prefs.scanCameraAsked=true;app.prefs.translationTarget="zh-Hans"
+                app.prefs.scanTranslationSource="en"
                 app.menuOpen=false;app.settingsOpen=false;app.editing=false
                 if(InstrumentationRegistry.getArguments().getString("test_rotation")=="1")activity.requestedOrientation=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 tab=app.browser.newTab(server.base+"/page/scanner")
@@ -64,6 +70,13 @@ class CameraTranslationUiTest {
                     app.startScan(tab,server.base+"/scan-text.png")
                 }
                 click(tr(R.string.scan_photo_translation))
+                if(liveOcr && index==0){
+                    withTimeout(15000){while(node{it.text?.toString()==tr(R.string.scan_ocr_pack_required)}==null)delay(100)}
+                    assertNull(app.ocrPacks.active)
+                    click(tr(R.string.ui_download_action))
+                    withTimeout(60000){while(app.ocrPacks.active!=null)delay(100)}
+                    assertTrue("The on-demand OCR pack was not installed", "eng" in app.ocrPacks.installed)
+                }
                 try{withTimeout(30000){while(node{it.text?.let{value->value.contains("世界")||value.contains("你好")||value.contains("您好")}==true}==null)delay(100)}}
                 catch(e:Exception){
                     instrument.uiAutomation.takeScreenshot()?.let{image->File(activity.getExternalFilesDir(null),"scan-translation-failure.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
@@ -111,6 +124,7 @@ class CameraTranslationUiTest {
                 app.prefs.noScreenshots=saved["no_screenshots"] as? Boolean?:false
                 app.prefs.scanCameraAsked=saved["scan_camera_asked"] as? Boolean?:false
                 app.prefs.translationTarget=saved["translation_target"] as? String?:"zh-Hans"
+                app.prefs.scanTranslationSource=saved["scan_translation_source"] as? String?:""
                 app.prefs.interfaceStyle=saved["interface_style"] as? Int?:0;app.prefs.theme=saved["theme"] as? Int?:0;app.prefs.eink=saved["eink"] as? Boolean?:false
                 AppLanguage.select(activity,oldLanguage);app.applyAppearance();activity.requestedOrientation=oldOrientation;activity.finish()
             }

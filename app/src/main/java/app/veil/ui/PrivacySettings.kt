@@ -1,5 +1,6 @@
 package app.veil.ui
 
+import app.veil.browser.SYSTEM_WEBVIEW
 import app.veil.R
 import app.veil.core.tr
 import androidx.compose.foundation.layout.*
@@ -26,7 +27,8 @@ fun PrivacySettings(app: AppState, chooseDns: () -> Unit) {
     Group {
         SwitchRow(tr(R.string.ui_https_only),p.httpsStrict) { p.httpsStrict = it; Engine.applyHttps(it) }
         SwitchRow(tr(R.string.ui_safe_browsing),p.safeBrowsing) { p.safeBrowsing = it; Engine.applySafeBrowsing(it) }
-        ValueRow(tr(R.string.ui_encrypted_dns),Engine.DOH_PROVIDERS[p.doh.coerceIn(0,Engine.DOH_PROVIDERS.lastIndex)].name,onClick = chooseDns)
+        if (SYSTEM_WEBVIEW) SystemDnsRow()
+        else ValueRow(tr(R.string.ui_encrypted_dns),Engine.DOH_PROVIDERS[p.doh.coerceIn(0,Engine.DOH_PROVIDERS.lastIndex)].name,onClick = chooseDns)
         SwitchRow(tr(R.string.ui_block_screenshots),p.noScreenshots,enabled = !p.extremePrivacy) { p.noScreenshots = it }
     }
     Group {
@@ -38,7 +40,7 @@ fun PrivacySettings(app: AppState, chooseDns: () -> Unit) {
             val notes = listOf(
                 tr(R.string.ui_https_only) to tr(R.string.ui_when_enabled_only_encrypted_connections_are_allowed_and_sites_withou),
                 tr(R.string.ui_safe_browsing) to tr(R.string.ui_checks_lists_of_malicious_and_fraudulent_sites_updates_require_inter),
-                tr(R.string.ui_encrypted_dns) to tr(R.string.ui_encrypts_domain_lookups_through_your_chosen_provider_which_can_still),
+                tr(R.string.ui_encrypted_dns) to tr(if (SYSTEM_WEBVIEW) R.string.lite_dns_guide else R.string.ui_encrypts_domain_lookups_through_your_chosen_provider_which_can_still),
                 tr(R.string.ui_block_screenshots) to tr(R.string.ui_blocks_system_screenshots_and_screen_recording_including_in_the_scan),
             )
             notes.forEach { (title,body) ->

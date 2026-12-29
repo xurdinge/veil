@@ -45,7 +45,6 @@ import app.veil.ui.theme.S
 import app.veil.ui.theme.D
 import app.veil.ui.theme.StyleDialogWindow
 import app.veil.ui.theme.T
-import org.mozilla.geckoview.GeckoSession.PromptDelegate.DateTimePrompt
 import java.util.Calendar
 
 @Composable
@@ -212,11 +211,11 @@ private fun DateTimeDialog(r: UiRequest.DateTime, finish: () -> Unit) {
         r.onResult(v)
     }
     when (r.kind) {
-        DateTimePrompt.Type.DATE, DateTimePrompt.Type.TIME, DateTimePrompt.Type.DATETIME_LOCAL -> {
+        app.veil.browser.DateKind.DATE, app.veil.browser.DateKind.TIME, app.veil.browser.DateKind.DATETIME_LOCAL -> {
             StyledDateTimePicker(r,answer)
         }
         else -> {
-            val hint = if (r.kind == DateTimePrompt.Type.MONTH) tr(R.string.ui_format_2026_11) else tr(R.string.ui_format_2026_w47)
+            val hint = if (r.kind == app.veil.browser.DateKind.MONTH) tr(R.string.ui_format_2026_11) else tr(R.string.ui_format_2026_w47)
             TextDialog(UiRequest.TextInput(r.id, tr(R.string.ui_enter_date), hint, r.initial.orEmpty()) { r.onResult(it) }, finish)
         }
     }

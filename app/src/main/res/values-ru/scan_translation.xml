@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"Показать распознанный текст"</string>
     <string name="scan_translation_copy_paragraph">"Копировать абзац"</string>
     <string name="scan_translation_reset_zoom">"Сбросить масштаб"</string>
+    <string name="scan_ocr_packs">"Пакеты распознавания текста"</string>
+    <string name="scan_ocr_pack_required">"Нужен пакет распознавания текста"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>

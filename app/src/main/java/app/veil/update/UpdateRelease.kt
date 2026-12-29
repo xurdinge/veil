@@ -10,7 +10,7 @@ data class UpdateRelease(val versionCode: Long, val versionName: String, val url
         const val MAX_APK_SIZE = 512L*1024*1024
         fun parse(text: String, repository: String, tag: String, notes: String): UpdateRelease {
             val json = JSONObject(text)
-            require(json.getInt("schema") == 1 && json.getString("packageName") == "app.veil")
+            require(json.getInt("schema") == 1 && json.getString("packageName") == app.veil.BuildConfig.APPLICATION_ID)
             val release = UpdateRelease(json.getLong("versionCode"),json.getString("versionName"),json.getString("url"),
                 json.getString("sha256").lowercase(),json.getLong("size"),json.getInt("minSdk"),notes.take(8000))
             require(release.versionCode > 0 && release.minSdk >= 26 && release.versionName.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))

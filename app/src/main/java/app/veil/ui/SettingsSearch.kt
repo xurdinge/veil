@@ -76,9 +76,10 @@ internal fun settingsSearchCatalog(privateUnlocked: Boolean = false): List<Setti
         entries(SettingsPage.ABOUT,R.string.ui_version,R.string.about_contact,R.string.about_github,R.string.ui_open_source_components)+
         entries(SettingsPage.UPDATE,R.string.update_auto_check)+
         listOf(SettingsSearchEntry(R.string.update_check,SettingsPage.UPDATE,false))+
-        entries(SettingsPage.TRANSLATION,R.string.ui_target_language,R.string.ui_translation_mode,R.string.ui_languages_not_to_translate,R.string.ui_downloaded_language_packs)+
+        entries(SettingsPage.TRANSLATION,R.string.ui_target_language,R.string.ui_translation_mode,R.string.ui_languages_not_to_translate,R.string.ui_downloaded_language_packs,R.string.scan_ocr_packs)+
         entries(SettingsPage.ICONS,R.string.ui_custom_home_screen_icon)+
         AppIconPreset.entries.map { SettingsSearchEntry(it.labelId,SettingsPage.ICONS) })
+        .filterNot { app.veil.browser.SYSTEM_WEBVIEW && it.titleId in setOf(R.string.ubo_advanced,R.string.backup_credentials) }
         .distinctBy { it.page to it.titleId }
 }
 

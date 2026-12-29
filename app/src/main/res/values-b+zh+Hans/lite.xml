@@ -1,0 +1,13 @@
+<resources>
+    <string name="lite_default_webview">默认（安卓 WebView）</string>
+    <string name="lite_profile_required">请更新 Android 系统 WebView 以隔离浏览数据</string>
+    <string name="lite_system_dns">系统 DNS</string>
+    <string name="lite_page_blocked">本页已拦截</string>
+    <string name="lite_hide_element">隐藏元素</string>
+    <string name="lite_block_site">拦截此网站的广告</string>
+    <string name="lite_privacy">网站数据由系统 WebView 管理。独立配置可能将临时数据写入磁盘，Veil Lite 会在清理或下次启动时删除临时配置。翻译在设备上完成。手动下载语言包时会连接 Mozilla，不上传原文或照片。</string>
+    <string name="lite_network">浏览、搜索、下载、播放和分享链接解析会连接相应网站。规则更新访问订阅源，文字识别包从 jsDelivr 或 GitHub 下载，应用更新使用 GitHub 或所选镜像。BT 会连接跟踪服务器和其他节点，对方可见你的 IP 地址。DNS 和安全浏览由安卓系统及 WebView 提供。</string>
+    <string name="lite_dns_active">已启用</string>
+    <string name="lite_dns_inactive">未启用</string>
+    <string name="lite_dns_guide">Veil Lite 跟随 Android 的私人 DNS。此处显示当前网络的生效状态，点击可前往系统设置。更改会影响其他应用，需要 Android 9 或更高版本。</string>
+</resources>

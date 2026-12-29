@@ -1,5 +1,7 @@
 package app.veil.ui
 
+import app.veil.browser.WebSurface
+
 import app.veil.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.MutableTransitionState
@@ -96,8 +98,6 @@ import app.veil.ui.theme.C
 import app.veil.ui.theme.S
 import app.veil.ui.theme.D
 import app.veil.ui.theme.T
-import org.mozilla.geckoview.GeckoView
-import app.veil.browser.VeilGeckoView
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -149,7 +149,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
                 .then(if (pageOwnsIme || app.finding && !floating) Modifier.imePadding() else Modifier),
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                GeckoHost(app)
+                BrowserHost(app)
                 if (showHome) Box(Modifier.fillMaxSize().recordVeilBackdrop(if (floating) backdrop else null)) { HomePage(app) }
                 tab?.reader?.takeIf { it.transitioning }?.let { ReaderTransition(app,it) }
                 if (app.prefs.edgeGestures && !showHome && !b.fullscreen && !app.inPip && !app.finding && !app.editing) {
@@ -272,7 +272,7 @@ fun BrowserScreen(app: AppState, onExit: () -> Unit) {
 }
 
 @Composable
-private fun GeckoHost(app: AppState) {
+private fun BrowserHost(app: AppState) {
     val bg = C.c.bg.toArgb()
     val b = app.browser
     val binary = S.current.binary
@@ -280,7 +280,7 @@ private fun GeckoHost(app: AppState) {
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
-            VeilGeckoView(ctx).apply {
+            WebSurface(ctx).apply {
                 setInkDisplay(contrast,binary)
                 coverUntilFirstPaint(bg)
                 b.attach(this)

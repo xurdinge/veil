@@ -39,7 +39,7 @@ enum class AppIconPreset(val id: String, @param:androidx.annotation.StringRes va
     ;
     val label: String get() = tr(labelId)
 
-    fun component(context: Context) = ComponentName(context.packageName,"${context.packageName}.$launcher")
+    fun component(context: Context) = ComponentName(context.packageName,"app.veil.$launcher")
 }
 
 /** Launcher aliases keep browser links enabled. A user image is an explicit pinned shortcut. */

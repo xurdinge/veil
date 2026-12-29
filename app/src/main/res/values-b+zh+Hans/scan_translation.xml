@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"查看识别原文"</string>
     <string name="scan_translation_copy_paragraph">"复制此段"</string>
     <string name="scan_translation_reset_zoom">"重置缩放"</string>
+    <string name="scan_ocr_packs">"文字识别包"</string>
+    <string name="scan_ocr_pack_required">"需要文字识别包"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>

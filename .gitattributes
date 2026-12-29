@@ -2,4 +2,8 @@
 app/src/main/assets/licenses/bt/license-* -text -whitespace
 app/src/main/assets/licenses/ocr/*-*.txt -text -whitespace
 app/src/main/assets/ocr/LICENSE -text -whitespace
-app/src/main/assets/ocr/*.traineddata binary
+app/src/androidTest/assets/ocr/*.traineddata binary
+lite/src/main/assets/translate/bergamot.wasm.zst binary
+lite/src/main/assets/translate/bergamot-translator.js -text -whitespace
+lite/src/main/assets/translate/fzstd* -text -whitespace
+lite/src/main/assets/translate/MPL-2.0.txt -text -whitespace

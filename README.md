@@ -10,7 +10,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/xurdinge/veil?style=flat-square&color=8c95ff)](https://github.com/xurdinge/veil/releases/latest) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-8c95ff?style=flat-square) ![ARM64](https://img.shields.io/badge/APK-arm64--v8a-8c95ff?style=flat-square) ![UI Languages](https://img.shields.io/badge/界面语言-6-8c95ff?style=flat-square)
 
-**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.1 更新](docs/releases/1.3.1.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
+**[下载安装](https://github.com/xurdinge/veil/releases/latest/download/veil-arm64-v8a.apk)** · [1.3.2 更新](docs/releases/1.3.2.md) · [界面演示](#界面演示) · [快速开始](#快速开始) · [复刻与构建](#复刻与构建) · [隐私说明](docs/PRIVACY.md)
 
 </div>
 
@@ -61,7 +61,7 @@
 | 快捷搜索 | 内置多种搜索引擎，也可自定义；输入缩写加空格临时切换，例如 `b 关键词` 使用 Bing。 |
 | 系统入口 | 长按桌面图标新建标签、扫码或直接搜索；支持选中文字「用 Veil 搜索」和分享文字到 Veil，统一打开普通标签。[入口与数据处理](docs/SYSTEM-ENTRIES.md) |
 | 离线扫码 | CameraX + zxing-cpp；相机、相册、网页图片均可识别，支持多码点选；先查看结果，再决定打开或复制。 |
-| 拍照翻译 | 拍照、从相册选图或长按网页图片，离线识别文字并使用本地语言包翻译，支持原文、译文与双语对照。[使用与数据处理](docs/SCAN-TRANSLATION.md) |
+| 拍照翻译 | 拍照、从相册选图或长按网页图片。按需下载原文的文字识别包和翻译语言包后即可离线使用，支持原文、译文与双语对照。[使用与数据处理](docs/SCAN-TRANSLATION.md) |
 | 网址二维码 | 菜单可添加、网页链接长按和分享面板均可生成；白底黑码、临时提亮屏幕，图片保存到对应的加密下载目录。[使用与数据处理](docs/QR-CODES.md) |
 | 网页翻译 | Gecko 本地整页翻译，支持动态内容；源语言、目标语言直接选择，语言包可主动安装并查看进度。 |
 | 阅读模式 | 本机提取正文、七档字号、行距与版心、配色与分页、图片缩放；支持离线朗读、暂停与语速，退出恢复原页位置。 |
@@ -155,6 +155,10 @@ chmod +x gradlew
 ```
 
 产物位于 `app/build/outputs/apk/debug/app-debug.apk`，包含 ARM64 与 x86_64，可在 Android 模拟器运行。[环境、验证与常见问题 →](docs/DEVELOPMENT.md)
+
+### Veil Lite 预览版
+
+使用 `:lite:assembleDebug` 构建独立的 WebView 版本，包名为 `app.veil.lite`，可与原版同时安装。Lite 使用原生规则过滤器，支持页面拦截面板、资源嗅探和加密下载。深度嗅探可识别部分无扩展名的视频、播放器配置中的地址和播放列表。网页和拍照翻译共用按需下载的离线包。加密 DNS 跟随 Android 的私人 DNS 设置，可在「隐私与安全」中查看当前状态。WebView 的扩展、私密数据和翻译能力与 GeckoView 有差异，迁移前请阅读 [Lite 构建与兼容性说明](docs/VEIL-LITE.md)。
 
 ## 复刻与构建
 

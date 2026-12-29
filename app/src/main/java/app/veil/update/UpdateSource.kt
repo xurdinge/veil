@@ -14,6 +14,7 @@ internal interface UpdateSource {
 }
 
 internal class GitHubUpdateSource(prefs: Prefs? = null,private val http: UpdateTransport = UpdateHttp()) : UpdateSource {
+    private val manifestName = if (app.veil.browser.SYSTEM_WEBVIEW) "update-lite.json" else "update.json"
     val mirrors = UpdateMirrors(prefs,http)
     private suspend fun official(): UpdateRelease {
         val repository = BuildConfig.UPDATE_REPOSITORY
@@ -22,7 +23,9 @@ internal class GitHubUpdateSource(prefs: Prefs? = null,private val http: UpdateT
         val tag = latest.getString("tag_name")
         require(tag.matches(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+")))
         val assets = latest.getJSONArray("assets")
-        val manifest = (0 until assets.length()).map { assets.getJSONObject(it) }.single { it.getString("name") == "update.json" }
+        val manifests = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.getString("name") == manifestName }
+        if (manifests.isEmpty()) throw UpdateHttpFailure(404)
+        val manifest = manifests.single()
         val url = manifest.getString("browser_download_url")
         UpdateRelease.requireAssetUrl(url,repository,tag)
         val release = UpdateRelease.parse(http.text(url),repository,tag,latest.optString("body"))
@@ -42,7 +45,7 @@ internal class GitHubUpdateSource(prefs: Prefs? = null,private val http: UpdateT
             val choices = mirrors.entries.filter { selected == UpdateMirror.AUTO || selected == it.id }
             val jobs = choices.map { mirror -> launch {
                 try {
-                    val text = http.text("https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/latest/download/update.json",mirror)
+                    val text = http.text("https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/latest/download/$manifestName",mirror)
                     val version = JSONObject(text).getString("versionName")
                     replies.send(Result.success(UpdateRelease.parse(text,BuildConfig.UPDATE_REPOSITORY,"v$version","")))
                 } catch (e: CancellationException) { throw e }

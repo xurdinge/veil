@@ -4,8 +4,6 @@ import app.veil.R
 import app.veil.core.tr
 import app.veil.core.Prefs
 import org.json.JSONObject
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.WebExtension
 import java.net.IDN
 import java.net.URI
 
@@ -29,7 +27,7 @@ data class AgentChoice(val id: String = "default", val custom: String = "", val 
 object BrowserIdentity {
     private const val CHROME = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0"
     val presets get() = listOf(
-        AgentPreset("default", tr(R.string.ui_default_firefox_android), false, null, "Linux armv8l"),
+        AgentPreset("default", tr(if (SYSTEM_WEBVIEW) R.string.lite_default_webview else R.string.ui_default_firefox_android), false, null, "Linux armv8l"),
         AgentPreset("chrome_android", tr(R.string.ui_chrome_android), false, "Mozilla/5.0 (Linux; Android 10; K) $CHROME Mobile Safari/537.36", "Linux armv8l", "Google Inc."),
         AgentPreset("safari_iphone", tr(R.string.ui_safari_iphone), false, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPhone", "Apple Computer, Inc."),
         AgentPreset("safari_ipad", tr(R.string.ui_safari_ipad), true, "Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", "iPad", "Apple Computer, Inc."),
@@ -59,20 +57,20 @@ object BrowserIdentity {
 
 /** The document's native port is bound to this session, including its private container. */
 class IdentityBridge(private val current: () -> JSONObject) {
-    private val ports = mutableSetOf<WebExtension.Port>()
+    private val ports = mutableSetOf<DocumentPort>()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var serial = 0
     private var pending: Runnable? = null
-    fun attach(session: GeckoSession, extension: WebExtension) {
-        session.webExtensionController.setMessageDelegate(extension, object : WebExtension.MessageDelegate {
-            override fun onConnect(port: WebExtension.Port) {
+    fun attach(session: WebSession, extension: DocumentExtension) {
+        session.webExtensionController.setMessageDelegate(extension, object : DocumentListener {
+            override fun onConnect(port: DocumentPort) {
                 ports += port
-                port.setDelegate(object : WebExtension.PortDelegate {
-                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                port.setDelegate(object : PortListener {
+                    override fun onPortMessage(message: Any, port: DocumentPort) {
                         val ack = (message as? JSONObject)?.optInt("ack") ?: return
                         if (ack == serial && port.sender.isTopLevel) pending?.let { main.removeCallbacks(it); it.run() }
                     }
-                    override fun onDisconnect(port: WebExtension.Port) { ports -= port }
+                    override fun onDisconnect(port: DocumentPort) { ports -= port }
                 })
                 port.postMessage(current())
             }

@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"인식된 원문 보기"</string>
     <string name="scan_translation_copy_paragraph">"이 문단 복사"</string>
     <string name="scan_translation_reset_zoom">"확대 재설정"</string>
+    <string name="scan_ocr_packs">"문자 인식 팩"</string>
+    <string name="scan_ocr_pack_required">"문자 인식 팩이 필요합니다"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>

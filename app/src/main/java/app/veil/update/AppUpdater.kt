@@ -1,5 +1,6 @@
 package app.veil.update
 
+import app.veil.browser.SYSTEM_WEBVIEW
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -197,6 +198,8 @@ internal object UpdateApk {
             archive.versionName != candidate.versionName || archive.applicationInfo?.minSdkVersion != candidate.minSdk ||
             candidate.minSdk > Build.VERSION.SDK_INT || signers.isNullOrEmpty() || trusted.isNullOrEmpty() ||
             signers.toSet() != trusted.toSet()) throw UpdateIntegrityFailure()
+        // The disk-layout proof applies only to builds that inspect Gecko profile directories.
+        if (SYSTEM_WEBVIEW && context.packageName == "app.veil.lite") return
         try {
             java.util.zip.ZipFile(file).use { zip ->
                 val entry = zip.getEntry("assets/site-storage-contract.json") ?: throw UpdateIntegrityFailure()

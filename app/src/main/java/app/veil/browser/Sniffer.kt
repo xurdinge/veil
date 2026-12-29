@@ -8,8 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.veil.core.SniffDepth
 import org.json.JSONObject
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.WebExtension
 import java.net.URI
 
 enum class ResourceKind(@param:androidx.annotation.StringRes private val labelId: Int) { VIDEO(R.string.ui_video), AUDIO(R.string.ui_audio), IMAGE(R.string.ui_images), SUBTITLE(R.string.subtitle_title), OTHER(R.string.ui_other) ;
@@ -46,7 +44,7 @@ class Sniffer(private val vault: Boolean) {
     val defaultCount get() = displayResources.count { it.defaultVisible }
     var generation by mutableStateOf(0)
         private set
-    private val ports = mutableSetOf<WebExtension.Port>()
+    private val ports = mutableSetOf<DocumentPort>()
     private val rejected = mutableSetOf<String>()
     private var defaultEnabled = true
     var enabled by mutableStateOf(true)
@@ -61,7 +59,7 @@ class Sniffer(private val vault: Boolean) {
     var recording by mutableStateOf(false)
         private set
     var recordingError by mutableStateOf("")
-    private var recordPort: WebExtension.Port? = null
+    private var recordPort: DocumentPort? = null
     var onCapture: ((JSONObject,(JSONObject) -> Unit) -> Unit)? = null
     fun requestRecording(enabled: Boolean) { recording = enabled; if (enabled) recordingError = ""; configure() }
     fun setDeep(enabled: Boolean, url: String) {
@@ -83,20 +81,21 @@ class Sniffer(private val vault: Boolean) {
         enabled = true; manualPage = pageKey(url); startReady = ready
         configure()
     }
-    private fun pageKey(url: String): String = runCatching {
-        val uri = URI(url)
-        if (uri.rawFragment?.matches(Regex("!?/.*")) == true) url else url.substringBefore('#')
-    }.getOrDefault(url)
+    internal fun pageKey(url: String): String {
+        val hash = url.indexOf('#')
+        if (hash < 0 || url.startsWith("#/",hash) || url.startsWith("#!/",hash)) return url
+        return url.substring(0,hash)
+    }
     private fun origin(url: String) = runCatching { URI(url).let { "${it.scheme}://${it.authority}" } }.getOrDefault("")
     private fun configure() { ports.toList().forEach { runCatching { it.postMessage(JSONObject().put("type","config").put("enabled",enabled).put("manual",manualPage != null).put("depth",depth.ordinal).put("deep",deep && enabled).put("origin",deepOrigin).put("record",recording && enabled)) } } }
 
-    fun attach(session: GeckoSession, extension: WebExtension) {
-        session.webExtensionController.setMessageDelegate(extension, object : WebExtension.MessageDelegate {
-            override fun onConnect(port: WebExtension.Port) {
+    fun attach(session: WebSession, extension: DocumentExtension) {
+        session.webExtensionController.setMessageDelegate(extension, object : DocumentListener {
+            override fun onConnect(port: DocumentPort) {
                 ports += port
                 configure()
-                port.setDelegate(object : WebExtension.PortDelegate {
-                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                port.setDelegate(object : PortListener {
+                    override fun onPortMessage(message: Any, port: DocumentPort) {
                         val msg = message as? JSONObject ?: return
                         if (msg.optString("type").startsWith("capture")) {
                             if (msg.optString("type") == "captureAbort" && msg.optString("reason").isNotBlank()) recordingError = tr(R.string.ui_recording_failed_reload_the_page)
@@ -163,7 +162,7 @@ class Sniffer(private val vault: Boolean) {
                             }
                         }
                     }
-                    override fun onDisconnect(port: WebExtension.Port) {
+                    override fun onDisconnect(port: DocumentPort) {
                         ports -= port
                         if (recordPort === port) { recordPort = null; recording = false; onCapture?.invoke(JSONObject().put("type","captureEnd")) { } }
                     }

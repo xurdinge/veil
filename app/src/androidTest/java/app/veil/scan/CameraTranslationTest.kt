@@ -28,6 +28,7 @@ class CameraTranslationTest {
             for(index in 0 until 26)drawText("English learning section ${index+1}. Choose the perfect solution for your needs.",64f,100f+index*100f,paint)
             drawText("Cookie settings and privacy choices",64f,2900f,paint)
         }
+        seedOcrFixture("eng")
         val engine=TextRecognition(context)
         try{
             val result=withContext(Dispatchers.Default){engine.read(bitmap,"en")}
@@ -42,6 +43,7 @@ class CameraTranslationTest {
         val bitmap=Bitmap.createBitmap(1280,720,Bitmap.Config.ARGB_8888)
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=72f;typeface=android.graphics.Typeface.DEFAULT_BOLD}
         Canvas(bitmap).apply{drawColor(Color.WHITE);drawText("Hello world",120f,260f,paint);drawText("Welcome home",120f,400f,paint)}
+        seedOcrFixture("eng")
         val engine=TextRecognition(instrument.targetContext)
         try{
             val result=withContext(Dispatchers.Default){engine.read(bitmap,"en")}
@@ -130,11 +132,12 @@ class CameraTranslationTest {
             withContext(Dispatchers.Main){fixture?.let{Engine.runtime.webExtensionController.uninstall(it).awaitValue()};app.prefs.autoClear=autoClear;activity.finish()}
         }
     }
-    @Test fun allBundledScriptsRecognizeTheirOwnCharacters()=runBlocking<Unit>{
+    @Test fun downloadedScriptsRecognizeTheirOwnCharacters()=runBlocking<Unit>{
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val engine=TextRecognition(context)
         try{
             for((language,text) in listOf("zh-Hans" to "欢迎使用浏览器","zh-Hant" to "歡迎使用瀏覽器","ja" to "こんにちは世界","ko" to "안녕하세요","ru" to "Добро пожаловать")){
+                seedOcrFixture(TextRecognition.models.getValue(language))
                 val bitmap=Bitmap.createBitmap(1280,400,Bitmap.Config.ARGB_8888)
                 Canvas(bitmap).apply{drawColor(Color.WHITE);drawText(text,64f,220f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=78f})}
                 try{

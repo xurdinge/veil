@@ -29,8 +29,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "app.veil.VeilTestRunner"
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.3.1"
+        versionCode = 24
+        versionName = "1.3.2"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"xurdinge/veil\"")
         buildConfigField("String", "GECKO_VERSION", "\"$geckoVersion\"")
         buildConfigField("String", "STORAGE_CONTRACT_SHA256", "\"$storageDigest\"")

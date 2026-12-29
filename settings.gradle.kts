@@ -15,4 +15,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Veil"
-include(":app")
+include(":app", ":lite")

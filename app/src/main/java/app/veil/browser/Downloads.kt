@@ -1,16 +1,15 @@
 package app.veil.browser
 
 import android.webkit.URLUtil
-import org.mozilla.geckoview.WebResponse
 
 internal object Downloads {
-    private fun header(r: WebResponse, name: String): String? =
+    private fun header(r: IncomingResponse, name: String): String? =
         r.headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
-    fun mime(r: WebResponse): String =
+    fun mime(r: IncomingResponse): String =
         header(r, "Content-Type")?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
 
-    fun fileName(r: WebResponse): String {
+    fun fileName(r: IncomingResponse): String {
         val cd = header(r, "Content-Disposition")
         // RFC 5987 filename*=UTF-8''... is not handled by URLUtil.
         val star = cd?.let { Regex("filename\\*\\s*=\\s*UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }

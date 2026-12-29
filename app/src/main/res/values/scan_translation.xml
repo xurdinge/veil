@@ -27,4 +27,7 @@
     <string name="scan_translation_view_original">"View original text"</string>
     <string name="scan_translation_copy_paragraph">"Copy paragraph"</string>
     <string name="scan_translation_reset_zoom">"Reset zoom"</string>
+    <string name="scan_ocr_packs">"Text recognition packs"</string>
+    <string name="scan_ocr_pack_required">"Text recognition pack required"</string>
+    <string name="scan_ocr_pack_details">"%1$s · %2$s"</string>
 </resources>
